@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -16,6 +16,7 @@ let openPr: string;
 let matchingPrs: string;
 let deletedOnBase: string;
 let pendingPaths: string;
+let stagedFiles: Record<string, string | undefined>;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "copy-runtime-test-"));
   const source = join(root, "source");
@@ -38,14 +39,21 @@ beforeEach(() => {
   matchingPrs = "[]";
   deletedOnBase = "";
   pendingPaths = "workflow.yml\0";
+  stagedFiles = {};
   subprocess.mockReset();
-  subprocess.mockImplementation((command: string, args: string[]) => {
+  subprocess.mockImplementation((command: string, args: string[], config: { cwd?: string } = {}) => {
     if (command === "git") {
       if (args.includes("clone")) mkdirSync(args.at(-1)!, { recursive: true });
       if (args.includes("ls-remote"))
         return remoteBranch ? "abc refs/heads/existing\n" : "";
       if (args.includes("merge-base") || args.includes("rev-parse"))
         return "base\n";
+      if (args[0] === "add" && config.cwd) {
+        for (const file of ["workflow.yml", ".github/workflows/prepare-release-pr.yml"]) {
+          const target = join(config.cwd, file);
+          stagedFiles[file] = existsSync(target) ? readFileSync(target, "utf8") : undefined;
+        }
+      }
       if (args.includes("--diff-filter=D")) return deletedOnBase;
       if (args.includes("--name-only") && args.includes("-z"))
         return pendingPaths;
@@ -119,7 +127,36 @@ describe("copy action publication modes", () => {
       ":(literal).github/workflows/prepare-release-pr.yml",
     );
     expect(patches[0]).not.toContain(":(literal)workflow.yml");
+    expect(stagedFiles[".github/workflows/prepare-release-pr.yml"]).toBeUndefined();
     expect(pushes()).toHaveLength(1);
+  });
+
+  it("restores a selected file deleted from main using the latest source", () => {
+    remoteBranch = true;
+    openPr = JSON.stringify({
+      url: "https://github.com/example/destination/pull/4",
+      title: "Sync workflows",
+    });
+    deletedOnBase = "workflow.yml\0";
+    pendingPaths = "workflow.yml\0";
+    writeFileSync(join(options.sourceDirectory, "workflow.yml"), "name: latest upstream\n");
+
+    const result = copyFiles(options);
+
+    expect(stagedFiles["workflow.yml"]).toBe("name: latest upstream\n");
+    expect(calls("git").some((args) => args.includes("apply"))).toBe(false);
+    expect(result.pullRequestStatus).toBe("existing");
+    expect(pushes()).toHaveLength(1);
+  });
+
+  it("restores a selected file deleted from main in direct update mode", () => {
+    options.mode = "update-branch";
+    writeFileSync(join(options.sourceDirectory, "workflow.yml"), "name: replacement\n");
+
+    copyFiles(options);
+
+    expect(stagedFiles["workflow.yml"]).toBe("name: replacement\n");
+    expect(pushes()[0]).toContain("HEAD:main");
   });
 
   it("updates an existing PR branch without creating a second PR", () => {
