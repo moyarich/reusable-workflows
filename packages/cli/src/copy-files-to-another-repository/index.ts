@@ -95,6 +95,7 @@ export function copyFiles(options: CopyOptions): {
     execFileSync("git", args, {
       cwd: destination,
       encoding: "utf8",
+      maxBuffer: 16 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     });
   const authenticatedGit = (...args: string[]) =>
@@ -261,21 +262,23 @@ export function copyFiles(options: CopyOptions): {
           .filter((file) => !selected.has(file));
         // Replay only unselected changes. Fail on conflicts rather than
         // overwriting changes that have landed on the destination base.
-        if (pending.length) {
-          const patch = git(
+        // Keep patch bodies on disk: large formatting commits can exceed
+        // Node's subprocess output buffer. Batch paths to bound argv size.
+        for (let offset = 0; offset < pending.length; offset += 100) {
+          const patchFile = join(temp, "pending.patch");
+          git(
             "diff",
             "--binary",
             "--no-renames",
+            "--output=" + patchFile,
             ancestor,
             existingBranchSha,
             "--",
-            ...pending.map((file) => ":(literal)" + file),
+            ...pending
+              .slice(offset, offset + 100)
+              .map((file) => ":(literal)" + file),
           );
-          execFileSync("git", ["apply", "--3way", "--index"], {
-            cwd: destination,
-            input: patch,
-            stdio: ["pipe", "pipe", "pipe"],
-          });
+          git("apply", "--3way", "--index", patchFile);
         }
       }
     }

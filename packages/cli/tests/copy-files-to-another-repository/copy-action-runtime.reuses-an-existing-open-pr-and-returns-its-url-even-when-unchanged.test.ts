@@ -106,6 +106,9 @@ describe("copy action publication modes", () => {
     expect(copyFiles(options).changed).toBe(true);
     const patch = calls("git").find((args) => args.includes("--binary"));
     expect(patch).toContain(":(literal)other.yml");
+    expect(patch?.some((arg) => arg.startsWith("--output="))).toBe(true);
+    const apply = calls("git").find((args) => args.includes("apply"));
+    expect(apply?.at(-1)).toMatch(/pending\.patch$/);
     expect(patch).not.toContain(":(literal)workflow.yml");
     expect(calls("git").some((args) => args.includes("apply"))).toBe(true);
   });
