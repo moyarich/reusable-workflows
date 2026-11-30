@@ -122,6 +122,7 @@ jobs:
         if: ${{ inputs.mode == 'fix' && inputs.commit && steps.recreate.outputs.changed == 'true' }}
         shell: bash
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.package-token || github.token }}
           TARGET_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.ref || github.ref_name }}
         run: |
           set -euo pipefail
@@ -129,17 +130,34 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add package-lock.json
+          # npm ci can modify tracked install artifacts. Only the lockfile
+          # belongs in this repair; never rebase a dirty runner checkout.
+          git add -- package-lock.json
           git commit -m "chore: self-heal package-lock.json"
-          TARGET_REF="$TARGET_REF"
-          # Preserve new commits when the branch advances during lockfile generation.
-          # Recompute the lockfile if package manifests changed upstream.
+          if ! git diff --quiet; then
+            echo "::notice::Discarding unrelated tracked changes in the temporary CI checkout."
+            git diff --name-only
+            git restore --worktree -- .
+          fi
+
+          # Retry from the latest branch tip rather than rebasing a stale
+          # lockfile onto potentially changed package manifests.
           for attempt in 1 2 3; do
             git fetch --no-tags origin "refs/heads/$TARGET_REF"
-            if ! git rebase FETCH_HEAD; then
-              git rebase --abort || true
-              echo "::error::Lockfile changes conflict with newer commits on $TARGET_REF. Rerun self-heal on the latest branch state."
-              exit 1
+            if [ "$(git rev-parse HEAD^)" != "$(git rev-parse FETCH_HEAD)" ]; then
+              git reset --hard FETCH_HEAD
+              npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+              npm ci --ignore-scripts --no-audit --no-fund
+              git add -- package-lock.json
+              if git diff --cached --quiet -- package-lock.json; then
+                echo "Latest branch already has a consistent lockfile."
+                exit 0
+              fi
+              git commit -m "chore: self-heal package-lock.json"
+              if ! git diff --quiet; then
+                git diff --name-only
+                git restore --worktree -- .
+              fi
             fi
 
             if git push origin "HEAD:refs/heads/$TARGET_REF"; then
