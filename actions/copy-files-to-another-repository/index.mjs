@@ -29,6 +29,7 @@ function copyFiles(options) {
 	const git = (...args) => execFileSync("git", args, {
 		cwd: destination,
 		encoding: "utf8",
+		maxBuffer: 16 * 1024 * 1024,
 		stdio: [
 			"ignore",
 			"pipe",
@@ -115,21 +116,10 @@ function copyFiles(options) {
 				}
 				collect(options.sourceDirectory);
 				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file));
-				if (pending.length) {
-					const patch = git("diff", "--binary", "--no-renames", ancestor, existingBranchSha, "--", ...pending.map((file) => ":(literal)" + file));
-					execFileSync("git", [
-						"apply",
-						"--3way",
-						"--index"
-					], {
-						cwd: destination,
-						input: patch,
-						stdio: [
-							"pipe",
-							"pipe",
-							"pipe"
-						]
-					});
+				for (let offset = 0; offset < pending.length; offset += 100) {
+					const patchFile = join(temp, "pending.patch");
+					git("diff", "--binary", "--no-renames", "--output=" + patchFile, ancestor, existingBranchSha, "--", ...pending.slice(offset, offset + 100).map((file) => ":(literal)" + file));
+					git("apply", "--3way", "--index", patchFile);
 				}
 			}
 		}
