@@ -115,7 +115,8 @@ function copyFiles(options) {
 					}
 				}
 				collect(options.sourceDirectory);
-				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file));
+				const deletedOnBase = new Set(git("diff", "--diff-filter=D", "--name-only", "--no-renames", "-z", ancestor, "HEAD").split("\0").filter(Boolean));
+				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file) && !deletedOnBase.has(file));
 				for (let offset = 0; offset < pending.length; offset += 100) {
 					const patchFile = join(temp, "pending.patch");
 					git("diff", "--binary", "--no-renames", "--output=" + patchFile, ancestor, existingBranchSha, "--", ...pending.slice(offset, offset + 100).map((file) => ":(literal)" + file));
