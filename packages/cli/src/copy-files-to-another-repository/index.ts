@@ -249,6 +249,13 @@ export function copyFiles(options: CopyOptions): {
           }
         }
         collect(options.sourceDirectory);
+        // Respect files removed from the current base instead of replaying
+        // stale changes from a pending synchronization PR.
+        const deletedOnBase = new Set(
+          git("diff", "--diff-filter=D", "--name-only", "--no-renames", "-z", ancestor, "HEAD")
+            .split("\0")
+            .filter(Boolean),
+        );
         const pending = git(
           "diff",
           "--name-only",
@@ -259,7 +266,7 @@ export function copyFiles(options: CopyOptions): {
         )
           .split("\0")
           .filter(Boolean)
-          .filter((file) => !selected.has(file));
+          .filter((file) => !selected.has(file) && !deletedOnBase.has(file));
         // Replay only unselected changes. Fail on conflicts rather than
         // overwriting changes that have landed on the destination base.
         // Keep patch bodies on disk: large formatting commits can exceed
