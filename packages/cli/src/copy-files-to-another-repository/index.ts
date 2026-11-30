@@ -274,7 +274,9 @@ export function copyFiles(options: CopyOptions): {
             ancestor,
             existingBranchSha,
             "--",
-            ...pending.slice(offset, offset + 100).map((file) => ":(literal)" + file),
+            ...pending
+              .slice(offset, offset + 100)
+              .map((file) => ":(literal)" + file),
           );
           git("apply", "--3way", "--index", patchFile);
         }
