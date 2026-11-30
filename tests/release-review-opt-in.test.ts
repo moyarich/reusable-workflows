@@ -24,6 +24,8 @@ describe("release review opt-in", () => {
     expect(reusable).toContain("git add -- .github/release-review.md");
     expect(reusable).toContain("$GITHUB_RUN_ID");
     expect(reusable).toContain("$GITHUB_RUN_ATTEMPT");
+    expect(reusable).toContain("Prepared at: %s");
+    expect(reusable).toContain("date -u");
     expect(reusable).toContain("<!-- release-preparation:start -->");
     expect(reusable).toContain("JSON.stringify(selection, null, 2)");
   });
