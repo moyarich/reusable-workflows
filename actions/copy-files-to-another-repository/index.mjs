@@ -100,6 +100,35 @@ function copyFiles(options) {
 				}
 			}
 			git("checkout", "-b", pullRequestBranch);
+			if (pullRequestUrl && existingBranchSha) {
+				// Fetch both histories so the previous PR's changes can be replayed
+				// against the current base without copying stale base files.
+				authenticatedGit("fetch", "--unshallow", "origin", options.branch, pullRequestBranch);
+				const ancestor = git("merge-base", "HEAD", existingBranchSha).trim();
+				if (!ancestor) throw new Error("Cannot determine synchronization PR merge base");
+				const selected = new Set();
+				function collect(directory, prefix = "") {
+					for (const name of readdirSync(directory)) {
+						const file = join(directory, name);
+						const relative = prefix + name;
+						if (lstatSync(file).isDirectory()) collect(file, relative + "/");
+						else selected.add(relative);
+					}
+				}
+				collect(options.sourceDirectory);
+				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha)
+					.split("\0").filter(Boolean).filter((file) => !selected.has(file));
+				// Replay only unselected changes. Fail on conflicts rather than
+				// overwriting changes that have landed on the destination base.
+				if (pending.length) {
+					const patch = git("diff", "--binary", "--no-renames", ancestor, existingBranchSha, "--", ...pending.map((file) => ":(literal)" + file));
+					execFileSync("git", ["apply", "--3way", "--index"], {
+						cwd: destination,
+						input: patch,
+						stdio: ["pipe", "pipe", "pipe"],
+					});
+				}
+			}
 		}
 		for (const name of readdirSync(options.sourceDirectory)) {
 			if (name === ".git") throw new Error("Refusing to copy .git");
@@ -113,8 +142,16 @@ function copyFiles(options) {
 			});
 		}
 		git("add", "-A");
-		const changed = git("diff", "--cached", "--name-only").trim().length > 0;
-		const summary = changed ? git("diff", "--cached", "--stat") : "No changes";
+		const hasBaseChanges = git("diff", "--cached", "--name-only").trim().length > 0;
+		// Compare against the open PR, not just main: canonical files may have
+		// reverted to main while the review branch still contains stale edits.
+		const changed = pullRequestUrl && existingBranchSha
+			? git("diff", "--cached", "--name-only", existingBranchSha).trim().length > 0 ||
+				git("merge-base", "HEAD", existingBranchSha).trim() !== git("rev-parse", "HEAD").trim()
+			: hasBaseChanges;
+		const summary = changed
+			? git("diff", "--cached", "--stat", ...(pullRequestUrl && existingBranchSha ? [existingBranchSha] : [])) || "Refresh PR base"
+			: "No changes";
 		if (options.dryRun) return {
 			changed,
 			committed: false,
@@ -133,7 +170,7 @@ function copyFiles(options) {
 		};
 		git("config", "user.name", "github-actions[bot]");
 		git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com");
-		git("commit", "-m", options.message);
+		git("commit", ...(hasBaseChanges ? [] : ["--allow-empty"]), "-m", options.message);
 		authenticatedGit("push", ...mode === "pull-request" && existingBranch && existingBranchSha ? [`--force-with-lease=refs/heads/${pullRequestBranch}:${existingBranchSha}`] : [], "origin", "HEAD:" + (mode === "pull-request" ? pullRequestBranch : options.branch));
 		pullRequestUrl = mode === "pull-request" ? pullRequestUrl || github("pr", "create", "--repo", options.repository, "--base", options.branch, "--head", pullRequestBranch, "--title", options.message, "--body", `Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`).trim() : void 0;
 		if (mode === "pull-request" && pullRequestStatus !== "existing") {
