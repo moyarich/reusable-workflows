@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -41,32 +48,41 @@ beforeEach(() => {
   pendingPaths = "workflow.yml\0";
   stagedFiles = {};
   subprocess.mockReset();
-  subprocess.mockImplementation((command: string, args: string[], config: { cwd?: string } = {}) => {
-    if (command === "git") {
-      if (args.includes("clone")) mkdirSync(args.at(-1)!, { recursive: true });
-      if (args.includes("ls-remote"))
-        return remoteBranch ? "abc refs/heads/existing\n" : "";
-      if (args.includes("merge-base") || args.includes("rev-parse"))
-        return "base\n";
-      if (args[0] === "add" && config.cwd) {
-        for (const file of ["workflow.yml", ".github/workflows/prepare-release-pr.yml"]) {
-          const target = join(config.cwd, file);
-          stagedFiles[file] = existsSync(target) ? readFileSync(target, "utf8") : undefined;
+  subprocess.mockImplementation(
+    (command: string, args: string[], config: { cwd?: string } = {}) => {
+      if (command === "git") {
+        if (args.includes("clone"))
+          mkdirSync(args.at(-1)!, { recursive: true });
+        if (args.includes("ls-remote"))
+          return remoteBranch ? "abc refs/heads/existing\n" : "";
+        if (args.includes("merge-base") || args.includes("rev-parse"))
+          return "base\n";
+        if (args[0] === "add" && config.cwd) {
+          for (const file of [
+            "workflow.yml",
+            ".github/workflows/prepare-release-pr.yml",
+          ]) {
+            const target = join(config.cwd, file);
+            stagedFiles[file] = existsSync(target)
+              ? readFileSync(target, "utf8")
+              : undefined;
+          }
         }
+        if (args.includes("--diff-filter=D")) return deletedOnBase;
+        if (args.includes("--name-only") && args.includes("-z"))
+          return pendingPaths;
+        if (args.includes("--name-only"))
+          return changed ? "workflow.yml\n" : "";
+        if (args.includes("--stat")) return "workflow.yml | 1 +\n";
+        return "";
       }
-      if (args.includes("--diff-filter=D")) return deletedOnBase;
-      if (args.includes("--name-only") && args.includes("-z"))
-        return pendingPaths;
-      if (args.includes("--name-only")) return changed ? "workflow.yml\n" : "";
-      if (args.includes("--stat")) return "workflow.yml | 1 +\n";
-      return "";
-    }
-    if (command === "gh" && args[1] === "list")
-      return args.includes("--head") ? openPr : matchingPrs;
-    if (command === "gh" && args[1] === "create")
-      return "https://github.com/example/destination/pull/1\n";
-    throw new Error("Unexpected subprocess: " + command);
-  });
+      if (command === "gh" && args[1] === "list")
+        return args.includes("--head") ? openPr : matchingPrs;
+      if (command === "gh" && args[1] === "create")
+        return "https://github.com/example/destination/pull/1\n";
+      throw new Error("Unexpected subprocess: " + command);
+    },
+  );
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -127,7 +143,9 @@ describe("copy action publication modes", () => {
       ":(literal).github/workflows/prepare-release-pr.yml",
     );
     expect(patches[0]).not.toContain(":(literal)workflow.yml");
-    expect(stagedFiles[".github/workflows/prepare-release-pr.yml"]).toBeUndefined();
+    expect(
+      stagedFiles[".github/workflows/prepare-release-pr.yml"],
+    ).toBeUndefined();
     expect(pushes()).toHaveLength(1);
   });
 
@@ -139,7 +157,10 @@ describe("copy action publication modes", () => {
     });
     deletedOnBase = "workflow.yml\0";
     pendingPaths = "workflow.yml\0";
-    writeFileSync(join(options.sourceDirectory, "workflow.yml"), "name: latest upstream\n");
+    writeFileSync(
+      join(options.sourceDirectory, "workflow.yml"),
+      "name: latest upstream\n",
+    );
 
     const result = copyFiles(options);
 
@@ -151,7 +172,10 @@ describe("copy action publication modes", () => {
 
   it("restores a selected file deleted from main in direct update mode", () => {
     options.mode = "update-branch";
-    writeFileSync(join(options.sourceDirectory, "workflow.yml"), "name: replacement\n");
+    writeFileSync(
+      join(options.sourceDirectory, "workflow.yml"),
+      "name: replacement\n",
+    );
 
     copyFiles(options);
 
