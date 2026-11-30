@@ -11,10 +11,10 @@ describe("release review opt-in", () => {
   it("defaults to skipping unchanged preparations and preserves dry runs", () => {
     const reusable = workflow("reusable_release-prepare-pr");
     expect(reusable).toMatch(
-      /allow-unchanged:[\s\S]*?type: boolean\s+default: false/,
+      /create-pr-without-version-changes:[\s\S]*?type: boolean\s+default: false/,
     );
     expect(reusable).toContain(
-      'if git diff --cached --quiet && [[ "$ALLOW_UNCHANGED" != true ]]; then',
+      'if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]]; then',
     );
     expect(reusable).toContain("if: ${{ !inputs.dry-run }}");
   });
@@ -31,8 +31,8 @@ describe("release review opt-in", () => {
   it("passes the opt-in through the local caller", () => {
     const caller = workflow("release-create-pr");
     expect(caller).toMatch(
-      /allow-unchanged:[\s\S]*?type: boolean\s+default: false/,
+      /create-pr-without-version-changes:[\s\S]*?type: boolean\s+default: false/,
     );
-    expect(caller).toContain("allow-unchanged: ${{ inputs.allow-unchanged }}");
+    expect(caller).toContain("create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}");
   });
 });
