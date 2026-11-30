@@ -20,8 +20,8 @@ on:
       target-branch:
         type: string
         default: main
-      allow-unchanged:
-        description: Open a review PR even when package versions and files are unchanged
+      create-pr-without-version-changes:
+        description: Create a release PR even when no version changes are needed
         type: boolean
         default: false
       dry-run:
@@ -108,7 +108,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           BASE: ${{ inputs.target-branch }}
-          ALLOW_UNCHANGED: ${{ inputs.allow-unchanged }}
+          CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
         shell: bash
         run: |
           set -euo pipefail
@@ -118,12 +118,12 @@ jobs:
           git checkout -b "$branch"
           # Subsequent commits on this branch are normal development changes.
           git add -u
-          if git diff --cached --quiet && [[ "$ALLOW_UNCHANGED" != true ]]; then
+          if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]]; then
             echo "::notice title=No version changes::Selected packages already have the requested versions. No release preparation PR is required."
             {
               echo "## No version changes to prepare"
               echo
-              echo "The selected package versions already match the target branch. Enable \`allow-unchanged\` to open a review PR for README, changelog, or other release edits."
+              echo "The selected package versions already match the target branch. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
               echo
               echo "To publish an existing version, use the **Release package** workflow with \`version-mode: package-json\`, \`draft: false\`, and \`dry-run: false\` after reviewing its existing draft."
               echo
