@@ -33,6 +33,8 @@ describe("release review opt-in", () => {
     expect(caller).toMatch(
       /create-pr-without-version-changes:[\s\S]*?type: boolean\s+default: false/,
     );
-    expect(caller).toContain("create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}");
+    expect(caller).toContain(
+      "create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}",
+    );
   });
 });
