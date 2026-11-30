@@ -42,9 +42,11 @@ beforeEach(() => {
       if (args.includes("clone")) mkdirSync(args.at(-1)!, { recursive: true });
       if (args.includes("ls-remote"))
         return remoteBranch ? "abc refs/heads/existing\n" : "";
-      if (args.includes("merge-base") || args.includes("rev-parse")) return "base\n";
+      if (args.includes("merge-base") || args.includes("rev-parse"))
+        return "base\n";
       if (args.includes("--name-only")) {
-        if (args.includes("-z")) return pending ? "workflow.yml\0other.yml\0" : "";
+        if (args.includes("-z"))
+          return pending ? "workflow.yml\0other.yml\0" : "";
         if (args.includes("abc")) return stale ? "workflow.yml\n" : "";
         return changed ? "workflow.yml\n" : "";
       }
@@ -83,16 +85,22 @@ describe("copy action publication modes", () => {
   });
   it("refreshes stale PR content even when selected files match main", () => {
     remoteBranch = true;
-    openPr = JSON.stringify({ url: "https://github.com/example/destination/pull/4" });
+    openPr = JSON.stringify({
+      url: "https://github.com/example/destination/pull/4",
+    });
     changed = false;
     stale = true;
     expect(copyFiles(options).changed).toBe(true);
     expect(pushes()).toHaveLength(1);
-    expect(calls("git").find((args) => args.includes("commit"))).toContain("--allow-empty");
+    expect(calls("git").find((args) => args.includes("commit"))).toContain(
+      "--allow-empty",
+    );
   });
   it("replays only unselected pending files before copying", () => {
     remoteBranch = true;
-    openPr = JSON.stringify({ url: "https://github.com/example/destination/pull/4" });
+    openPr = JSON.stringify({
+      url: "https://github.com/example/destination/pull/4",
+    });
     pending = true;
     stale = true;
     expect(copyFiles(options).changed).toBe(true);
