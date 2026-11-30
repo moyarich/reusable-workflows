@@ -14,6 +14,8 @@ let changed: boolean;
 let remoteBranch: boolean;
 let openPr: string;
 let matchingPrs: string;
+let deletedOnBase: string;
+let pendingPaths: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "copy-runtime-test-"));
   const source = join(root, "source");
@@ -34,6 +36,8 @@ beforeEach(() => {
   remoteBranch = false;
   openPr = "{}";
   matchingPrs = "[]";
+  deletedOnBase = "";
+  pendingPaths = "workflow.yml\0";
   subprocess.mockReset();
   subprocess.mockImplementation((command: string, args: string[]) => {
     if (command === "git") {
@@ -42,6 +46,8 @@ beforeEach(() => {
         return remoteBranch ? "abc refs/heads/existing\n" : "";
       if (args.includes("merge-base") || args.includes("rev-parse"))
         return "base\n";
+      if (args.includes("--diff-filter=D")) return deletedOnBase;
+      if (args.includes("--name-only") && args.includes("-z")) return pendingPaths;
       if (args.includes("--name-only")) return changed ? "workflow.yml\n" : "";
       if (args.includes("--stat")) return "workflow.yml | 1 +\n";
       return "";
@@ -91,6 +97,30 @@ describe("copy action publication modes", () => {
     );
     expect(calls("gh").some((args) => args[1] === "create")).toBe(false);
   });
+  it("preserves base deletions while replaying other unselected pending changes", () => {
+    remoteBranch = true;
+    openPr = JSON.stringify({
+      url: "https://github.com/example/destination/pull/4",
+      title: "Sync workflows",
+    });
+    deletedOnBase = ".github/workflows/prepare-release-pr.yml\0";
+    pendingPaths =
+      ".github/workflows/prepare-release-pr.yml\0notes.md\0workflow.yml\0";
+
+    copyFiles(options);
+
+    const patches = calls("git").filter((args) =>
+      args.some((arg) => arg.startsWith("--output=")),
+    );
+    expect(patches).toHaveLength(1);
+    expect(patches[0]).toContain(":(literal)notes.md");
+    expect(patches[0]).not.toContain(
+      ":(literal).github/workflows/prepare-release-pr.yml",
+    );
+    expect(patches[0]).not.toContain(":(literal)workflow.yml");
+    expect(pushes()).toHaveLength(1);
+  });
+
   it("updates an existing PR branch without creating a second PR", () => {
     remoteBranch = true;
     openPr = JSON.stringify({
