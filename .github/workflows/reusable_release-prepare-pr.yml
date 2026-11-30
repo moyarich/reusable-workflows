@@ -135,7 +135,7 @@ jobs:
             # GitHub needs a real file difference for an editable review PR.
             # Keep selection in the PR body; this marker is informational only.
             mkdir -p .github
-            printf '# Release review\n\nPreparation run: %s (attempt %s)\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > .github/release-review.md
+            printf '# Release review\n\nPreparation run: %s (attempt %s)\nPrepared at: %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > .github/release-review.md
             git add -- .github/release-review.md
           fi
           git diff --cached --check
