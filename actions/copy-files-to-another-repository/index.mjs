@@ -29,7 +29,7 @@ function copyFiles(options) {
 	const git = (...args) => execFileSync("git", args, {
 		cwd: destination,
 		encoding: "utf8",
-		maxBuffer: 16 * 1024 * 1024,
+		maxBuffer: 16777216,
 		stdio: [
 			"ignore",
 			"pipe",
