@@ -64,6 +64,12 @@ These two workflows prepare and verify; they intentionally do NOT automatically 
 
 Preparation is reviewable and uses a fresh branch per run; it never force-pushes a reviewed branch. Dry-run is the default.
 
+## Review a release without changing versions
+
+Set `version-mode: package-json`, `create-pr-without-version-changes: true`, and `dry-run: false` in the Release: Create Pull Request workflow to open an editable release PR from the target branch even when every selected version already matches. Edit README files, changelogs, code, or tests on that branch before merging. The default `create-pr-without-version-changes: false` still skips PR creation when there are no changes; dry runs never create a branch or PR.
+
+For a no-change preparation, the workflow commits or updates `.github/release-review.md` with the preparation run, attempt, and UTC timestamp. This supplies a real file difference for GitHub. Once other changes exist, you may remove the marker (or restore its base version) before merging. If retained, it remains a small informational file; it does not select packages or control publication. The PR description still holds the package selection, and the merge verifier reads final package versions from the merged tree.
+
 ## Updating an existing release PR
 
 The proposed manifest artifact is informational and may become stale after manually editing the PR. Never publish directly from that artifact. The merge verifier derives approved package versions from the **final merged package.json changes** so manual amendments take precedence. Release branches may be updated from main; changes must pass CI again. The verifier compares the final merged tree directly against the PR base SHA reported by GitHub, excluding unrelated main-branch changes. End-to-end validation is still required for squash, merge-commit, and rebase strategies before production activation.

@@ -28,6 +28,10 @@ on:
         description: Exact version for exact mode
         type: string
         default: ""
+      create-pr-without-version-changes:
+        description: Create a release PR for editing README, changelog, or other files without changing versions
+        type: boolean
+        default: false
       dry-run:
         description: Preview version changes only; disable to create a release pull request
         type: boolean
@@ -50,6 +54,7 @@ jobs:
       version-bump: ${{ inputs.version-bump }}
       exact-version: ${{ inputs.exact-version }}
       target-branch: main
+      create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}
