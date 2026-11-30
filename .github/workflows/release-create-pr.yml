@@ -28,8 +28,8 @@ on:
         description: Exact version for exact mode
         type: string
         default: ""
-      allow-unchanged:
-        description: Open a release review PR even without version changes
+      create-pr-without-version-changes:
+        description: Create a release PR for editing README, changelog, or other files without changing versions
         type: boolean
         default: false
       dry-run:
@@ -54,7 +54,7 @@ jobs:
       version-bump: ${{ inputs.version-bump }}
       exact-version: ${{ inputs.exact-version }}
       target-branch: main
-      allow-unchanged: ${{ inputs.allow-unchanged }}
+      create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}
