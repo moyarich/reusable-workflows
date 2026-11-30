@@ -78,6 +78,27 @@ jobs:
           }
           validate-exports() {
             local manifest="$1"
+            # CLI-only packages expose executables rather than importable modules.
+            # Validate their packed bin targets without requiring artificial exports.
+            if node -e 'const p=require(require("node:path").resolve(process.argv[1])); process.exit(!p.main && (!p.exports || Object.keys(p.exports).length === 0) && (typeof p.bin === "string" || Object.keys(p.bin || {}).length > 0) ? 0 : 1)' "$manifest"; then
+              node --input-type=module - "$manifest" <<'NODE'
+          import { readFileSync, statSync } from 'node:fs';
+          import { dirname, resolve, relative, isAbsolute } from 'node:path';
+          import { execFileSync } from 'node:child_process';
+          const manifest = resolve(process.argv[2]);
+          const root = dirname(manifest);
+          const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
+          const packed = new Set(JSON.parse(execFileSync('npm', ['pack','--dry-run','--ignore-scripts','--json'], {cwd:root, encoding:'utf8'}))[0].files.map(f=>f.path));
+          const bins = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin);
+          for (const target of bins) {
+            if (typeof target !== 'string' || !target || isAbsolute(target) || target.split(/[\\/]/).includes('..')) throw new Error('Invalid bin target: '+target);
+            const file = relative(root, resolve(root,target)).replaceAll('\\','/');
+            if (!packed.has(file) || !statSync(resolve(root,file)).isFile()) throw new Error('Missing packed bin '+target);
+          }
+          console.log('Validated '+bins.length+' packed CLI bin targets');
+          NODE
+              return $?
+            fi
             # The external validator requires a root export and cannot expand
             # nested wildcard targets. Check the actual packed files for these
             # valid Node export maps instead.
