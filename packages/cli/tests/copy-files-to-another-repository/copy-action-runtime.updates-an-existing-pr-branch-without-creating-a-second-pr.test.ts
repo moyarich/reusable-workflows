@@ -40,6 +40,8 @@ beforeEach(() => {
       if (args.includes("clone")) mkdirSync(args.at(-1)!, { recursive: true });
       if (args.includes("ls-remote"))
         return remoteBranch ? "abc refs/heads/existing\n" : "";
+      if (args.includes("merge-base") || args.includes("rev-parse"))
+        return "base\n";
       if (args.includes("--name-only")) return changed ? "workflow.yml\n" : "";
       if (args.includes("--stat")) return "workflow.yml | 1 +\n";
       return "";
