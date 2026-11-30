@@ -66,7 +66,7 @@ Preparation is reviewable and uses a fresh branch per run; it never force-pushes
 
 ## Review a release without changing versions
 
-Set `version-mode: package-json`, `allow-unchanged: true`, and `dry-run: false` in the Release: Create Pull Request workflow to open an editable release PR from the target branch even when every selected version already matches. Edit README files, changelogs, code, or tests on that branch before merging. The default `allow-unchanged: false` still skips PR creation when there are no changes; dry runs never create a branch or PR.
+Set `version-mode: package-json`, `create-pr-without-version-changes: true`, and `dry-run: false` in the Release: Create Pull Request workflow to open an editable release PR from the target branch even when every selected version already matches. Edit README files, changelogs, code, or tests on that branch before merging. The default `create-pr-without-version-changes: false` still skips PR creation when there are no changes; dry runs never create a branch or PR.
 
 For a no-change preparation, the workflow commits or updates `.github/release-review.md` with the preparation run and attempt. This supplies a real file difference for GitHub. Once other changes exist, you may remove the marker (or restore its base version) before merging. If retained, it remains a small informational file; it does not select packages or control publication. The PR description still holds the package selection, and the merge verifier reads final package versions from the merged tree.
 
