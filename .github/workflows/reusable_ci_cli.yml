@@ -88,8 +88,10 @@ jobs:
           # Prefer the root build script: workspaces can require ordered builds.
           if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
             npm run build
-          else
+          elif node -e "const w=require('./package.json').workspaces; process.exit(Array.isArray(w) && w.length || Array.isArray(w?.packages) && w.packages.length ? 0 : 1)"; then
             npm run build --workspaces --if-present
+          else
+            echo "No root build script or npm workspaces; skipping build script."
           fi
           npm run build:package --if-present
 
@@ -126,8 +128,10 @@ jobs:
           # Root scripts may prepare generated declarations before typechecking.
           if node -e "process.exit(require('./package.json').scripts?.typecheck ? 0 : 1)"; then
             npm run typecheck
-          else
+          elif node -e "const w=require('./package.json').workspaces; process.exit(Array.isArray(w) && w.length || Array.isArray(w?.packages) && w.packages.length ? 0 : 1)"; then
             npm run typecheck --workspaces --if-present
+          else
+            echo "No root typecheck script or npm workspaces; skipping typecheck script."
           fi
           if [[ -f tsconfig.tests.json ]]; then
             npx --no-install tsc -p tsconfig.tests.json --noEmit
