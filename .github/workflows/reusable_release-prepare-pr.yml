@@ -20,6 +20,10 @@ on:
       target-branch:
         type: string
         default: main
+      allow-unchanged:
+        description: Open a review PR even when package versions and files are unchanged
+        type: boolean
+        default: false
       dry-run:
         type: boolean
         default: true
@@ -104,6 +108,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           BASE: ${{ inputs.target-branch }}
+          ALLOW_UNCHANGED: ${{ inputs.allow-unchanged }}
         shell: bash
         run: |
           set -euo pipefail
@@ -111,15 +116,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
-          # Release selection metadata is committed even when versions already match.
           # Subsequent commits on this branch are normal development changes.
           git add -u
-          if git diff --cached --quiet; then
+          if git diff --cached --quiet && [[ "$ALLOW_UNCHANGED" != true ]]; then
             echo "::notice title=No version changes::Selected packages already have the requested versions. No release preparation PR is required."
             {
               echo "## No version changes to prepare"
               echo
-              echo "The selected package versions already match the target branch. GitHub cannot open a pull request without changed files."
+              echo "The selected package versions already match the target branch. Enable \`allow-unchanged\` to open a review PR for README, changelog, or other release edits."
               echo
               echo "To publish an existing version, use the **Release package** workflow with \`version-mode: package-json\`, \`draft: false\`, and \`dry-run: false\` after reviewing its existing draft."
               echo
@@ -127,6 +131,14 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          if git diff --cached --quiet; then
+            # GitHub needs a real file difference for an editable review PR.
+            # Keep selection in the PR body; this marker is informational only.
+            mkdir -p .github
+            printf '# Release review\n\nPreparation run: %s (attempt %s)\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > .github/release-review.md
+            git add -- .github/release-review.md
+          fi
+          git diff --cached --check
           git commit -m "release: prepare selected workspace versions"
           git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
           node --input-type=module <<'NODE'
@@ -134,7 +146,8 @@ jobs:
           const { packages } = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/release-preparation/manifest.json", "utf8"));
           const selection = { schemaVersion: 1, packages: packages.map(({name, directory}) => ({name, directory})) };
           const body = [
-            "Review workspace versions, dependency ranges and lockfile. The branch remains editable: code, tests, changelog and versions may change before merge.",
+            "Review workspace versions, dependency ranges and lockfile. The branch remains editable: README, changelog, code, tests and versions may change before merge.",
+            "If present, .github/release-review.md is an informational review marker. You may remove or restore it to the base version after making other changes.",
             "",
             "The following package selection can be edited during review. Final versions are read from merged package.json files.",
             "",
