@@ -11,6 +11,8 @@ vi.mock("node:child_process", () => ({ execFileSync: subprocess }));
 let root: string;
 let options: CopyOptions;
 let changed: boolean;
+let stale: boolean;
+let pending: boolean;
 let remoteBranch: boolean;
 let openPr: string;
 beforeEach(() => {
@@ -30,6 +32,8 @@ beforeEach(() => {
     mode: "pull-request",
   };
   changed = true;
+  stale = false;
+  pending = false;
   remoteBranch = false;
   openPr = "{}";
   subprocess.mockReset();
@@ -38,7 +42,12 @@ beforeEach(() => {
       if (args.includes("clone")) mkdirSync(args.at(-1)!, { recursive: true });
       if (args.includes("ls-remote"))
         return remoteBranch ? "abc refs/heads/existing\n" : "";
-      if (args.includes("--name-only")) return changed ? "workflow.yml\n" : "";
+      if (args.includes("merge-base") || args.includes("rev-parse")) return "base\n";
+      if (args.includes("--name-only")) {
+        if (args.includes("-z")) return pending ? "workflow.yml\0other.yml\0" : "";
+        if (args.includes("abc")) return stale ? "workflow.yml\n" : "";
+        return changed ? "workflow.yml\n" : "";
+      }
       if (args.includes("--stat")) return "workflow.yml | 1 +\n";
       return "";
     }
@@ -68,8 +77,28 @@ describe("copy action publication modes", () => {
     expect(copyFiles(options).pullRequestUrl).toBe(
       "https://github.com/example/destination/pull/4",
     );
-    expect(calls("git").some((args) => args.includes("fetch"))).toBe(false);
+    expect(calls("git").some((args) => args.includes("fetch"))).toBe(true);
     expect(calls("gh").some((args) => args[1] === "create")).toBe(false);
     expect(pushes()).toHaveLength(0);
+  });
+  it("refreshes stale PR content even when selected files match main", () => {
+    remoteBranch = true;
+    openPr = JSON.stringify({ url: "https://github.com/example/destination/pull/4" });
+    changed = false;
+    stale = true;
+    expect(copyFiles(options).changed).toBe(true);
+    expect(pushes()).toHaveLength(1);
+    expect(calls("git").find((args) => args.includes("commit"))).toContain("--allow-empty");
+  });
+  it("replays only unselected pending files before copying", () => {
+    remoteBranch = true;
+    openPr = JSON.stringify({ url: "https://github.com/example/destination/pull/4" });
+    pending = true;
+    stale = true;
+    expect(copyFiles(options).changed).toBe(true);
+    const patch = calls("git").find((args) => args.includes("--binary"));
+    expect(patch).toContain(":(literal)other.yml");
+    expect(patch).not.toContain(":(literal)workflow.yml");
+    expect(calls("git").some((args) => args.includes("apply"))).toBe(true);
   });
 });

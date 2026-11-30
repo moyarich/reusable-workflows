@@ -53,7 +53,7 @@ The reusable workflow takes `repository` (optional destination filter), `dry-run
 
 The generator reads the **canonical** workflow, applies destination-specific overrides, and never merges arbitrary destination YAML. Publishing workflows are selected by the canonical configuration and copied like other selected workflow files, without reading or validating a destination `publish.yml`. Review publishing changes in the destination pull request. Where the canonical release/publish caller has a placeholder choice such as `packages/example`, it is only selected alongside the canonical `sync-release-package-choices.yml`. The synchronizer updates package options for the destination; it is not the copier's job to hardcode package names.
 
-PR mode preserves existing synchronization review-branch commits and uses non-force pushes; diverged branches require manual reconciliation. No-op content does not create new commits. A dry run does not push. The configuration file itself is not copied to destinations.
+PR mode reuses the existing synchronization pull request and refreshes its review branch from the latest destination base. Selected files are replaced with the current generated files, even when they match the base. Pending changes outside the selected scope are replayed using a three-way patch; conflicts stop synchronization without pushing. Updates use a force-with-lease guard so concurrent changes are not overwritten. Identical content on the current base does not create new commits. A dry run does not push. The configuration file itself is not copied to destinations.
 
 ## Troubleshooting
 
@@ -62,4 +62,4 @@ PR mode preserves existing synchronization review-branch commits and uses non-fo
 - **Publishing selection**: configure repository-specific includes or exclusions and review changes to publishing callers before merging.
 - **No source files generated**: verify source filename globs, destination selection, exclusions, and package-choice synchronizer selection.
 - **Authentication failure**: verify `_WORKFLOW_TOKEN` rights to destination workflows/contents and source checkout.
-- **Conflicting PR branch**: reconcile review-branch edits instead of force-overwriting them.
+- **Conflicting PR branch**: resolve conflicts in pending unselected changes before retrying synchronization.
