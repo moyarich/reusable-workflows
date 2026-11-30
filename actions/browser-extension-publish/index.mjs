@@ -1,8 +1,8 @@
-import { r as Option, t as Command } from "../_chunks/esm-CeeLd381.mjs";
-import { execFileSync } from "node:child_process";
-import { dirname, join, relative, resolve } from "node:path";
+import { r as Option, t as Command } from "../_chunks/esm-DvT9MYf4.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
+import { execFileSync } from "node:child_process";
 // ../cli/src/browser-extension-publish/chrome-publish.ts
 /** Chrome Web Store API orchestration, independent of Commander parsing. */
 async function jsonRequest(url, init) {

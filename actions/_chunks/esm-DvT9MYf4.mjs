@@ -1,4 +1,10 @@
-import { i as __require, o as __toESM, t as __commonJSMin } from "./rolldown-runtime-C1I3wEg2.mjs";
+import { o as __toESM, t as __commonJSMin } from "./rolldown-runtime-DTMTOcZb.mjs";
+import { createRequire as __createRequire } from "node:module";
+function __require() {
+	const require = __createRequire(import.meta.url);
+	__require = () => require;
+	return require;
+}
 // ../../node_modules/commander/lib/error.js
 var require_error = /* @__PURE__ */ __commonJSMin(((exports) => {
 	/**
@@ -1007,11 +1013,11 @@ var require_suggestSimilar = /* @__PURE__ */ __commonJSMin(((exports) => {
 }));
 // ../../node_modules/commander/lib/command.js
 var require_command = /* @__PURE__ */ __commonJSMin(((exports) => {
-	var EventEmitter = __require("node:events").EventEmitter;
-	var childProcess = __require("node:child_process");
-	var path = __require("node:path");
-	var fs = __require("node:fs");
-	var process = __require("node:process");
+	var EventEmitter = (/* @__PURE__ */ __require())("node:events").EventEmitter;
+	var childProcess = (/* @__PURE__ */ __require())("node:child_process");
+	var path = (/* @__PURE__ */ __require())("node:path");
+	var fs = (/* @__PURE__ */ __require())("node:fs");
+	var process = (/* @__PURE__ */ __require())("node:process");
 	var { Argument, humanReadableArgName } = require_argument();
 	var { CommanderError } = require_error();
 	var { Help, stripColor } = require_help();
