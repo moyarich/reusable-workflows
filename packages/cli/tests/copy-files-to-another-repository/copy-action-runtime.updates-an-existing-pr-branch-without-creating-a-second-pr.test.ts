@@ -47,7 +47,8 @@ beforeEach(() => {
       if (args.includes("merge-base") || args.includes("rev-parse"))
         return "base\n";
       if (args.includes("--diff-filter=D")) return deletedOnBase;
-      if (args.includes("--name-only") && args.includes("-z")) return pendingPaths;
+      if (args.includes("--name-only") && args.includes("-z"))
+        return pendingPaths;
       if (args.includes("--name-only")) return changed ? "workflow.yml\n" : "";
       if (args.includes("--stat")) return "workflow.yml | 1 +\n";
       return "";

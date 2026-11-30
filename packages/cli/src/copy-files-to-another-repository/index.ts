@@ -252,7 +252,15 @@ export function copyFiles(options: CopyOptions): {
         // Respect files removed from the current base instead of replaying
         // stale changes from a pending synchronization PR.
         const deletedOnBase = new Set(
-          git("diff", "--diff-filter=D", "--name-only", "--no-renames", "-z", ancestor, "HEAD")
+          git(
+            "diff",
+            "--diff-filter=D",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            ancestor,
+            "HEAD",
+          )
             .split("\0")
             .filter(Boolean),
         );
