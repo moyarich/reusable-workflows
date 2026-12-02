@@ -7,6 +7,11 @@ on:
         type: string
         required: false
         default: ""
+      browser-only-packages:
+        description: JSON array of package names requiring a browser runtime; validate installed resolution instead of Node execution
+        type: string
+        required: false
+        default: "[]"
       expected-author:
         description: Expected author value for publishable workspace package manifests; empty disables author lint
         type: string
@@ -65,6 +70,7 @@ jobs:
           npm_config_userconfig: ${{ runner.temp }}/npm-lint-npmrc
           EXPECTED_AUTHOR: ${{ inputs.expected-author }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          BROWSER_ONLY_PACKAGES: ${{ inputs.browser-only-packages || '[]' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -214,6 +220,23 @@ jobs:
           const name = process.argv[2];
           const pkg = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
           const exports = pkg.exports;
+          const cliOnly = !pkg.main && !pkg.types && !pkg.typings && (!exports || Object.keys(exports).length === 0) && (typeof pkg.bin === 'string' || Object.keys(pkg.bin || {}).length > 0);
+          const browserOnlyPackages = JSON.parse(process.env.BROWSER_ONLY_PACKAGES || '[]');
+          if (!Array.isArray(browserOnlyPackages) || browserOnlyPackages.some(value => typeof value !== 'string')) throw new Error('browser-only-packages must be a JSON string array');
+          if (cliOnly) {
+            const { statSync } = await import('node:fs');
+            const { execFileSync } = await import('node:child_process');
+            const bins = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin);
+            for (const bin of bins) {
+              const file = resolve('node_modules', name, bin);
+              if (!statSync(file).isFile()) throw new Error('Missing installed CLI bin: ' + bin);
+              if (/\.(?:[cm]?js)$/.test(file)) execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
+            }
+            console.log('Installed CLI bin targets validated; no library import declared');
+            writeFileSync('smoke-sources.json', '[]');
+            process.exit(0);
+          }
+          const browserOnly = browserOnlyPackages.includes(name);
           const root = exports && typeof exports === 'object' && !Array.isArray(exports) &&
             Object.keys(exports).some(k => k.startsWith('.')) ? exports['.'] : exports;
           function target(value, conditions) {
@@ -241,16 +264,28 @@ jobs:
           const specifier = JSON.stringify(name);
           const sources = [];
           if (runtime(importTarget)) {
-            await import(name);
-            console.log('Installed ESM import passed');
+            if (browserOnly) {
+              const { fileURLToPath } = await import('node:url');
+              const { statSync } = await import('node:fs');
+              if (!statSync(fileURLToPath(import.meta.resolve(name))).isFile()) throw new Error('Missing installed browser entry: ' + name);
+              console.log('Installed browser entry resolved; execution requires a browser');
+            } else {
+              await import(name);
+              console.log('Installed ESM import passed');
+            }
             if (types(target(root, new Set([...conditions('import'), 'types']))) || pkg.types || pkg.typings) {
               writeFileSync('consumer.mts', 'import * as library from ' + specifier + ';\nvoid library;\n');
               sources.push('consumer.mts');
             }
           }
           if (commonjs) {
-            createRequire(import.meta.url)(name);
-            console.log('Installed CommonJS require passed');
+            if (browserOnly) {
+              const { statSync } = await import('node:fs');
+              if (!statSync(createRequire(import.meta.url).resolve(name)).isFile()) throw new Error('Missing installed browser entry: ' + name);
+            } else {
+              createRequire(import.meta.url)(name);
+              console.log('Installed CommonJS require passed');
+            }
             if (types(target(root, new Set([...conditions('require'), 'types']))) || pkg.types || pkg.typings) {
               writeFileSync('consumer.cts', 'import library = require(' + specifier + ');\nvoid library;\n');
               sources.push('consumer.cts');
@@ -334,6 +369,7 @@ jobs:
           const manifest = JSON.parse(readFileSync(process.argv[2], 'utf8'));
           const diagnostics = JSON.parse(readFileSync(process.argv[3], 'utf8'));
           const problems = diagnostics.problems ?? {};
+          const cliOnly = !manifest.main && !manifest.types && !manifest.typings && (!manifest.exports || Object.keys(manifest.exports).length === 0) && (typeof manifest.bin === "string" || Object.keys(manifest.bin || {}).length > 0);
           // Stylesheets are assets, not JavaScript entry points. A CSS
           // export must not make an otherwise ESM-only package appear to
           // support CommonJS require() in TypeScript's Node16 mode.
@@ -359,6 +395,7 @@ jobs:
           const failures = [];
           for (const [kind, entries] of Object.entries(problems)) {
             for (const problem of entries) {
+              if (cliOnly && kind === "NoResolution" && problem.entrypoint === ".") continue;
               if (!ignored.has(problem.resolutionKind)) {
                 failures.push(`${kind}: ${problem.entrypoint} (${problem.resolutionKind})`);
               }
