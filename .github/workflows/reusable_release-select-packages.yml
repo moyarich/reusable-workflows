@@ -87,14 +87,15 @@ jobs:
       - name: Select affected packages
         id: select
         env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ inputs.event-name }}
           INPUT_PACKAGE: ${{ inputs.package }}
           CHANGED_PACKAGES_ONLY: ${{ inputs.changed-packages-only }}
-          BEFORE_SHA: ${{ inputs.before-sha }}
           AFTER_SHA: ${{ inputs.after-sha }}
           PACKAGES_JSON: ${{ inputs.packages-json }}
           IGNORED_PATHS_JSON: ${{ inputs.ignored-paths-json }}
-          VERSION_MODE: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || '' }}
+          VERSION_MODE: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || 'auto' }}
           VERSION_BUMP: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-bump || '' }}
           EXACT_VERSION: ${{ inputs.event-name == 'workflow_dispatch' && inputs.exact-version || '' }}
         shell: bash
@@ -215,43 +216,35 @@ jobs:
               )"
             fi
           else
-            if [ -n "$BEFORE_SHA" ] &&
-               [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] &&
-               git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
-              CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
-            else
-              CHANGED_FILES="$(git diff-tree --root --no-commit-id --name-only -r "$AFTER_SHA")"
-            fi
-
+            RELEASES_JSON="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
             SELECTED="$(
-              PACKAGES_JSON="$PACKAGES_JSON" CHANGED_FILES="$CHANGED_FILES" IGNORED_PATHS_JSON="$IGNORED_PATHS_JSON" node --input-type=module <<'NODE'
-          const packages = JSON.parse(process.env.PACKAGES_JSON || "[]");
-          const files = (process.env.CHANGED_FILES || "")
-            .split("\n")
-            .map((file) => file.trim())
-            .filter(Boolean);
-
+              PACKAGES_JSON="$PACKAGES_JSON" RELEASES_JSON="$RELEASES_JSON" node --input-type=module <<'NODE'
+          import { execFileSync } from "node:child_process";
+          const packages = JSON.parse(process.env.PACKAGES_JSON);
+          const releases = JSON.parse(process.env.RELEASES_JSON).flat();
           const ignored = new Set(JSON.parse(process.env.IGNORED_PATHS_JSON || "[]"));
-          const selected = packages.filter((pkg) => {
-            if (pkg.directory === ".") {
-              return files.some(
-                (file) =>
-                  !packages.some(
-                    (candidate) =>
-                      candidate.directory !== "." &&
-                      (file === candidate.directory ||
-                        file.startsWith(`${candidate.directory}/`)),
-                  ) &&
-                  !ignored.has(file),
-              );
-            }
-
-            return files.some(
-              (file) =>
-                file === pkg.directory || file.startsWith(`${pkg.directory}/`),
-            );
+          const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+          const belongs = (pkg, file) => pkg.directory === "."
+            ? !ignored.has(file) && !packages.some(candidate =>
+                candidate.directory !== "." &&
+                (file === candidate.directory || file.startsWith(candidate.directory + "/")))
+            : file === pkg.directory || file.startsWith(pkg.directory + "/");
+          const selected = packages.filter(pkg => {
+            const prefix = pkg.directory === "." ? "v" : pkg.name + "@";
+            const published = releases.filter(release =>
+              !release.draft && release.tag_name.startsWith(prefix))
+              .sort((a, b) => (a.published_at || a.created_at).localeCompare(b.published_at || b.created_at))
+              .at(-1);
+            // Never use an unpublished tag or a draft as the baseline.
+            if (!published) return true;
+            const ref = "refs/tags/" + published.tag_name;
+            // Fail visibly when published history is inconsistent instead of
+            // silently skipping packages or choosing an unrelated baseline.
+            const baseline = git("rev-parse", "--verify", ref + "^{commit}");
+            const files = git("diff", "--name-only", baseline, process.env.AFTER_SHA, "--")
+              .split("\n").filter(Boolean);
+            return files.some(file => belongs(pkg, file));
           });
-
           process.stdout.write(JSON.stringify(selected));
           NODE
             )"
@@ -311,6 +304,9 @@ jobs:
             echo "| --- | --- |"
             echo "| Selected packages | **$COUNT** |"
             echo "| Changed packages only | $CHANGED_PACKAGES_ONLY |"
+            if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "| Comparison baseline | Last published release per package |"
+            fi
             echo
             echo '~~~json'
             jq . <<< "$SELECTED"
