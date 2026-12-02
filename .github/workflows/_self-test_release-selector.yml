@@ -88,3 +88,30 @@ jobs:
           [ "$COUNT" = "1" ]
           [ "$VERSION_MODE" = "auto" ]
           jq -e '.include | length == 1 and .[0].name == "release-selector-self-test-unpublished"' <<< "$MATRIX_JSON"
+
+  manual-auto:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/reusable_release-select-packages.yml
+    with:
+      packages-json: '{"included":[{"name":"example","directory":"packages/example"}],"filtered":[],"total":1}'
+      package: all
+      changed-packages-only: true
+      event-name: workflow_dispatch
+      after-sha: ${{ github.sha }}
+      target-branch: ${{ github.sha }}
+      version-mode: auto
+
+  verify-manual-auto:
+    needs: manual-auto
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify native auto selection
+        env:
+          COUNT: ${{ needs.manual-auto.outputs.count }}
+          MODE: ${{ needs.manual-auto.outputs.version-mode }}
+        run: |
+          set -euo pipefail
+          [ "$COUNT" = "1" ]
+          [ "$MODE" = "auto" ]
