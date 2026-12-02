@@ -738,6 +738,51 @@ jobs:
 
           BODY="$(cat "$BODY_FILE")"
 
+          # A path-scoped PR can touch only tests or release bookkeeping.
+          # Compare the actual package tree against its last published tag.
+          # Keep explicit release requests, first releases, root targets, and
+          # custom include-path scopes unchanged.
+          if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -n "$TARGET_PATH" ] && [ "$TARGET_PATH" != "." ] && [ "$INCLUDE_PATHS" = "[]" ] && [ -z "$SEED_BODY_BASE64" ]; then
+            HAS_PACKAGE_CHANGES="$(node --input-type=module <<'NODE'
+          import { execFileSync } from "node:child_process";
+          const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+          const dir = process.env.TARGET_PATH.replace(/\/$/, "");
+          const tag = process.env.PREVIOUS_TAG;
+          const files = git("diff", "--no-renames", "--name-only", "-z", tag, "HEAD", "--", dir)
+            .split("\0").filter(Boolean);
+          const changed = files.some((file) => {
+            const local = file.slice(dir.length + 1);
+            if (local === "package.json") {
+              const before = JSON.parse(git("show", tag + ":" + file));
+              const after = JSON.parse(git("show", "HEAD:" + file));
+              const normalize = (value) => {
+                if (Array.isArray(value)) return value.map(normalize);
+                if (value && typeof value === "object") return Object.fromEntries(
+                  Object.keys(value).sort().map(key => [key, normalize(value[key])]));
+                return value;
+              };
+              for (const key of ["version", "devDependencies"]) {
+                delete before[key];
+                delete after[key];
+              }
+              return JSON.stringify(normalize(before)) !== JSON.stringify(normalize(after));
+            }
+            if (/^(?:CHANGELOG\.md|package-lock\.json)$/i.test(local)) return false;
+            if (/(?:^|\/)(?:tests?|__tests__|__mocks__|__snapshots__)(?:\/|$)/.test(local)) return false;
+            if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(local)) return false;
+            return true;
+          });
+          process.stdout.write(String(changed));
+          NODE
+            )"
+            if [ "$HAS_PACKAGE_CHANGES" = "false" ]; then
+              echo "No release-relevant package changes since $PREVIOUS_TAG."
+              echo "action=skipped" >> "$GITHUB_OUTPUT"
+              echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+
           # The shared template marks each included merged PR. Do not create
           # empty follow-up drafts for packages without eligible changes.
           if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
