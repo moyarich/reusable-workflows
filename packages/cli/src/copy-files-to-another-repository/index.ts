@@ -206,7 +206,7 @@ export function copyFiles(options: CopyOptions): {
             "--limit",
             "100",
             "--json",
-            "number,url,title,body,headRefName",
+            "number,url,title,body,headRefName,isCrossRepository",
           ).trim(),
         ) as Array<{
           number: number;
@@ -214,15 +214,18 @@ export function copyFiles(options: CopyOptions): {
           title: string;
           body: string;
           headRefName: string;
+          isCrossRepository?: boolean;
         }>;
         const match = Array.isArray(candidates)
           ? candidates
               .filter(
                 (pr) =>
-                  pr.headRefName.startsWith("automation/copy-workflows-") &&
-                  pr.body?.includes(
-                    `Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`,
-                  ),
+                  !pr.isCrossRepository &&
+                  (pr.title === `chore(ci): sync shared workflow callers from ${options.sourceRepository}` ||
+                    (pr.headRefName.startsWith("automation/copy-workflows-") &&
+                      pr.body?.includes(
+                        `Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`,
+                      ))),
               )
               .sort((a, b) => a.number - b.number)[0]
           : undefined;
