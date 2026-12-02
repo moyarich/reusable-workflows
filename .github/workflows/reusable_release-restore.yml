@@ -393,6 +393,7 @@ jobs:
               echo '~~~'
             } >> "$GITHUB_STEP_SUMMARY"
 
+            jq -r '.[] | "Registry: \(.registry)\nError: \(.error // "none")\nDifferences: \((.result.differences // []) | join(", "))"' <<< "$EQUIVALENCE_RESULTS"
             echo "::error::Restore source does not match any published copy of $PACKAGE_NAME@$PACKAGE_VERSION."
             exit 1
           fi
