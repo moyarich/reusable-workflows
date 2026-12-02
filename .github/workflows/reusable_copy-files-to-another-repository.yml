@@ -206,7 +206,7 @@ jobs:
           # This protects publishing profiles and single-workflow selections.
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from "node:fs";
-          const mapping = {"release-draft.yml":"release-drafter-auto.yml","release-create-pr.yml":"release-prepare-files-pr.yml","release.yml":"release-package-assets.yml","release-approved-pr.yml":"release-internal-approved-pr.yml","sync-release-package-choices.yml":"release-internal-sync-packages.yml","reset-release.yml":"release-recovery-reset.yml","restore-release.yml":"release-recovery-restore.yml","delete-release-tag.yml":"release-recovery-delete-tag.yml","release-tag.yml":"release-recovery-manage-tag.yml","publish.yml":"publish-npm.yml","publish-vscode-vsx.yml":"publish-vscode.yml"};
+          const mapping = {"release-draft.yml":"release-drafter-auto.yml","release-create-pr.yml":"release-prepare-files-pr.yml","release.yml":"release-package-assets.yml","release-approved-pr.yml":"release-internal-approved-pr.yml","sync-release-package-choices.yml":"sync-workflow-packages.yml","release-internal-sync-packages.yml":"sync-workflow-packages.yml","reset-release.yml":"release-recovery-reset.yml","restore-release.yml":"release-recovery-restore.yml","delete-release-tag.yml":"release-recovery-delete-tag.yml","release-tag.yml":"release-recovery-manage-tag.yml","publish.yml":"publish-npm.yml","publish-vscode-vsx.yml":"publish-vscode.yml"};
           const { files } = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/generated-workflows.json", "utf8"));
           const explicit = JSON.parse(process.env.EXPLICIT_DELETIONS || "[]");
           if (!Array.isArray(explicit) || explicit.some((file) => typeof file !== "string")) {
