@@ -52,8 +52,13 @@ function resolve(mode, manifest, previous, bump = "patch") {
   }
 }
 
-test("auto uses published release, not ahead-of-release package.json", () => {
-  assert.strictEqual(resolve("auto", "0.2.1", "v0.2.0"), "version=0.2.1");
-  assert.strictEqual(resolve("auto", "0.3.0", "v0.2.0"), "version=0.2.1");
-  assert.strictEqual(resolve("", "0.2.1", "v0.2.0"), "version=0.2.1");
+test("auto leaves version unset for native Release Drafter when a published release exists", () => {
+  assert.strictEqual(resolve("auto", "0.2.1", "v0.2.0"), "version=");
+  assert.strictEqual(resolve("auto", "0.3.0", "v0.2.0"), "version=");
+  assert.strictEqual(resolve("", "0.2.1", "v0.2.0"), "version=");
+});
+
+test("auto preserves the initial version for the first release", () => {
+  assert.strictEqual(resolve("auto", "0.3.0", ""), "version=0.1.0");
+  assert.strictEqual(resolve("", "0.3.0", ""), "version=0.1.0");
 });

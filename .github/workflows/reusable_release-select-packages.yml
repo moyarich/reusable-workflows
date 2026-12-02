@@ -90,11 +90,10 @@ jobs:
           EVENT_NAME: ${{ inputs.event-name }}
           INPUT_PACKAGE: ${{ inputs.package }}
           CHANGED_PACKAGES_ONLY: ${{ inputs.changed-packages-only }}
-          BEFORE_SHA: ${{ inputs.before-sha }}
           AFTER_SHA: ${{ inputs.after-sha }}
           PACKAGES_JSON: ${{ inputs.packages-json }}
           IGNORED_PATHS_JSON: ${{ inputs.ignored-paths-json }}
-          VERSION_MODE: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || '' }}
+          VERSION_MODE: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || 'auto' }}
           VERSION_BUMP: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-bump || '' }}
           EXACT_VERSION: ${{ inputs.event-name == 'workflow_dispatch' && inputs.exact-version || '' }}
         shell: bash
@@ -215,46 +214,8 @@ jobs:
               )"
             fi
           else
-            if [ -n "$BEFORE_SHA" ] &&
-               [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ] &&
-               git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
-              CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$AFTER_SHA")"
-            else
-              CHANGED_FILES="$(git diff-tree --root --no-commit-id --name-only -r "$AFTER_SHA")"
-            fi
-
-            SELECTED="$(
-              PACKAGES_JSON="$PACKAGES_JSON" CHANGED_FILES="$CHANGED_FILES" IGNORED_PATHS_JSON="$IGNORED_PATHS_JSON" node --input-type=module <<'NODE'
-          const packages = JSON.parse(process.env.PACKAGES_JSON || "[]");
-          const files = (process.env.CHANGED_FILES || "")
-            .split("\n")
-            .map((file) => file.trim())
-            .filter(Boolean);
-
-          const ignored = new Set(JSON.parse(process.env.IGNORED_PATHS_JSON || "[]"));
-          const selected = packages.filter((pkg) => {
-            if (pkg.directory === ".") {
-              return files.some(
-                (file) =>
-                  !packages.some(
-                    (candidate) =>
-                      candidate.directory !== "." &&
-                      (file === candidate.directory ||
-                        file.startsWith(`${candidate.directory}/`)),
-                  ) &&
-                  !ignored.has(file),
-              );
-            }
-
-            return files.some(
-              (file) =>
-                file === pkg.directory || file.startsWith(`${pkg.directory}/`),
-            );
-          });
-
-          process.stdout.write(JSON.stringify(selected));
-          NODE
-            )"
+            # Release Drafter evaluates scoped merged PRs for every package.
+            SELECTED="$PACKAGES_JSON"
           fi
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -311,6 +272,9 @@ jobs:
             echo "| --- | --- |"
             echo "| Selected packages | **$COUNT** |"
             echo "| Changed packages only | $CHANGED_PACKAGES_ONLY |"
+            if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+              echo "| Comparison baseline | Native Release Drafter per package |"
+            fi
             echo
             echo '~~~json'
             jq . <<< "$SELECTED"

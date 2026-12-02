@@ -143,7 +143,7 @@ on:
         description: GitHub Release draft URL
         value: ${{ jobs.draft.outputs.release-url }}
       draft-action:
-        description: previewed, created, or updated
+        description: previewed, created, updated, or skipped
         value: ${{ jobs.draft.outputs.draft-action }}
       release-body:
         description: Resolved persistent GitHub Release draft body
@@ -247,7 +247,7 @@ jobs:
       - name: Load version-matched draft template
         id: assets
         env:
-          WORKFLOW_REF: ${{ job.workflow_ref }}
+          WORKFLOW_REF: ${{ job.workflow_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -340,6 +340,9 @@ jobs:
             version = JSON.parse(readFileSync(join(e.DIRECTORY || '.', 'package.json'), 'utf8')).version;
           // Auto mode uses only the latest published release as its baseline.
           // Explicit bump mode continues to use package.json when available.
+          } else if ((e.MODE === 'auto' || !e.MODE) && !e.EXPLICIT && e.PREVIOUS_TAG) {
+            // Let Release Drafter resolve the next version from scoped PRs.
+            version = '';
           } else if (e.MODE === 'auto' || e.MODE === 'bump' || (!e.MODE && !e.EXPLICIT)) {
             const kind = e.BUMP || 'patch';
             if (!['major','minor','patch','premajor','preminor','prepatch','prerelease'].includes(kind)) throw Error('Invalid version bump: ' + kind);
@@ -379,21 +382,100 @@ jobs:
           appendFileSync(e.GITHUB_OUTPUT, 'version=' + (version || '') + '\n');
           NODE
 
+      - name: Generate Release Drafter config
+        id: config
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          GENERATED=".github/release-drafter-generated.yml"
+
+          SOURCE_TEMPLATE="$SOURCE_TEMPLATE"           RELEASE_NAME_INPUT="$RELEASE_NAME_INPUT"           RELEASE_TAG_INPUT="$RELEASE_TAG_INPUT"           TAG_PREFIX="$TAG_PREFIX"           PACKAGE_NAME="$PACKAGE_NAME"           PACKAGE_DIRECTORY="$TARGET_PATH"           INCLUDE_PATHS="$INCLUDE_PATHS"           INPUT_VERSION="${{ steps.resolve-version.outputs.version || inputs.version }}"           node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+
+          const versionToken = process.env.INPUT_VERSION || "$RESOLVED_VERSION";
+          const releaseName = process.env.RELEASE_NAME_INPUT
+            .replaceAll("{{VERSION}}", versionToken)
+            .replaceAll("$RESOLVED_VERSION", versionToken);
+          const releaseTag =
+            process.env.RELEASE_TAG_INPUT ||
+            `${process.env.TAG_PREFIX}${versionToken}`;
+
+          const packageDirectory = process.env.PACKAGE_DIRECTORY;
+          const configuredPaths = JSON.parse(process.env.INCLUDE_PATHS || "[]");
+          const packagePaths =
+            configuredPaths.length > 0
+              ? configuredPaths
+              : [
+                  packageDirectory && packageDirectory !== "."
+                    ? `${packageDirectory}/**`
+                    : "**",
+                ];
+          const packagePathsYaml = packagePaths
+            .map((path) => `        - ${JSON.stringify(path)}`)
+            .join("\n");
+
+          const template = readFileSync(process.env.SOURCE_TEMPLATE, "utf8");
+          const scoped = Boolean(
+            process.env.PACKAGE_NAME ||
+            (packageDirectory && packageDirectory !== ".") ||
+            configuredPaths.length > 0
+          );
+          const packageFilter = scoped
+            ? "  - type: pre-include\n    when:\n      paths:\n" + packagePathsYaml + "\n\n"
+            : "";
+          const packageMarker = process.env.PACKAGE_NAME
+            ? "  <!-- release-draft-sync:candidate package=" + process.env.PACKAGE_NAME + " -->\n\n"
+            : "";
+          const installSection = process.env.PACKAGE_NAME
+            ? "\n  ## Install\n\n  " + "\x60\x60\x60" + "sh\n  npm install " + process.env.PACKAGE_NAME + "@" + versionToken + "\n  " + "\x60\x60\x60" + "\n"
+            : "";
+          const config = template
+            .replaceAll("{{PACKAGE_FILTER}}", packageFilter)
+            .replaceAll("{{PACKAGE_MARKER}}", packageMarker)
+            .replaceAll("{{INSTALL_SECTION}}", installSection)
+            .replaceAll("{{PACKAGE_NAME}}", process.env.PACKAGE_NAME)
+            .replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory)
+            .replaceAll("{{PACKAGE_PATHS}}", packagePathsYaml)
+            .replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName)
+            .replaceAll("{{TAG_TEMPLATE}}", releaseTag)
+            .replaceAll("{{TAG_PREFIX}}", process.env.TAG_PREFIX);
+
+          writeFileSync(process.env.GENERATED ?? "$RUNNER_TEMP/release-drafter-generated.yml", config);
+          NODE
+
+          echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
+        env:
+          SOURCE_TEMPLATE: ${{ steps.assets.outputs.template }}
+          GENERATED: .github/release-drafter-generated.yml
+
+      - name: Resolve version and discover release changes
+        id: native
+        uses: release-drafter/release-drafter@v7.11.0
+        with:
+          config-name: file:release-drafter-generated.yml
+          commitish: ${{ inputs.target-branch }}
+          dry-run: true
+          version: ${{ steps.resolve-version.outputs.version || steps.history.outputs.effective-version }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
       # Resolve a complete release identity before looking up an existing draft.
       # Package identity alone must never select a draft from another version.
       - name: Match existing draft by exact tag
         id: match
         shell: bash
         env:
-          RESOLVED_VERSION: ${{ steps.resolve-version.outputs.version || steps.history.outputs.effective-version }}
+          RESOLVED_VERSION: ${{ steps.native.outputs.resolved_version }}
           TARGET_KEY: ${{ steps.history.outputs.target-key }}
+          NATIVE_TAG: ${{ steps.native.outputs.tag_name }}
         run: |
           set -euo pipefail
           if [ -z "$RESOLVED_VERSION" ] && [ -z "$RELEASE_TAG_INPUT" ]; then
             echo "::error::Cannot match an existing draft without a resolved version or explicit tag."
             exit 1
           fi
-          EXPECTED_TAG="${RELEASE_TAG_INPUT:-$TAG_PREFIX$RESOLVED_VERSION}"
+          EXPECTED_TAG="$NATIVE_TAG"
           RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
           EXISTING="$(
             jq -c               --arg marker "<!-- release-draft-sync:target=$TARGET_KEY -->"               --arg expectedTag "$EXPECTED_TAG" '
@@ -498,81 +580,15 @@ jobs:
             echo "seed-sha=$SEED_SHA"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Generate Release Drafter config
-        id: config
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          GENERATED=".github/release-drafter-generated.yml"
-
-          SOURCE_TEMPLATE="$SOURCE_TEMPLATE"           RELEASE_NAME_INPUT="$RELEASE_NAME_INPUT"           RELEASE_TAG_INPUT="$RELEASE_TAG_INPUT"           TAG_PREFIX="$TAG_PREFIX"           PACKAGE_NAME="$PACKAGE_NAME"           PACKAGE_DIRECTORY="$TARGET_PATH"           INCLUDE_PATHS="$INCLUDE_PATHS"           INPUT_VERSION="${{ steps.resolve-version.outputs.version || inputs.version }}"           node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-
-          const versionToken = process.env.INPUT_VERSION || "$RESOLVED_VERSION";
-          const releaseName = process.env.RELEASE_NAME_INPUT
-            .replaceAll("{{VERSION}}", versionToken)
-            .replaceAll("$RESOLVED_VERSION", versionToken);
-          const releaseTag =
-            process.env.RELEASE_TAG_INPUT ||
-            `${process.env.TAG_PREFIX}${versionToken}`;
-
-          const packageDirectory = process.env.PACKAGE_DIRECTORY;
-          const configuredPaths = JSON.parse(process.env.INCLUDE_PATHS || "[]");
-          const packagePaths =
-            configuredPaths.length > 0
-              ? configuredPaths
-              : [
-                  packageDirectory && packageDirectory !== "."
-                    ? `${packageDirectory}/**`
-                    : "**",
-                ];
-          const packagePathsYaml = packagePaths
-            .map((path) => `        - ${JSON.stringify(path)}`)
-            .join("\n");
-
-          const template = readFileSync(process.env.SOURCE_TEMPLATE, "utf8");
-          const scoped = Boolean(
-            process.env.PACKAGE_NAME ||
-            (packageDirectory && packageDirectory !== ".") ||
-            configuredPaths.length > 0
-          );
-          const packageFilter = scoped
-            ? "  - type: pre-include\n    when:\n      paths:\n" + packagePathsYaml + "\n\n"
-            : "";
-          const packageMarker = process.env.PACKAGE_NAME
-            ? "  <!-- release-draft-sync:candidate package=" + process.env.PACKAGE_NAME + " -->\n\n"
-            : "";
-          const installSection = process.env.PACKAGE_NAME
-            ? "\n  ## Install\n\n  " + "\x60\x60\x60" + "sh\n  npm install " + process.env.PACKAGE_NAME + "@" + versionToken + "\n  " + "\x60\x60\x60" + "\n"
-            : "";
-          const config = template
-            .replaceAll("{{PACKAGE_FILTER}}", packageFilter)
-            .replaceAll("{{PACKAGE_MARKER}}", packageMarker)
-            .replaceAll("{{INSTALL_SECTION}}", installSection)
-            .replaceAll("{{PACKAGE_NAME}}", process.env.PACKAGE_NAME)
-            .replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory)
-            .replaceAll("{{PACKAGE_PATHS}}", packagePathsYaml)
-            .replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName)
-            .replaceAll("{{TAG_TEMPLATE}}", releaseTag)
-            .replaceAll("{{TAG_PREFIX}}", process.env.TAG_PREFIX);
-
-          writeFileSync(process.env.GENERATED ?? "$RUNNER_TEMP/release-drafter-generated.yml", config);
-          NODE
-
-          echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
-        env:
-          SOURCE_TEMPLATE: ${{ steps.assets.outputs.template }}
-          GENERATED: .github/release-drafter-generated.yml
-
-      - name: Discover release changes
+      - name: Discover changes since preserved draft baseline
         id: drafter
-        uses: release-drafter/release-drafter@v7.9.0
+        if: ${{ steps.match.outputs.seed-sha != '' }}
+        uses: release-drafter/release-drafter@v7.11.0
         with:
           config-name: file:release-drafter-generated.yml
           commitish: ${{ inputs.target-branch }}
           dry-run: true
-          version: ${{ steps.resolve-version.outputs.version || steps.history.outputs.effective-version }}
+          version: ${{ steps.native.outputs.resolved_version }}
           from: ${{ steps.match.outputs.seed-sha }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -580,9 +596,9 @@ jobs:
       - name: Resolve canonical draft identity
         id: identity
         env:
-          DRAFTER_VERSION: ${{ steps.drafter.outputs.resolved_version }}
-          DRAFTER_TAG: ${{ steps.drafter.outputs.tag_name }}
-          DRAFTER_NAME: ${{ steps.drafter.outputs.name }}
+          DRAFTER_VERSION: ${{ steps.native.outputs.resolved_version }}
+          DRAFTER_TAG: ${{ steps.native.outputs.tag_name }}
+          DRAFTER_NAME: ${{ steps.native.outputs.name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -619,7 +635,7 @@ jobs:
       - name: Prepare draft reconciliation
         id: reconcile-inputs
         env:
-          GENERATED_BODY: ${{ steps.drafter.outputs.body }}
+          GENERATED_BODY: ${{ steps.match.outputs.seed-sha != '' && steps.drafter.outputs.body || steps.native.outputs.body }}
           EXISTING_SEED_SHA: ${{ steps.match.outputs.seed-sha }}
         shell: bash
         run: |
@@ -686,11 +702,22 @@ jobs:
           RELEASE_NAME: ${{ steps.identity.outputs.name }}
           BODY_FILE: ${{ steps.reconcile-inputs.outputs.result-file }}
           DRY_RUN: ${{ inputs.dry-run }}
+          AUTO_PUSH: ${{ github.event_name == 'push' && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' }}
+          PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
+          NATIVE_BODY: ${{ steps.native.outputs.body }}
         shell: bash
         run: |
           set -euo pipefail
 
           BODY="$(cat "$BODY_FILE")"
+
+          # The shared template marks each included merged PR. Do not create
+          # empty follow-up drafts for packages without eligible changes.
+          if [ "$AUTO_PUSH" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
+            echo "action=skipped" >> "$GITHUB_OUTPUT"
+            echo "url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           if [ "$DRY_RUN" = "true" ]; then
             echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"

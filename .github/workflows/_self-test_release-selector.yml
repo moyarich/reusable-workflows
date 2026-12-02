@@ -60,3 +60,31 @@ jobs:
             echo "| Matrix contract | $RESULT |"
             echo "| Packages selected | ${COUNT:-unknown} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  automatic-unreleased:
+    permissions:
+      contents: read
+    uses: $/.github/workflows/reusable_release-select-packages.yml
+    with:
+      packages-json: '{"included":[{"name":"release-selector-self-test-unpublished","directory":"packages/example"}],"filtered":[],"total":1}'
+      event-name: push
+      before-sha: ${{ github.sha }}
+      after-sha: ${{ github.sha }}
+      target-branch: ${{ github.sha }}
+
+  verify-automatic:
+    needs: automatic-unreleased
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Select unpublished package even without push changes
+        env:
+          COUNT: ${{ needs.automatic-unreleased.outputs.count }}
+          VERSION_MODE: ${{ needs.automatic-unreleased.outputs.version-mode }}
+          MATRIX_JSON: ${{ needs.automatic-unreleased.outputs.matrix }}
+        run: |
+          set -euo pipefail
+          [ "$COUNT" = "1" ]
+          [ "$VERSION_MODE" = "auto" ]
+          jq -e '.include | length == 1 and .[0].name == "release-selector-self-test-unpublished"' <<< "$MATRIX_JSON"
