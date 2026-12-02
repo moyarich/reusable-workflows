@@ -200,6 +200,7 @@ export function generateWorkflows(opts: GenerateOptions): string[] {
       [
         "sync-release-package-choices.yml",
         "release-internal-sync-packages.yml",
+        "sync-workflow-packages.yml",
       ].includes(basename(f)),
     )
   ) {
