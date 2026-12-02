@@ -702,7 +702,7 @@ jobs:
           RELEASE_NAME: ${{ steps.identity.outputs.name }}
           BODY_FILE: ${{ steps.reconcile-inputs.outputs.result-file }}
           DRY_RUN: ${{ inputs.dry-run }}
-          AUTO_PUSH: ${{ github.event_name == 'push' && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' }}
+          AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
           PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
           NATIVE_BODY: ${{ steps.native.outputs.body }}
         shell: bash
@@ -713,7 +713,7 @@ jobs:
 
           # The shared template marks each included merged PR. Do not create
           # empty follow-up drafts for packages without eligible changes.
-          if [ "$AUTO_PUSH" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
+          if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
             echo "action=skipped" >> "$GITHUB_OUTPUT"
             echo "url=" >> "$GITHUB_OUTPUT"
             exit 0
