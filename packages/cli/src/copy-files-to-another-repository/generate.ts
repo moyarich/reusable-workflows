@@ -196,7 +196,12 @@ export function generateWorkflows(opts: GenerateOptions): string[] {
   if (
     selectors.length &&
     opts.existingFiles &&
-    !selected.some((f) => ["sync-release-package-choices.yml", "release-internal-sync-packages.yml"].includes(basename(f)))
+    !selected.some((f) =>
+      [
+        "sync-release-package-choices.yml",
+        "release-internal-sync-packages.yml",
+      ].includes(basename(f)),
+    )
   ) {
     selected = selected.filter((f) => !selectors.includes(f));
   }
