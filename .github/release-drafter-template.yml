@@ -1,5 +1,6 @@
 name-template: "{{RELEASE_NAME_TEMPLATE}}"
 tag-template: "{{TAG_TEMPLATE}}"
+tag-prefix: "{{TAG_PREFIX}}"
 
 categories:
 {{PACKAGE_FILTER}}  - type: pre-exclude
