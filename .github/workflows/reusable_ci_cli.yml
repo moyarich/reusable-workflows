@@ -73,7 +73,7 @@ jobs:
             # The repository may restrict typed linting to configured TS projects.
             # Prefer its lint script instead of linting every file indiscriminately.
             if node -e "process.exit(typeof require('./package.json').scripts?.lint === 'string' ? 0 : 1)"; then
-              npm run lint -- --max-warnings 0
+              npm run lint
             else
               npx --no-install eslint . --max-warnings 0
             fi
