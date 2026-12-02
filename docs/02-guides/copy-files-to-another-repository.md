@@ -63,3 +63,8 @@ PR mode reuses the existing synchronization pull request and refreshes its revie
 - **No source files generated**: verify source filename globs, destination selection, exclusions, and package-choice synchronizer selection.
 - **Authentication failure**: verify `_WORKFLOW_TOKEN` rights to destination workflows/contents and source checkout.
 - **Conflicting PR branch**: resolve conflicts in pending unselected changes before retrying synchronization.
+
+
+## Removing or renaming files
+
+Set `delete-files` to a JSON array of exact repository-relative paths, for example `[".github/workflows/old-name.yml"]`. Select the replacement workflow when renaming. Missing files are ignored and reported as already absent. Dry runs report planned deletions without pushing. Existing synchronization PRs are refreshed with the deletion; unrelated files are preserved. Use `[]` (the default) to delete nothing.

@@ -13,7 +13,12 @@ function validateOptions(o) {
 	if (o.mode !== void 0 && !["pull-request", "update-branch"].includes(o.mode)) throw new Error("Invalid copy mode");
 	if (!o.token) throw new Error("Destination token is required");
 	if (!existsSync(o.sourceDirectory) || !statSync(o.sourceDirectory).isDirectory()) throw new Error("Source directory not found");
-	if (!readdirSync(o.sourceDirectory).length) throw new Error("Source directory is empty");
+	if (!Array.isArray(o.deleteFiles ?? [])) throw new Error("delete-files must be a JSON array");
+	for (const file of o.deleteFiles ?? []) {
+		if (typeof file !== "string" || !file || /[\\\\:*?\[\]\x00-\x1f]/.test(file) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git"))
+			throw new Error("Unsafe delete-files path: " + file);
+	}
+	if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length) throw new Error("Source directory is empty");
 }
 function copyFiles(options) {
 	validateOptions(options);
@@ -116,13 +121,23 @@ function copyFiles(options) {
 				}
 				collect(options.sourceDirectory);
 				const deletedOnBase = new Set(git("diff", "--diff-filter=D", "--name-only", "--no-renames", "-z", ancestor, "HEAD").split("\0").filter(Boolean));
-				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file) && !deletedOnBase.has(file));
+				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file) && !deletedOnBase.has(file) && !(options.deleteFiles ?? []).includes(file));
 				for (let offset = 0; offset < pending.length; offset += 100) {
 					const patchFile = join(temp, "pending.patch");
 					git("diff", "--binary", "--no-renames", "--output=" + patchFile, ancestor, existingBranchSha, "--", ...pending.slice(offset, offset + 100).map((file) => ":(literal)" + file));
 					git("apply", "--3way", "--index", patchFile);
 				}
 			}
+		}
+		const deletionSummary = [];
+		for (const file of new Set(options.deleteFiles ?? [])) {
+			if (existsSync(join(options.sourceDirectory, file))) throw new Error("Cannot copy and delete the same path: " + file);
+			const pathspec = ":(literal)" + file;
+			const tracked = git("ls-files", "-z", "--", pathspec).split("\0").filter(Boolean);
+			if (tracked.some((path) => path !== file)) throw new Error("Refusing to delete a directory: " + file);
+			const inPendingPr = existingBranchSha && pullRequestUrl && git("ls-tree", "--name-only", existingBranchSha, "--", file).trim() === file;
+			if (tracked.includes(file)) git("rm", "-f", "--", pathspec);
+			deletionSummary.push(file + ": " + (tracked.includes(file) || inPendingPr ? (options.dryRun ? "would delete" : "deleted") : "already absent"));
 		}
 		for (const name of readdirSync(options.sourceDirectory)) {
 			if (name === ".git") throw new Error("Refusing to copy .git");
@@ -138,7 +153,8 @@ function copyFiles(options) {
 		git("add", "-A");
 		const hasBaseChanges = git("diff", "--cached", "--name-only").trim().length > 0;
 		const changed = pullRequestUrl && existingBranchSha ? git("diff", "--cached", "--name-only", existingBranchSha).trim().length > 0 || git("merge-base", "HEAD", existingBranchSha).trim() !== git("rev-parse", "HEAD").trim() : hasBaseChanges;
-		const summary = changed ? git("diff", "--cached", "--stat", ...pullRequestUrl && existingBranchSha ? [existingBranchSha] : []) || "Refresh PR base" : "No changes";
+		const changeSummary = changed ? git("diff", "--cached", "--stat", ...pullRequestUrl && existingBranchSha ? [existingBranchSha] : []) || "Refresh PR base" : "No changes";
+		const summary = changeSummary + (deletionSummary.length ? "\n\nDeletion results:\n" + deletionSummary.join("\n") : "");
 		if (options.dryRun) return {
 			changed,
 			committed: false,
@@ -190,6 +206,7 @@ function runCopyAction() {
 		repository: process.env.COPY_DEST ?? "",
 		branch: process.env.COPY_BRANCH ?? "main",
 		token: process.env.COPY_TOKEN ?? "",
+		deleteFiles: JSON.parse(process.env.COPY_DELETE_FILES || "[]"),
 		dryRun: dryRun === "true",
 		message: process.env.COPY_MESSAGE ?? "chore: synchronize repository files"
 	});

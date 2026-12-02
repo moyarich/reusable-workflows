@@ -23,6 +23,7 @@ export interface CopyOptions {
   token: string;
   dryRun: boolean;
   message: string;
+  deleteFiles?: string[];
   mode?: "pull-request" | "update-branch";
 }
 export function validateOptions(o: CopyOptions): void {
@@ -61,7 +62,12 @@ export function validateOptions(o: CopyOptions): void {
     !statSync(o.sourceDirectory).isDirectory()
   )
     throw new Error("Source directory not found");
-  if (!readdirSync(o.sourceDirectory).length)
+  if (!Array.isArray(o.deleteFiles ?? [])) throw new Error("delete-files must be a JSON array");
+  for (const file of o.deleteFiles ?? []) {
+    if (typeof file !== "string" || !file || /[\\\\:*?\[\]\x00-\x1f]/.test(file) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git"))
+      throw new Error("Unsafe delete-files path: " + file);
+  }
+  if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length)
     throw new Error("Source directory is empty");
 }
 export function copyFiles(options: CopyOptions): {
@@ -274,7 +280,7 @@ export function copyFiles(options: CopyOptions): {
         )
           .split("\0")
           .filter(Boolean)
-          .filter((file) => !selected.has(file) && !deletedOnBase.has(file));
+          .filter((file) => !selected.has(file) && !deletedOnBase.has(file) && !(options.deleteFiles ?? []).includes(file));
         // Replay only unselected changes. Fail on conflicts rather than
         // overwriting changes that have landed on the destination base.
         // Keep patch bodies on disk: large formatting commits can exceed
@@ -296,6 +302,16 @@ export function copyFiles(options: CopyOptions): {
           git("apply", "--3way", "--index", patchFile);
         }
       }
+    }
+    const deletionSummary: string[] = [];
+    for (const file of new Set(options.deleteFiles ?? [])) {
+      if (existsSync(join(options.sourceDirectory, file))) throw new Error("Cannot copy and delete the same path: " + file);
+      const pathspec = ":(literal)" + file;
+      const tracked = git("ls-files", "-z", "--", pathspec).split("\0").filter(Boolean);
+      if (tracked.some((path) => path !== file)) throw new Error("Refusing to delete a directory: " + file);
+      const inPendingPr = existingBranchSha && pullRequestUrl && git("ls-tree", "--name-only", existingBranchSha, "--", file).trim() === file;
+      if (tracked.includes(file)) git("rm", "-f", "--", pathspec);
+      deletionSummary.push(file + ": " + (tracked.includes(file) || inPendingPr ? (options.dryRun ? "would delete" : "deleted") : "already absent"));
     }
     for (const name of readdirSync(options.sourceDirectory)) {
       if (name === ".git") throw new Error("Refusing to copy .git");
@@ -321,7 +337,7 @@ export function copyFiles(options: CopyOptions): {
           git("merge-base", "HEAD", existingBranchSha).trim() !==
             git("rev-parse", "HEAD").trim()
         : hasBaseChanges;
-    const summary = changed
+    const changeSummary = changed
       ? git(
           "diff",
           "--cached",
@@ -329,6 +345,7 @@ export function copyFiles(options: CopyOptions): {
           ...(pullRequestUrl && existingBranchSha ? [existingBranchSha] : []),
         ) || "Refresh PR base"
       : "No changes";
+    const summary = changeSummary + (deletionSummary.length ? "\n\nDeletion results:\n" + deletionSummary.join("\n") : "");
     if (options.dryRun)
       return {
         changed,
@@ -416,6 +433,7 @@ export function runCopyAction(): void {
     repository: process.env.COPY_DEST ?? "",
     branch: process.env.COPY_BRANCH ?? "main",
     token: process.env.COPY_TOKEN ?? "",
+    deleteFiles: JSON.parse(process.env.COPY_DELETE_FILES || "[]"),
     dryRun: dryRun === "true",
     message: process.env.COPY_MESSAGE ?? "chore: synchronize repository files",
   });

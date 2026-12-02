@@ -16,6 +16,9 @@ inputs:
   source-directory:
     description: Local directory tree whose relative paths are copied into destination root.
     required: true
+  delete-files:
+    description: JSON array of exact destination-relative file paths to remove.
+    default: "[]"
   destination-repository:
     description: Destination owner/repository.
     required: true
@@ -58,6 +61,7 @@ runs:
         COPY_MODE: ${{ inputs.mode }}
         COPY_TOKEN: ${{ inputs.token }}
         COPY_SOURCE: ${{ inputs.source-directory }}
+        COPY_DELETE_FILES: ${{ inputs.delete-files }}
         COPY_DEST: ${{ inputs.destination-repository }}
         COPY_BRANCH: ${{ inputs.destination-branch }}
         COPY_DRY_RUN: ${{ inputs.dry-run }}

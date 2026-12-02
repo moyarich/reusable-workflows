@@ -20,6 +20,10 @@ describe("copy repository options", () => {
         message: "sync",
       };
       expect(() => validateOptions(options)).not.toThrow();
+      expect(() => validateOptions({ ...options, deleteFiles: [".github/workflows/missing.yml"] })).not.toThrow();
+      for (const path of ["../outside", "/absolute", ".git/config", "a/*"]) {
+        expect(() => validateOptions({ ...options, deleteFiles: [path] })).toThrow("Unsafe delete-files path");
+      }
       expect(() =>
         validateOptions({ ...options, sourceRepository: "../../bad" }),
       ).toThrow("Invalid source repository");
