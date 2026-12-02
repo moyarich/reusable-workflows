@@ -17049,13 +17049,18 @@ function generateWorkflows(opts) {
 	}
 	const selectors = selected.filter((f) => [
 		"publish.yml",
+		"publish-npm.yml",
+		"release-package-assets.yml",
+		"release-drafter-auto.yml",
+		"release-recovery-restore.yml",
+		"release-recovery-reset.yml",
 		"release.yml",
 		"release-draft.yml",
 		"restore-release.yml",
 		"reset-release.yml",
 		"check-dist.yml"
 	].includes(basename(f)) && readFileSync(safeSource(sourceRoot, f), "utf8").includes("packages/example"));
-	if (selectors.length && opts.existingFiles && !selected.some((f) => basename(f) === "sync-release-package-choices.yml")) selected = selected.filter((f) => !selectors.includes(f));
+	if (selectors.length && opts.existingFiles && !selected.some((f) => ["sync-release-package-choices.yml", "release-internal-sync-packages.yml"].includes(basename(f)))) selected = selected.filter((f) => !selectors.includes(f));
 	for (const file of selected) {
 		const sourceFile = safeSource(sourceRoot, file);
 		let text = readFileSync(sourceFile, "utf8");
@@ -17376,8 +17381,8 @@ function createSyncWorkflowChoicesCommand() {
 }
 // src/sync/sync-release-choices.ts
 var WORKFLOW_PREFIX = ".github/workflows/";
-var VSCODE_WORKFLOW = "publish-vscode-vsx.yml";
-var PUBLISH_WORKFLOW = "publish.yml";
+var VSCODE_WORKFLOWS = ["publish-vscode-vsx.yml", "publish-vscode.yml"];
+var PUBLISH_WORKFLOWS = ["publish.yml", "publish-npm.yml"];
 var INPUT_PATH = [
 	"on",
 	"workflow_dispatch",
@@ -17427,8 +17432,8 @@ var syncReleaseChoices = (opts) => {
 			continue;
 		}
 		const kind = basename(file);
-		const isVscode = kind === VSCODE_WORKFLOW;
-		const directories = isVscode ? vscode : kind === PUBLISH_WORKFLOW ? opts.publishPackages : opts.releasePackages;
+		const isVscode = VSCODE_WORKFLOWS.includes(kind);
+		const directories = isVscode ? vscode : PUBLISH_WORKFLOWS.includes(kind) ? opts.publishPackages : opts.releasePackages;
 		if (!directories.length) {
 			console.log(`Preserved empty selection: ${file}`);
 			continue;

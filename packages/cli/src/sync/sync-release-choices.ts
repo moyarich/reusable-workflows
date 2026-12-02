@@ -9,8 +9,8 @@ import {
 import { InvalidArgumentError } from "commander";
 
 const WORKFLOW_PREFIX = ".github/workflows/";
-const VSCODE_WORKFLOW = "publish-vscode-vsx.yml";
-const PUBLISH_WORKFLOW = "publish.yml";
+const VSCODE_WORKFLOWS = ["publish-vscode-vsx.yml", "publish-vscode.yml"];
+const PUBLISH_WORKFLOWS = ["publish.yml", "publish-npm.yml"];
 const INPUT_PATH = ["on", "workflow_dispatch", "inputs", "package"];
 
 export const DEFAULT_WORKFLOW = ".github/workflows/release.yml";
@@ -97,10 +97,10 @@ export const syncReleaseChoices = (opts: Options) => {
     }
 
     const kind = basename(file);
-    const isVscode = kind === VSCODE_WORKFLOW;
+    const isVscode = VSCODE_WORKFLOWS.includes(kind);
     const directories = isVscode
       ? vscode
-      : kind === PUBLISH_WORKFLOW
+      : PUBLISH_WORKFLOWS.includes(kind)
         ? opts.publishPackages
         : opts.releasePackages;
     if (!directories.length) {
