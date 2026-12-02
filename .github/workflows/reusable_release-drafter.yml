@@ -338,17 +338,44 @@ jobs:
             version = e.EXACT;
           } else if (e.MODE === 'package-json') {
             version = JSON.parse(readFileSync(join(e.DIRECTORY || '.', 'package.json'), 'utf8')).version;
-          // Auto mode uses only the latest published release as its baseline.
-          // Explicit bump mode continues to use package.json when available.
           } else if ((e.MODE === 'auto' || !e.MODE) && !e.EXPLICIT && e.PREVIOUS_TAG) {
-            // Let Release Drafter resolve the next version from scoped PRs.
+            // An advanced manifest represents an already prepared release.
+            // Otherwise let Release Drafter infer the next version from scoped PRs.
             version = '';
+            let current;
+            try {
+              current = JSON.parse(readFileSync(join(e.TARGET_PATH || e.DIRECTORY || '.', 'package.json'), 'utf8')).version;
+            } catch (error) {
+              if (error.code !== 'ENOENT') throw error;
+            }
+            if (current && e.PREVIOUS_TAG.startsWith(e.PREFIX)) {
+              const a = parse(current);
+              const b = parse(e.PREVIOUS_TAG.slice(e.PREFIX.length));
+              const comparePre = (x, y) => {
+                if (x === y) return 0;
+                if (!x || !y) return x ? -1 : 1;
+                const xs = x.split('.'), ys = y.split('.');
+                for (let i = 0; i < Math.max(xs.length, ys.length); i++) {
+                  if (xs[i] === ys[i]) continue;
+                  if (xs[i] === undefined) return -1;
+                  if (ys[i] === undefined) return 1;
+                  const xn = /^\d+$/.test(xs[i]), yn = /^\d+$/.test(ys[i]);
+                  if (xn && yn) return BigInt(xs[i]) > BigInt(ys[i]) ? 1 : -1;
+                  if (xn !== yn) return xn ? -1 : 1;
+                  return xs[i] > ys[i] ? 1 : -1;
+                }
+                return 0;
+              };
+              const order = a.major - b.major || a.minor - b.minor ||
+                a.patch - b.patch || comparePre(a.pre, b.pre);
+              if (order > 0) version = current;
+            }
           } else if (e.MODE === 'auto' || e.MODE === 'bump' || (!e.MODE && !e.EXPLICIT)) {
             const kind = e.BUMP || 'patch';
             if (!['major','minor','patch','premajor','preminor','prepatch','prerelease'].includes(kind)) throw Error('Invalid version bump: ' + kind);
             const previous = e.PREVIOUS_TAG && e.PREVIOUS_TAG.startsWith(e.PREFIX) ? e.PREVIOUS_TAG.slice(e.PREFIX.length) : '';
-            // The latest published tag is the auto baseline. The manifest is
-            // only the baseline for an explicitly requested bump.
+            // Explicit bumps use the manifest when available. First auto drafts
+            // retain the configured initial version.
             const manifestPath = join(e.DIRECTORY || '.', 'package.json');
             let current = '';
             try {
