@@ -1114,7 +1114,12 @@ jobs:
             echo "result-json=$result"
           } >> "$GITHUB_OUTPUT"
           echo "## Registry publication results" >> "$GITHUB_STEP_SUMMARY"
-          jq -r '.registries[] | "- \(.registryAlias): \(.status)"' <<< "$result" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.registries[] | "- \(.registryAlias): \(.status) — \(.reason // "")"' <<< "$result" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq -r '.status' <<< "$result")" = staged ]; then
+            echo "::notice::npm publication is staged; GitHub Release remains a draft until approval and a new Publish workflow run."
+            echo "### GitHub Release pending" >> "$GITHUB_STEP_SUMMARY"
+            echo "Approve the staged package on npm, then dispatch Publish again to verify the published version and finalize the release." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   finalize-github-release:
     name: "job: Finalize GitHub Release after npm registries"
@@ -1137,3 +1142,4 @@ jobs:
           [ -n "$RELEASE_ID" ] || { echo "::error::No GitHub Release ID"; exit 1; }
           release="$(gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -f tag_name="$RELEASE_TAG" -f name="$RELEASE_NAME" -F draft=false)"
           jq -e '.draft == false' <<< "$release" >/dev/null
+          echo "GitHub Release published: $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
