@@ -12,6 +12,25 @@ categories:
         - ci
         - tests
 
+  # Exclude PRs whose entire changed-file set is test code. Do not
+  # exclude mixed implementation/test PRs; package-specific net-diff
+  # eligibility is enforced separately by the reusable workflow.
+  - type: pre-exclude
+    when:
+      paths-mode: only
+      paths:
+        - '**/tests/**'
+        - '**/test/**'
+        - '**/__tests__/**'
+        - '**/__mocks__/**'
+        - '**/__snapshots__/**'
+        - '**/*.test.[jt]s'
+        - '**/*.test.[jt]sx'
+        - '**/*.test.[cm][jt]s'
+        - '**/*.spec.[jt]s'
+        - '**/*.spec.[jt]sx'
+        - '**/*.spec.[cm][jt]s'
+
   - title: "Features"
     semver-increment: minor
     when:
