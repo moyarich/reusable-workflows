@@ -21,6 +21,7 @@ on:
         default: ""
 permissions:
   contents: read
+  packages: read
 jobs:
   npm-package-lint:
     name: Validate publishable npm tarballs
@@ -34,10 +35,21 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version: "24"
           cache: npm
       - name: Install dependencies
-        run: npm ci --include=optional --no-audit --no-fund
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          npm_config_userconfig: ${{ runner.temp }}/npm-lint-npmrc
+        shell: bash
+        run: |
+          umask 077
+          printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$npm_config_userconfig"
+          if [[ -f .npmrc ]]; then
+            # Preserve scoped registry routing for isolated consumer installs.
+            grep -E '^@[[:alnum:]_.-]+:registry=https://npm\.pkg\.github\.com/?[[:space:]]*$' .npmrc >> "$npm_config_userconfig" || true
+          fi
+          npm ci --include=optional --no-audit --no-fund
       - name: Build workspace packages
         id: build
         continue-on-error: true
@@ -49,6 +61,8 @@ jobs:
           fi
       - name: Lint publishable workspaces and validate exports
         env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          npm_config_userconfig: ${{ runner.temp }}/npm-lint-npmrc
           EXPECTED_AUTHOR: ${{ inputs.expected-author }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
         shell: bash
@@ -384,3 +398,8 @@ jobs:
             echo "::error::$failures validation check(s) failed across ${#packages[@]} publishable packages"
             exit 1
           fi
+
+      - name: Remove temporary npm authentication configuration
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/npm-lint-npmrc"
