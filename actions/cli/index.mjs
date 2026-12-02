@@ -17060,7 +17060,11 @@ function generateWorkflows(opts) {
 		"reset-release.yml",
 		"check-dist.yml"
 	].includes(basename(f)) && readFileSync(safeSource(sourceRoot, f), "utf8").includes("packages/example"));
-	if (selectors.length && opts.existingFiles && !selected.some((f) => ["sync-release-package-choices.yml", "release-internal-sync-packages.yml", "sync-workflow-packages.yml"].includes(basename(f)))) selected = selected.filter((f) => !selectors.includes(f));
+	if (selectors.length && opts.existingFiles && !selected.some((f) => [
+		"sync-release-package-choices.yml",
+		"release-internal-sync-packages.yml",
+		"sync-workflow-packages.yml"
+	].includes(basename(f)))) selected = selected.filter((f) => !selectors.includes(f));
 	for (const file of selected) {
 		const sourceFile = safeSource(sourceRoot, file);
 		let text = readFileSync(sourceFile, "utf8");
