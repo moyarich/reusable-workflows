@@ -78,3 +78,7 @@ gh run watch RUN_ID --repo OWNER/REPO --exit-status
 ```
 
 Once the dry-run and GitHub Release match are verified, use `-f dry-run=false` to publish. Use `-f registry=all` to publish to both registries.
+
+### Staged npm publication
+
+A successful staging job is not a completed publication. Approve the staged npm package using 2FA, then dispatch Publish again. Existing registry versions are checked before another upload is attempted. GitHub Release finalization waits until all configured registries report publication or an existing version.
