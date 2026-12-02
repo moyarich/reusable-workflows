@@ -196,6 +196,32 @@ jobs:
             --existing-files "$RUNNER_TEMP/existing-workflows.json")
           mkdir -p "$RUNNER_TEMP/generated"
           node actions/cli/index.mjs copy-workflow "${args[@]}" | tee "$RUNNER_TEMP/generated-workflows.json"
+      - name: Resolve obsolete workflow filenames
+        id: deletions
+        env:
+          EXPLICIT_DELETIONS: ${{ inputs.delete-files }}
+        shell: bash
+        run: |
+          # Only retire an old caller if its replacement is actually generated.
+          # This protects publishing profiles and single-workflow selections.
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from "node:fs";
+          const mapping = {"release-draft.yml":"release-drafter-auto.yml","release-create-pr.yml":"release-prepare-files-pr.yml","release.yml":"release-package-assets.yml","release-approved-pr.yml":"release-internal-approved-pr.yml","sync-release-package-choices.yml":"release-internal-sync-packages.yml","reset-release.yml":"release-recovery-reset.yml","restore-release.yml":"release-recovery-restore.yml","delete-release-tag.yml":"release-recovery-delete-tag.yml","release-tag.yml":"release-recovery-manage-tag.yml","publish.yml":"publish-npm.yml","publish-vscode-vsx.yml":"publish-vscode.yml"};
+          const { files } = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/generated-workflows.json", "utf8"));
+          const explicit = JSON.parse(process.env.EXPLICIT_DELETIONS || "[]");
+          if (!Array.isArray(explicit) || explicit.some((file) => typeof file !== "string")) {
+            throw new Error("delete-files must be a JSON string array");
+          }
+          const generated = new Set(files);
+          const obsolete = Object.entries(mapping)
+            .filter(([, replacement]) => generated.has(".github/workflows/" + replacement))
+            .map(([old]) => ".github/workflows/" + old);
+          const deletions = [...new Set([...explicit, ...obsolete])];
+          if (deletions.some((file) => generated.has(file))) {
+            throw new Error("Cannot delete a workflow that is being copied");
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT, "files=" + JSON.stringify(deletions) + "\n");
+          NODE
       - id: sync
         name: Copy generated workflows to destination
         uses: ./actions/copy-files-to-another-repository
@@ -206,7 +232,7 @@ jobs:
           source-directory: ${{ runner.temp }}/generated
           destination-repository: ${{ matrix.name }}
           destination-branch: ${{ matrix.branch }}
-          delete-files: ${{ inputs.delete-files }}
+          delete-files: ${{ steps.deletions.outputs.files }}
           mode: ${{ inputs.mode }}
           dry-run: ${{ inputs.dry-run }}
           commit-message: "chore(ci): sync shared workflow callers from ${{ needs.plan.outputs.source-repository }}"

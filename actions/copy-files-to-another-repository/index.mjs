@@ -14,10 +14,7 @@ function validateOptions(o) {
 	if (!o.token) throw new Error("Destination token is required");
 	if (!existsSync(o.sourceDirectory) || !statSync(o.sourceDirectory).isDirectory()) throw new Error("Source directory not found");
 	if (!Array.isArray(o.deleteFiles ?? [])) throw new Error("delete-files must be a JSON array");
-	for (const file of o.deleteFiles ?? []) {
-		if (typeof file !== "string" || !file || /[\\\\:*?\[\]\x00-\x1f]/.test(file) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git"))
-			throw new Error("Unsafe delete-files path: " + file);
-	}
+	for (const file of o.deleteFiles ?? []) if (typeof file !== "string" || !file || /[\\\\:*?\[\]\x00-\x1f]/.test(file) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) throw new Error("Unsafe delete-files path: " + file);
 	if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length) throw new Error("Source directory is empty");
 }
 function copyFiles(options) {
@@ -137,7 +134,7 @@ function copyFiles(options) {
 			if (tracked.some((path) => path !== file)) throw new Error("Refusing to delete a directory: " + file);
 			const inPendingPr = existingBranchSha && pullRequestUrl && git("ls-tree", "--name-only", existingBranchSha, "--", file).trim() === file;
 			if (tracked.includes(file)) git("rm", "-f", "--", pathspec);
-			deletionSummary.push(file + ": " + (tracked.includes(file) || inPendingPr ? (options.dryRun ? "would delete" : "deleted") : "already absent"));
+			deletionSummary.push(file + ": " + (tracked.includes(file) || inPendingPr ? options.dryRun ? "would delete" : "deleted" : "already absent"));
 		}
 		for (const name of readdirSync(options.sourceDirectory)) {
 			if (name === ".git") throw new Error("Refusing to copy .git");
@@ -153,8 +150,7 @@ function copyFiles(options) {
 		git("add", "-A");
 		const hasBaseChanges = git("diff", "--cached", "--name-only").trim().length > 0;
 		const changed = pullRequestUrl && existingBranchSha ? git("diff", "--cached", "--name-only", existingBranchSha).trim().length > 0 || git("merge-base", "HEAD", existingBranchSha).trim() !== git("rev-parse", "HEAD").trim() : hasBaseChanges;
-		const changeSummary = changed ? git("diff", "--cached", "--stat", ...pullRequestUrl && existingBranchSha ? [existingBranchSha] : []) || "Refresh PR base" : "No changes";
-		const summary = changeSummary + (deletionSummary.length ? "\n\nDeletion results:\n" + deletionSummary.join("\n") : "");
+		const summary = (changed ? git("diff", "--cached", "--stat", ...pullRequestUrl && existingBranchSha ? [existingBranchSha] : []) || "Refresh PR base" : "No changes") + (deletionSummary.length ? "\n\nDeletion results:\n" + deletionSummary.join("\n") : "");
 		if (options.dryRun) return {
 			changed,
 			committed: false,
