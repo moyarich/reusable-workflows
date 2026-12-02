@@ -364,7 +364,7 @@ jobs:
 
           if [ "${#REGISTRY_ARGS[@]}" -gt 0 ]; then
             EQUIVALENCE="$(
-              GH_TOKEN="$GH_TOKEN" node "$WORKSPACE_RELEASE_IDENTITY" restore-equivalence "$PACKAGE_SELECTOR" \
+              GH_TOKEN="$GH_TOKEN" node "$WORKSPACE_RELEASE_IDENTITY" restore-equivalence --package "$PACKAGE_SELECTOR" \
                 --commit "$RELEASE_COMMIT" \
                 "${REGISTRY_ARGS[@]}" \
                 --json
