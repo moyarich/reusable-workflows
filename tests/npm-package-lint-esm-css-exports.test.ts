@@ -29,8 +29,9 @@ interface Problem {
 }
 
 function validate(
-  exports: Record<string, unknown>,
+  exports: Record<string, unknown> | undefined,
   problems: Record<string, Problem[]>,
+  extra: Record<string, unknown> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "npm-package-esm-"));
   try {
@@ -42,6 +43,7 @@ function validate(
         type: "module",
         engines: { node: ">=24.11.0" },
         exports,
+        ...extra,
       }),
     );
     writeFileSync(diagnosticsPath, JSON.stringify({ problems }));
@@ -123,4 +125,22 @@ test("a string JavaScript export is not misclassified as a stylesheet", () => {
   );
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("CJSResolvesToESM");
+});
+
+test("CLI-only packages do not promise a TypeScript root entry", () => {
+  const problems = {
+    NoResolution: ["node16-cjs", "node16-esm", "bundler"].map(
+      (resolutionKind) => ({ entrypoint: ".", resolutionKind }),
+    ),
+  };
+  expect(
+    validate(undefined, problems, { bin: { cli: "./dist/cli.mjs" } }).status,
+  ).toBe(0);
+  expect(
+    validate(undefined, problems, {
+      bin: { cli: "./dist/cli.mjs" },
+      main: "./dist/index.mjs",
+    }).status,
+  ).toBe(1);
+  expect(validate(undefined, problems, {}).status).toBe(1);
 });
