@@ -262,13 +262,16 @@ jobs:
             NPMRC="$RUNNER_TEMP/reset-release-${REGISTRY_HOST}.npmrc"
             {
               printf 'registry=%s\n' "$REGISTRY"
+              if [[ "$PACKAGE_NAME" == @*/* ]]; then
+                printf '%s:registry=%s\n' "${PACKAGE_NAME%%/*}" "$REGISTRY"
+              fi
               if [ "$REGISTRY_HOST" = "npm.pkg.github.com" ]; then
                 printf '//%s/:_authToken=%s\n' "$REGISTRY_HOST" "$GH_TOKEN"
               fi
             } > "$NPMRC"
 
             REGISTRY_OUTPUT="$(
-              NPM_CONFIG_USERCONFIG="$NPMRC" npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version --registry "$REGISTRY" 2>&1
+              NPM_CONFIG_USERCONFIG="$NPMRC" npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version --registry "$REGISTRY" --prefix "$RUNNER_TEMP" 2>&1
             )" && REGISTRY_STATUS=published || REGISTRY_STATUS=missing
 
             case "$REGISTRY_HOST" in
