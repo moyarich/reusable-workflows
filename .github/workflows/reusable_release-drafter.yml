@@ -143,7 +143,7 @@ on:
         description: GitHub Release draft URL
         value: ${{ jobs.draft.outputs.release-url }}
       draft-action:
-        description: previewed, created, or updated
+        description: previewed, created, updated, or skipped
         value: ${{ jobs.draft.outputs.draft-action }}
       release-body:
         description: Resolved persistent GitHub Release draft body
@@ -582,6 +582,7 @@ jobs:
 
       - name: Discover changes since preserved draft baseline
         id: drafter
+        if: ${{ steps.match.outputs.seed-sha != '' }}
         uses: release-drafter/release-drafter@v7.11.0
         with:
           config-name: file:release-drafter-generated.yml
@@ -595,9 +596,9 @@ jobs:
       - name: Resolve canonical draft identity
         id: identity
         env:
-          DRAFTER_VERSION: ${{ steps.drafter.outputs.resolved_version }}
-          DRAFTER_TAG: ${{ steps.drafter.outputs.tag_name }}
-          DRAFTER_NAME: ${{ steps.drafter.outputs.name }}
+          DRAFTER_VERSION: ${{ steps.native.outputs.resolved_version }}
+          DRAFTER_TAG: ${{ steps.native.outputs.tag_name }}
+          DRAFTER_NAME: ${{ steps.native.outputs.name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -634,7 +635,7 @@ jobs:
       - name: Prepare draft reconciliation
         id: reconcile-inputs
         env:
-          GENERATED_BODY: ${{ steps.drafter.outputs.body }}
+          GENERATED_BODY: ${{ steps.match.outputs.seed-sha != '' && steps.drafter.outputs.body || steps.native.outputs.body }}
           EXISTING_SEED_SHA: ${{ steps.match.outputs.seed-sha }}
         shell: bash
         run: |
@@ -701,11 +702,22 @@ jobs:
           RELEASE_NAME: ${{ steps.identity.outputs.name }}
           BODY_FILE: ${{ steps.reconcile-inputs.outputs.result-file }}
           DRY_RUN: ${{ inputs.dry-run }}
+          AUTO_PUSH: ${{ github.event_name == 'push' && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' }}
+          PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
+          NATIVE_BODY: ${{ steps.native.outputs.body }}
         shell: bash
         run: |
           set -euo pipefail
 
           BODY="$(cat "$BODY_FILE")"
+
+          # The shared template marks each included merged PR. Do not create
+          # empty follow-up drafts for packages without eligible changes.
+          if [ "$AUTO_PUSH" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
+            echo "action=skipped" >> "$GITHUB_OUTPUT"
+            echo "url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
 
           if [ "$DRY_RUN" = "true" ]; then
             echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
