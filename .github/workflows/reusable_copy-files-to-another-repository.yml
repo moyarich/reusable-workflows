@@ -186,7 +186,7 @@ jobs:
             --repository "$DEST_REPO" --workflow "$SELECTED_WORKFLOW"
             --output "$RUNNER_TEMP/generated"
             --existing-files "$RUNNER_TEMP/existing-workflows.json")
-          node actions/cli/index.mjs copy-workflow "${args[@]}"
+          node actions/cli/index.mjs copy-workflow "${args[@]}" | tee "$RUNNER_TEMP/generated-workflows.json"
       - id: sync
         name: Copy generated workflows to destination
         uses: ./actions/copy-files-to-another-repository
@@ -227,8 +227,8 @@ jobs:
             echo "| Mode | \`$MODE\` |"
             echo "| Dry run | \`$DRY_RUN\` |"
             echo "| Result | \`$RESULT\` |"
-            echo "| Changed | \`${CHANGED:-unknown}\` |"
-            echo "| Committed | \`${COMMITTED:-false}\` |"
+            echo "| Changes detected | \`${CHANGED:-unknown}\` |"
+            echo "| Commit pushed | \`${COMMITTED:-unknown}\` |"
             if [[ -n "$PR_URL" ]]; then
               echo "| Destination PR | [${PR_TITLE:-View pull request}]($PR_URL) |"
               echo "| PR status | \`${PR_STATUS:-unknown}\` |"
@@ -239,10 +239,20 @@ jobs:
             elif [[ "$CHANGED" == false ]]; then
               echo "No changes: destination already matches the generated workflows."
             elif [[ "$DRY_RUN" == true ]]; then
-              echo "Preview only — no changes committed."
+              echo "Preview only — no files were written to the destination repository."
+            elif [[ "$COMMITTED" != true ]]; then
+              echo "No commit was reported; review the synchronization logs."
             elif [[ "$MODE" == pull-request ]]; then
               echo "Updates were pushed to the destination review branch."
             else
               echo "Updates were pushed directly to the destination branch."
+            fi
+            if [[ -f "$RUNNER_TEMP/generated-workflows.json" ]] && jq -e '.files | type == "array"' "$RUNNER_TEMP/generated-workflows.json" >/dev/null 2>&1; then
+              echo
+              echo "### Selected workflows ($(jq '.files | length' "$RUNNER_TEMP/generated-workflows.json"))"
+              echo
+              echo "Selected files may include unchanged workflows. See the change statistics above for actual differences."
+              echo
+              jq -r '.files[] | "- `" + . + "`"' "$RUNNER_TEMP/generated-workflows.json"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
