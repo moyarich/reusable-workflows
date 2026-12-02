@@ -221,7 +221,8 @@ export function copyFiles(options: CopyOptions): {
               .filter(
                 (pr) =>
                   !pr.isCrossRepository &&
-                  (pr.title === `chore(ci): sync shared workflow callers from ${options.sourceRepository}` ||
+                  (pr.title ===
+                    `chore(ci): sync shared workflow callers from ${options.sourceRepository}` ||
                     (pr.headRefName.startsWith("automation/copy-workflows-") &&
                       pr.body?.includes(
                         `Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`,
