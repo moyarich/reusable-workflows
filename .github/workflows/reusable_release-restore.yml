@@ -35,9 +35,14 @@ on:
         default: package-json
         type: string
       workspace-tools-version:
-        description: Published workspace-tools CLI version providing historical source resolution
+        description: Optional explicit published Workspace Tools version
         required: false
-        default: "0.2.0"
+        default: ""
+        type: string
+      workspace-tools-source:
+        description: Workspace Tools source (auto, registry, or checkout)
+        required: false
+        default: auto
         type: string
       exact-tag:
         description: Existing release tag to match when match-mode is exact
@@ -213,14 +218,30 @@ jobs:
           node-version: "24"
           registry-url: https://registry.npmjs.org
 
-      - name: Install release identity CLI
-        env:
-          NODE_AUTH_TOKEN: ${{ github.token }}
+      - name: Checkout version-matched reusable workflow actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-identity-runtime
+          persist-credentials: false
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve Workspace Tools CLI
+        id: workspace-tools
+        uses: ./.github/reusable-workflows-identity-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-version != '' && format('registry:npm:{0}', inputs.workspace-tools-version) || inputs.workspace-tools-source }}
+
+      - name: Set release identity CLI path
         shell: bash
+        env:
+          BIN_DIR: ${{ steps.workspace-tools.outputs.bin-dir }}
         run: |
           set -euo pipefail
-          npm install --global "@moyarich/workspace-tools@${{ inputs.workspace-tools-version }}" --registry=https://registry.npmjs.org
-          echo "WORKSPACE_RELEASE_IDENTITY=$(command -v workspace-release-identity)" >> "$GITHUB_ENV"
+          test -f "$BIN_DIR/workspace-release-identity.mjs"
+          echo "WORKSPACE_RELEASE_IDENTITY=$BIN_DIR/workspace-release-identity.mjs" >> "$GITHUB_ENV"
 
       - name: Resolve historical package identity
         id: package
