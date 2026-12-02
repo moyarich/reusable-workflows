@@ -67,7 +67,13 @@ test("auto delegates when the manifest is not ahead of the published release", (
   assert.strictEqual(resolve("auto", "0.2.0", "v0.2.0"), "version=");
   assert.strictEqual(resolve("auto", "0.1.9", "v0.2.0"), "version=");
   assert.strictEqual(resolve("auto", "0.2.0-beta.2", "v0.2.0"), "version=");
-  assert.strictEqual(resolve("auto", "0.2.0", "v0.2.0-beta.2"), "version=0.2.0");
-  assert.strictEqual(resolve("auto", "0.2.0-beta.10", "v0.2.0-beta.2"), "version=0.2.0-beta.10");
+  assert.strictEqual(
+    resolve("auto", "0.2.0", "v0.2.0-beta.2"),
+    "version=0.2.0",
+  );
+  assert.strictEqual(
+    resolve("auto", "0.2.0-beta.10", "v0.2.0-beta.2"),
+    "version=0.2.0-beta.10",
+  );
   assert.strictEqual(resolve("auto", "0.2.0+build", "v0.2.0"), "version=");
 });
