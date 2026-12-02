@@ -36,7 +36,7 @@ on:
         type: string
       version-mode:
         required: false
-        default: bump
+        default: auto
         type: string
       version-bump:
         required: false
@@ -103,7 +103,10 @@ jobs:
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$INPUT_PACKAGE" = "all" ]; then
-              if [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
+              if [ "$VERSION_MODE" = "auto" ]; then
+                # Native Release Drafter checks eligible PRs since the published release.
+                SELECTED="$PACKAGES_JSON"
+              elif [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
                 SELECTED="$(
                   PACKAGES_JSON="$PACKAGES_JSON" VERSION_BUMP="$VERSION_BUMP" node --input-type=module <<'NODE'
           import { execFileSync } from "node:child_process";
