@@ -87,8 +87,6 @@ jobs:
       - name: Select affected packages
         id: select
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ inputs.event-name }}
           INPUT_PACKAGE: ${{ inputs.package }}
           CHANGED_PACKAGES_ONLY: ${{ inputs.changed-packages-only }}
@@ -216,38 +214,8 @@ jobs:
               )"
             fi
           else
-            RELEASES_JSON="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-            SELECTED="$(
-              PACKAGES_JSON="$PACKAGES_JSON" RELEASES_JSON="$RELEASES_JSON" node --input-type=module <<'NODE'
-          import { execFileSync } from "node:child_process";
-          const packages = JSON.parse(process.env.PACKAGES_JSON);
-          const releases = JSON.parse(process.env.RELEASES_JSON).flat();
-          const ignored = new Set(JSON.parse(process.env.IGNORED_PATHS_JSON || "[]"));
-          const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
-          const belongs = (pkg, file) => pkg.directory === "."
-            ? !ignored.has(file) && !packages.some(candidate =>
-                candidate.directory !== "." &&
-                (file === candidate.directory || file.startsWith(candidate.directory + "/")))
-            : file === pkg.directory || file.startsWith(pkg.directory + "/");
-          const selected = packages.filter(pkg => {
-            const prefix = pkg.directory === "." ? "v" : pkg.name + "@";
-            const published = releases.filter(release =>
-              !release.draft && release.tag_name.startsWith(prefix))
-              .sort((a, b) => (a.published_at || a.created_at).localeCompare(b.published_at || b.created_at))
-              .at(-1);
-            // Never use an unpublished tag or a draft as the baseline.
-            if (!published) return true;
-            const ref = "refs/tags/" + published.tag_name;
-            // Fail visibly when published history is inconsistent instead of
-            // silently skipping packages or choosing an unrelated baseline.
-            const baseline = git("rev-parse", "--verify", ref + "^{commit}");
-            const files = git("diff", "--name-only", baseline, process.env.AFTER_SHA, "--")
-              .split("\n").filter(Boolean);
-            return files.some(file => belongs(pkg, file));
-          });
-          process.stdout.write(JSON.stringify(selected));
-          NODE
-            )"
+            # Release Drafter evaluates scoped merged PRs for every package.
+            SELECTED="$PACKAGES_JSON"
           fi
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -305,7 +273,7 @@ jobs:
             echo "| Selected packages | **$COUNT** |"
             echo "| Changed packages only | $CHANGED_PACKAGES_ONLY |"
             if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
-              echo "| Comparison baseline | Last published release per package |"
+              echo "| Comparison baseline | Native Release Drafter per package |"
             fi
             echo
             echo '~~~json'
