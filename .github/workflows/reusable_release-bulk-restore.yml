@@ -74,6 +74,7 @@ jobs:
       pull-requests: read
     uses: $/.github/workflows/reusable_release-restore.yml
     with:
+      workspace-tools-source: ${{ inputs.workspace-tools-source }}
       draft-template-path: .github/release-drafter-template.yml
       package: ${{ matrix.directory }}
       target-branch: ${{ inputs.target-branch }}
