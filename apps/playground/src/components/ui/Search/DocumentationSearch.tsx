@@ -77,9 +77,17 @@ export function DocumentationSearch({
   }, [query, search]);
 
   return (
-    <div className={["mf-search", resultsPosition === "inline" && "is-inline"].filter(Boolean).join(" ")}>
+    <div
+      className={["mf-search", resultsPosition === "inline" && "is-inline"]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <label>
-        <Search className="mf-search-icon" aria-hidden="true" focusable="false" />
+        <Search
+          className="mf-search-icon"
+          aria-hidden="true"
+          focusable="false"
+        />
         <input
           ref={input}
           aria-label="Search documentation"

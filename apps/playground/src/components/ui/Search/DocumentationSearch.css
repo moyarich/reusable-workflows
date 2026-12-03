@@ -4,7 +4,10 @@
 
 .mf-search {
   --_mf-search-icon-size: var(--mf-search-icon-size);
-  --_mf-search-focus: var(--mf-documentation-search-focus, var(--_mf-muted, #73737c));
+  --_mf-search-focus: var(
+    --mf-documentation-search-focus,
+    var(--_mf-muted, #73737c)
+  );
   position: relative;
   width: 290px;
   max-width: 100%;
