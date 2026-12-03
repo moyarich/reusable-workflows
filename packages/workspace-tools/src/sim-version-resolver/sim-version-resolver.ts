@@ -11,7 +11,7 @@ const BUMPS = new Set([
   "prerelease",
 ] as const);
 
-type Bump = Parameters<typeof semver.inc>[1];
+type Bump = typeof BUMPS extends Set<infer T> ? T : never;
 
 /** Resolve a version spec without modifying files or publishing. */
 export function resolveNextVersion(

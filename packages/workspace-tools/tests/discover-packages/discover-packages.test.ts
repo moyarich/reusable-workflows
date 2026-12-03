@@ -265,6 +265,11 @@ describe("discoverPackages", () => {
         name: "@moya/root",
         version: "1.0.0",
         private: false,
+        scoped: true,
+        scope: "@moya",
+        publishable: true,
+        hasPublishConfig: false,
+        guidance: [],
       },
     ];
 

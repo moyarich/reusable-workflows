@@ -353,7 +353,7 @@ export function packageRegistryState(
     "--json",
   ];
 
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     ...process.env,
     NPM_CONFIG_USERCONFIG: npmrc,
     npm_config_userconfig: npmrc,
