@@ -131,7 +131,7 @@ export function prepareRelease(
   ];
   // Expand the release set until every incompatible workspace dependent is included.
   // Semver-compatible dependents can continue using their existing range.
-  let resolved = [];
+  let resolved: ReturnType<typeof resolveReleaseVersions>;
   while (true) {
     resolved = resolveReleaseVersions(
       [...releaseSet.values()].map((p) => ({

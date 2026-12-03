@@ -32,6 +32,7 @@ export function discoverPublishedVersions(root, packages, run = execFileSync) {
         "Unable to verify publication state for " +
           name +
           "; check registry access or supply verified --changesets-state",
+        { cause: error },
       );
     }
     let versions;

@@ -5,7 +5,6 @@ import {
   type ExecFileSyncOptions,
 } from "node:child_process";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 
 import { releaseIdentity } from "../release-identity/release-identity.ts";
 import {
@@ -403,6 +402,7 @@ function registryVersion(
       `Unable to verify ${spec} in ${registry}: ${
         stderr.trim() || commandError.message || "registry lookup failed"
       }`,
+      { cause: error },
     );
   }
 }
@@ -1120,16 +1120,3 @@ export function releaseWorkspacePackage(
   }
 }
 
-/**
- * Determine whether this module is the process entry point.
- *
- * @returns {boolean}
- * Whether this module was executed directly.
- */
-function isMainModule(): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-
-  return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-}

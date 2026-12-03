@@ -27,7 +27,7 @@ export const DEFAULT_CI_LOCKFILE_PACKAGES = ["@rollup/rollup-linux-x64-gnu"];
 
 /** Validate that platform-specific packages required by CI are represented in the lockfile. */
 export function assertLockfilePackages(
-  lock: any,
+  lock: { packages?: Record<string, unknown> } | null | undefined,
   requiredPackages = DEFAULT_CI_LOCKFILE_PACKAGES,
 ) {
   const packages = lock?.packages ?? {};

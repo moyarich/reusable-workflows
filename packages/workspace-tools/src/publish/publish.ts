@@ -10,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 
@@ -52,6 +51,11 @@ interface PackageArtifact {
   size: number | null;
   integrity: string | null;
   shasum: string | null;
+}
+
+function publicArtifact(artifact: PackageArtifact): Omit<PackageArtifact, "path"> {
+  const { filename, name, version, size, integrity, shasum } = artifact;
+  return { filename, name, version, size, integrity, shasum };
 }
 type PackageIdentity = Pick<WorkspacePackage, "directory" | "manifest">;
 interface PublishPlanItem {
@@ -383,6 +387,7 @@ export function packageRegistryState(
 
     throw new Error(
       `Could not check ${pkg.manifest.name}@${pkg.manifest.version} on ${registry}: ${commandError.message}`,
+      { cause: error },
     );
   } finally {
     rmSync(directory, {
@@ -403,7 +408,7 @@ export function packageGitTagState(root: string, pkg: PackageIdentity) {
   const identity = releaseIdentity(pkg);
   const name = identity.tagName;
 
-  let commit = "";
+  let commit: string;
 
   try {
     commit = execFileSync("git", ["rev-list", "-n", "1", name], {
@@ -519,7 +524,7 @@ export function packageArtifactFromFile(
     throw new Error(`Package artifact does not exist: ${resolvedPath}`);
   }
 
-  let manifestRaw = "";
+  let manifestRaw: string;
 
   try {
     manifestRaw = execFileSync(
@@ -530,9 +535,10 @@ export function packageArtifactFromFile(
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
-  } catch {
+  } catch (error) {
     throw new Error(
       `Unable to read package/package.json from ${resolvedPath}.`,
+      { cause: error },
     );
   }
 
@@ -982,7 +988,7 @@ export function publish({
       gitTags,
       canPublish: tagProblems.length === 0,
       reason: tagProblems.length ? tagProblems.join(" ") : null,
-      artifacts: artifacts.map(({ path: _path, ...artifact }) => artifact),
+      artifacts: artifacts.map(publicArtifact),
       ...serializePublishPlan(plan, { registry, tag, access }),
     };
   }
@@ -1107,9 +1113,7 @@ export function publish({
         gitTags,
         canPublish: tagProblems.length === 0,
         reason: tagProblems.length ? tagProblems.join(" ") : null,
-        artifacts: [...artifacts.values()].map(
-          ({ path: _path, ...artifact }) => artifact,
-        ),
+        artifacts: [...artifacts.values()].map(publicArtifact),
         ...serializePublishPlan(plan, { registry, tag, access }),
       };
     }
@@ -1165,9 +1169,7 @@ export function publish({
       suggestedTag,
       access,
       results,
-      artifacts: [...artifacts.values()].map(
-        ({ path: _path, ...artifact }) => artifact,
-      ),
+      artifacts: [...artifacts.values()].map(publicArtifact),
       packages: serializePublishPlan(plan, { registry, tag, access }).packages,
     };
   } finally {
@@ -1267,15 +1269,3 @@ export function publishWorkspacePackage(
   return result;
 }
 
-/**
- * Determine whether this module is being executed directly.
- *
- * @returns {boolean}
- */
-function isMainModule(): boolean {
-  if (!process.argv[1]) {
-    return false;
-  }
-
-  return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
-}

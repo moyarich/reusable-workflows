@@ -28,13 +28,22 @@ export type DiscoveredPackage = {
   hasBuild?: boolean;
 };
 
-function readManifest(file: string): Record<string, any> {
+type PackageManifest = {
+  name?: string;
+  version?: string;
+  private?: boolean;
+  publishConfig?: { access?: string } | null;
+  scripts?: Record<string, unknown>;
+  workspaces?: string[] | { packages?: string[] };
+};
+
+function readManifest(file: string): PackageManifest {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
 function packageFromManifest(
   directory: string,
-  manifest: Record<string, any>,
+  manifest: PackageManifest,
   fallbackName: string,
 ): DiscoveredPackage {
   return {
@@ -69,9 +78,7 @@ function packageFromManifest(
   };
 }
 
-function discoverWorkspacePackages(
-  options: DiscoverPackagesOptions,
-): DiscoveredPackage[] {
+function discoverWorkspacePackages(): DiscoveredPackage[] {
   if (!existsSync("package.json")) return [];
 
   const root = readManifest("package.json");
@@ -152,7 +159,7 @@ function discoverRootPackage(
 
 export function discoverPackagesReport(options: DiscoverPackagesOptions) {
   const packages = options.useWorkspaces
-    ? discoverWorkspacePackages(options)
+    ? discoverWorkspacePackages()
     : discoverDirectoryPackages(options);
 
   const root = discoverRootPackage(options);
