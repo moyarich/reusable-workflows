@@ -345,8 +345,8 @@ jobs:
         if: steps.planner.outputs.enabled == 'true'
         uses: actions/checkout@v7
         with:
-          repository: moyarich/workspace-tools
-          ref: main
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime/workspace-tools
           persist-credentials: false
           fetch-depth: 1
@@ -362,7 +362,7 @@ jobs:
         run: |
           set -euo pipefail
           tools=.github/reusable-workflows-runtime/workspace-tools
-          npm ci --prefix "$tools" --include=optional --no-audit --no-fund
+          npm ci --prefix "$tools" --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
           npm exec --prefix "$tools" --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
           plan="$(mktemp -d "$RUNNER_TEMP/draft-plan.XXXXXX")"
           trap 'rm -rf "$plan"' EXIT

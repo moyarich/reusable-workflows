@@ -81,14 +81,14 @@ jobs:
       - name: Checkout workspace-tools release tooling
         uses: actions/checkout@v7
         with:
-          repository: moyarich/workspace-tools
-          ref: main
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: .release-tools
           persist-credentials: false
           fetch-depth: 1
       - name: Build workspace preparation CLI
         run: |
-          npm ci --prefix .release-tools --include=optional --no-audit --no-fund
+          npm ci --prefix .release-tools --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
           npm run build --prefix .release-tools --workspace @moyarich/workspace-tools
       - name: Prepare versions and release manifest
         shell: bash
