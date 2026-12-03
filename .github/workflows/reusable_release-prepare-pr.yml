@@ -17,6 +17,14 @@ on:
       exact-version:
         type: string
         default: ''
+      release-engine:
+        description: Release preparation engine (native or changesets)
+        type: string
+        default: native
+      changesets-state:
+        description: Optional JSON release state with verified publication baselines and approved targets
+        type: string
+        default: ''
       target-branch:
         type: string
         default: main
@@ -75,10 +83,32 @@ jobs:
           BUMP: ${{ inputs.version-bump }}
           INITIAL: ${{ inputs.initial-version }}
           EXACT: ${{ inputs.exact-version }}
+          ENGINE: ${{ inputs.release-engine }}
+          CHANGESETS_STATE: ${{ inputs.changesets-state }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release-preparation"
-          node .release-tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs \
+          args=()
+          case "$ENGINE" in
+            native)
+              if [[ -n "$CHANGESETS_STATE" ]]; then
+                echo "::error::changesets-state requires release-engine: changesets"
+                exit 1
+              fi
+              ;;
+            changesets)
+              args+=(--engine changesets)
+              if [[ -n "$CHANGESETS_STATE" ]]; then
+                printf '%s\n' "$CHANGESETS_STATE" > "$RUNNER_TEMP/release-preparation/state.json"
+                args+=(--changesets-state "$RUNNER_TEMP/release-preparation/state.json")
+              fi
+              ;;
+            *)
+              echo "::error::Invalid release-engine; expected native or changesets"
+              exit 1
+              ;;
+          esac
+          node .release-tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs "${args[@]}" \
             --package "$SELECTOR" \
             --version-mode "$MODE" \
             --version-bump "$BUMP" \
