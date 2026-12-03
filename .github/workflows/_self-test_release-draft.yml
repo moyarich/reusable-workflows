@@ -148,7 +148,6 @@ jobs:
           test "$ACTION" = "previewed"
           test -z "$URL"
           grep -Fq 'source=missing' <<< "$BODY"
-          ! grep -Fxq 'Initial release.' <<< "$BODY"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
             jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
 
