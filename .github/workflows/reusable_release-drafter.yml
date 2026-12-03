@@ -1,8 +1,8 @@
 # Persistent Release Drafter workflow.
 #
 # Release Drafter discovers, filters, categorizes, and versions merged pull
-# requests. This wrapper owns the GitHub Release body so reviewer-authored text
-# is preserved and newly discovered PR entries are appended idempotently.
+# requests and writes GitHub release drafts. The wrapper retains exact-tag
+# safety, package eligibility and curated-note reconciliation.
 name: "Reusable · Release Drafter"
 
 on:
@@ -691,7 +691,7 @@ jobs:
           existing-body-file: ${{ steps.match.outputs.existing-body-file }}
           generated-body-file: ${{ steps.reconcile-inputs.outputs.generated-file }}
           output-file: ${{ steps.reconcile-inputs.outputs.result-file }}
-          changelog-path: ${{ inputs.changelog-path }}
+          changelog-path: ${{ steps.match.outputs.existing-id == '' && inputs.seed-body-base64 == '' && inputs.changelog-path || '.github/reusable-workflows-runtime/no-changelog.md' }}
           version: ${{ steps.identity.outputs.version }}
           tag: ${{ steps.identity.outputs.tag }}
           package-name: ${{ inputs.package-name || steps.history.outputs.target-key }}
@@ -719,24 +719,22 @@ jobs:
             echo "$DELIMITER"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Create or update persistent draft
-        id: write
+      - name: Check release eligibility and prepare native write
+        id: prepare-write
         env:
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
-          EXISTING_TAG: ${{ steps.match.outputs.existing-tag }}
           EXISTING_URL: ${{ steps.match.outputs.existing-url }}
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
           RELEASE_NAME: ${{ steps.identity.outputs.name }}
-          BODY_FILE: ${{ steps.reconcile-inputs.outputs.result-file }}
-          DRY_RUN: ${{ inputs.dry-run }}
+          RELEASE_VERSION: ${{ steps.identity.outputs.version }}
+          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
+          EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
           PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
           NATIVE_BODY: ${{ steps.native.outputs.body }}
         shell: bash
         run: |
           set -euo pipefail
-
-          BODY="$(cat "$BODY_FILE")"
 
           # A path-scoped PR can touch only tests or release bookkeeping.
           # Compare the actual package tree against its last published tag.
@@ -781,7 +779,7 @@ jobs:
             )"
             if [ "$HAS_PACKAGE_CHANGES" = "false" ]; then
               echo "No release-relevant package changes since $PREVIOUS_TAG."
-              echo "action=skipped" >> "$GITHUB_OUTPUT"
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
               echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
               exit 0
             fi
@@ -790,53 +788,119 @@ jobs:
           # The shared template marks each included merged PR. Do not create
           # empty follow-up drafts for packages without eligible changes.
           if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
-            echo "action=skipped" >> "$GITHUB_OUTPUT"
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
             echo "url=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          if [ "$DRY_RUN" = "true" ]; then
+          # Native v7.11.0 picks the first draft matching tag-prefix, not
+          # the requested tag. Narrow its write configuration to the complete
+          # tag and fail closed if another draft could match that prefix.
+          # Keep the published-release baseline from the discovery pass.
+          RELEASES_FILE="$RUNNER_TEMP/native-write-releases.json"
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
+          export RELEASES_FILE
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+          import { execFileSync } from "node:child_process";
+          const e = process.env;
+          const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
+          const tag = e.RELEASE_TAG;
+          if (!tag || !e.RELEASE_VERSION || !e.RELEASE_NAME) throw Error("Missing release identity");
+          if (releases.some(r => !r.draft && r.tag_name === tag))
+            throw Error("Published release already exists: " + tag);
+          const matches = releases.filter(r => r.draft && r.tag_name.startsWith(tag));
+          if (matches.some(r => r.tag_name !== tag) || matches.length > 1)
+            throw Error("Ambiguous native draft selection for " + tag);
+          const existing = matches[0];
+          if (String(existing?.id ?? "") !== e.EXISTING_ID)
+            throw Error("Draft identity changed during reconciliation; rerun");
+          if (existing && (existing.body ?? "").trimEnd() !== readFileSync(e.EXISTING_BODY_FILE, "utf8").trimEnd())
+            throw Error("Draft notes changed during reconciliation; rerun");
+          // Release Drafter v7.11.0 only reads its first 1000 releases.
+          // Never risk creating a duplicate if the selected draft is older.
+          if (existing && releases.indexOf(existing) >= 1000)
+            throw Error("Draft is outside the native release lookup window");
+          const body = readFileSync(e.BODY_FILE, "utf8").trimEnd();
+          // Protect literal dollar placeholders through both native rendering
+          // passes. The first pass maps A to B, the second restores the dollar.
+          let nonce = "MOYA_LITERAL_DOLLAR";
+          while (body.includes(nonce)) nonce += "_";
+          const config = {
+            "tag-prefix": tag,
+            "tag-template": tag,
+            "name-template": e.RELEASE_NAME,
+            template: body.replace(/\$(?=[A-Z_])/g, nonce + "A"),
+            replacers: [
+              { search: "/" + nonce + "B/g", replace: "$$" },
+              { search: "/" + nonce + "A/g", replace: nonce + "B" }
+            ],
+            prerelease: existing?.prerelease ?? false,
+            latest: false
+          };
+          writeFileSync(".github/release-drafter-write.json", JSON.stringify(config));
+          const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          appendFileSync(e.GITHUB_OUTPUT, "eligible=true\nhead=" + head + "\n");
+          NODE
+
+      - name: Create or update draft with native Release Drafter
+        id: write-native
+        if: steps.prepare-write.outputs.eligible == 'true'
+        uses: release-drafter/release-drafter@v7.11.0
+        with:
+          config-name: file:release-drafter-write.json
+          commitish: ${{ inputs.target-branch }}
+          from: ${{ steps.prepare-write.outputs.head }}
+          version: ${{ steps.identity.outputs.version }}
+          tag: ${{ steps.identity.outputs.tag }}
+          name: ${{ steps.identity.outputs.name }}
+          publish: false
+          dry-run: ${{ inputs.dry-run }}
+
+      - name: Verify native result
+        id: write
+        env:
+          ELIGIBLE: ${{ steps.prepare-write.outputs.eligible }}
+          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
+          EXISTING_URL: ${{ steps.match.outputs.existing-url }}
+          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
+          RELEASE_ID: ${{ steps.write-native.outputs.id }}
+          ACTUAL_TAG: ${{ steps.write-native.outputs.tag_name }}
+          ACTUAL_BODY: ${{ steps.write-native.outputs.body }}
+          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
+          RELEASE_URL: ${{ steps.write-native.outputs.html_url }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$ELIGIBLE" != "true" ]; then
+            echo "action=skipped" >> "$GITHUB_OUTPUT"
             echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
-            echo "action=previewed" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
-          # Never repurpose an existing release for a different tag.
-          if [ -n "$EXISTING_ID" ] && [ "$EXISTING_TAG" != "$RELEASE_TAG" ]; then
-            echo "::error::Existing draft tag $EXISTING_TAG differs from requested $RELEASE_TAG."
+          if [ "$ACTUAL_TAG" != "$RELEASE_TAG" ] || [ "$(cat "$BODY_FILE")" != "$(printf '%s' "$ACTUAL_BODY")" ]; then
+            echo "::error::Native Release Drafter returned unexpected tag or body."
             exit 1
           fi
-
-          # Do not rely solely on the earlier discovery snapshot: another
-          # workflow or human may have created a draft in the meantime.
-          # Never create a second draft with the same tag.
-          CURRENT_DRAFTS="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          MATCHING_DRAFT_IDS="$(jq -r --arg tag "$RELEASE_TAG" '[.[][] | select(.draft == true and .tag_name == $tag)] | sort_by(.created_at) | .[].id' <<< "$CURRENT_DRAFTS")"
-          CANONICAL_ID="$(head -n 1 <<< "$MATCHING_DRAFT_IDS")"
-          if [ -n "$CANONICAL_ID" ]; then
-            if [ -z "$EXISTING_ID" ] || [ "$EXISTING_ID" != "$CANONICAL_ID" ]; then
-              echo "::error::Draft $RELEASE_TAG was created or its canonical identity changed during this run. Rerun to reconcile without creating duplicates."
-              exit 1
-            fi
-          elif [ -n "$EXISTING_ID" ]; then
-            echo "::error::Existing release draft $EXISTING_ID was deleted during this run. Rerun to re-resolve release state."
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "action=previewed" >> "$GITHUB_OUTPUT"
+            echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$RELEASE_ID" ] || { [ -n "$EXISTING_ID" ] && [ "$RELEASE_ID" != "$EXISTING_ID" ]; }; then
+            echo "::error::Native Release Drafter did not update the expected release ID."
             exit 1
           fi
-
-          if [ -n "$EXISTING_ID" ]; then
-            RELEASE="$(
-              gh api                 --method PATCH                 "repos/$GH_REPO/releases/$EXISTING_ID"                 -f tag_name="$RELEASE_TAG"                 -f target_commitish="$TARGET_BRANCH"                 -f name="$RELEASE_NAME"                 -f body="$BODY"                 -F draft=true
-            )"
-            ACTION=updated
-          else
-            RELEASE="$(
-              gh api                 --method POST                 "repos/$GH_REPO/releases"                 -f tag_name="$RELEASE_TAG"                 -f target_commitish="$TARGET_BRANCH"                 -f name="$RELEASE_NAME"                 -f body="$BODY"                 -F draft=true
-            )"
-            ACTION=created
+          RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
+          jq -e --arg tag "$RELEASE_TAG" '.draft == true and .tag_name == $tag' <<< "$RELEASE" >/dev/null
+          if [ "$(jq -r '.body // ""' <<< "$RELEASE")" != "$(cat "$BODY_FILE")" ]; then
+            echo "::error::Stored release notes differ from the reconciled body."
+            exit 1
           fi
-
-          echo "url=$(jq -r '.html_url' <<< "$RELEASE")" >> "$GITHUB_OUTPUT"
+          ACTION=created
+          if [ -n "$EXISTING_ID" ]; then ACTION=updated; fi
           echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+          echo "url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
 
       - name: Persistent draft summary
         if: always()
