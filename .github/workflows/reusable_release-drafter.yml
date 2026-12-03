@@ -177,7 +177,7 @@ jobs:
       tag: ${{ steps.identity.outputs.tag }}
       release-url: ${{ steps.write.outputs.url }}
       draft-action: ${{ steps.write.outputs.action }}
-      release-body: ${{ steps.result.outputs.body }}
+      release-body: ${{ steps.write.outputs.body }}
 
     env:
       GH_TOKEN: ${{ github.token }}
@@ -649,26 +649,6 @@ jobs:
           seed-sha: ${{ steps.reconcile-inputs.outputs.seed-sha }}
           target-path: ${{ inputs.package-directory }}
 
-      - name: Export reconciled draft result
-        id: result
-        env:
-          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [ -z "$BODY_FILE" ] || [ ! -f "$BODY_FILE" ]; then
-            echo "::error::Reconciled release draft body was not produced."
-            exit 1
-          fi
-
-          DELIMITER="RELEASE_BODY_$(date +%s%N)"
-          {
-            echo "body<<$DELIMITER"
-            cat "$BODY_FILE"
-            echo "$DELIMITER"
-          } >> "$GITHUB_OUTPUT"
-
       - name: Check release eligibility and prepare native write
         id: prepare-write
         env:
@@ -869,6 +849,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          DELIMITER="RELEASE_BODY_$(date +%s%N)"
+          {
+            echo "body<<$DELIMITER"
+            cat "$BODY_FILE"
+            echo "$DELIMITER"
+          } >> "$GITHUB_OUTPUT"
           if [ "$ELIGIBLE" != "true" ]; then
             echo "action=skipped" >> "$GITHUB_OUTPUT"
             echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
@@ -909,6 +895,7 @@ jobs:
           SUMMARY_SEED_SHA: ${{ steps.reconcile-inputs.outputs.seed-sha || 'unresolved' }}
           SUMMARY_RESULT: ${{ steps.write.outputs.action || 'not written' }}
           SUMMARY_DRY_RUN: ${{ inputs.dry-run }}
+          SUMMARY_URL: ${{ steps.write.outputs.url }}
         shell: bash
         run: |
           {
@@ -922,8 +909,8 @@ jobs:
             printf '| Tag | `%s` |\n' "$SUMMARY_TAG"
             printf '| Seed SHA | `%s` |\n' "$SUMMARY_SEED_SHA"
             printf '| Result | **%s** |\n' "$SUMMARY_RESULT"
-            if [ -n "${{ steps.write.outputs.url }}" ]; then
-              printf '| Draft | [Open draft](%s) |\n' "${{ steps.write.outputs.url }}"
+            if [ -n "$SUMMARY_URL" ]; then
+              printf '| Draft | [Open draft](%s) |\n' "$SUMMARY_URL"
             elif [ "$SUMMARY_DRY_RUN" = "true" ]; then
               echo "| Draft | _preview only; no release mutated_ |"
             else
