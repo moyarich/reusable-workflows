@@ -20,10 +20,6 @@ on:
         description: "auto, bump:minor, exact:1.2.3, or package-json"
         default: auto
         type: string
-      release-engine:
-        description: Release planning engine (native or changesets)
-        default: native
-        type: string
       changesets-state:
         description: Optional JSON verified publication state and approved targets
         default: ""
@@ -65,11 +61,6 @@ on:
         description: Version resolution mode (bump, package-json, exact); empty retains automatic or explicit version
         required: false
         default: ""
-        type: string
-      release-engine:
-        description: Release planning engine (native or changesets)
-        required: false
-        default: native
         type: string
       changesets-state:
         description: Optional JSON verified publication state and approved targets
@@ -330,23 +321,20 @@ jobs:
       - name: Select shared release planning
         id: planner
         env:
-          ENGINE: ${{ inputs.release-engine }}
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
         shell: bash
         run: |
           set -euo pipefail
-          case "$ENGINE" in
-            native|'') enabled=false ;;
-            changesets)
-              enabled=false
-              if [[ -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && "$MODE" =~ ^(auto|bump)$ && "$BUMP" =~ ^(patch|minor|major)$ ]]; then
-                enabled=true
-              fi
-              ;;
-            *) echo "::error::Invalid release-engine"; exit 1 ;;
-          esac
+          enabled=false
+          if [[ -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && "$MODE" =~ ^(auto|bump)$ && "$BUMP" =~ ^(patch|minor|major)$ ]]; then
+            if [[ -n "$PACKAGE_NAME" || ( -n "$TARGET_PATH" && -f "$TARGET_PATH/package.json" ) ]]; then
+              enabled=true
+            elif [[ -z "$TARGET_PATH" && -f package.json ]] && node -e 'const p=require("./package.json"); process.exit(p.private === true || !p.name || !p.version ? 1 : 0)'; then
+              enabled=true
+            fi
+          fi
           if [[ "$enabled" != true && -n "$STATE" ]]; then
             echo "::error::changesets-state requires stable shared planning without explicit version or tag"
             exit 1
@@ -385,7 +373,7 @@ jobs:
             args+=(--changesets-state "$plan/state.json")
           fi
           node "$tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs" \
-            --package "$selector" --engine changesets --version-mode "$MODE" \
+            --package "$selector" --version-mode "$MODE" \
             --version-bump "$BUMP" --initial-version "$INITIAL_VERSION" \
             --manifest "$plan/manifest.json" "${args[@]}"
           PLAN_FILE="$plan/manifest.json" node --input-type=module <<'NODE'
