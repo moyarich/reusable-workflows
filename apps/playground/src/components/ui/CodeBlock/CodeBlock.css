@@ -1,0 +1,130 @@
+.mf-code-block {
+  --_mf-code-background: var(--mf-code-block-background, var(--_mf-soft, #f6f6f7));
+  --_mf-code-color: var(--mf-code-block-color, var(--_mf-text, #303038));
+  --_mf-code-muted: var(--mf-code-block-muted-color, var(--_mf-muted, #73737c));
+  --_mf-code-border: var(--mf-code-block-border-color, transparent);
+  --_mf-code-radius: var(--mf-code-block-border-radius, 8px);
+  --_mf-code-padding: var(--mf-code-block-padding, 24px);
+  --_mf-code-font-size: var(--mf-code-block-font-size, 14px);
+  --_mf-code-line-height: var(--mf-code-block-line-height, 1.7);
+  --_mf-code-margin: var(--mf-code-block-margin, 20px 0);
+}
+.mf-code-block,
+.mf-code-group {
+  position: relative;
+  min-width: 0;
+  margin: var(--_mf-code-margin);
+  overflow: hidden;
+  border: 1px solid var(--_mf-code-border);
+  border-radius: var(--_mf-code-radius);
+  background: var(--_mf-code-background);
+  color: var(--_mf-code-color);
+}
+div.mf-code-block > pre,
+.mf-code-group .mf-code-panel pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: var(--_mf-code-padding);
+  overflow: auto;
+  font-size: var(--_mf-code-font-size);
+  line-height: var(--_mf-code-line-height);
+  background: var(--_mf-code-background) !important;
+  color: var(--_mf-code-color);
+}
+div.mf-code-block > pre code,
+.mf-code-group .mf-code-panel pre code {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.mf-code-filename {
+  padding: 0.625rem 4rem 0.625rem var(--_mf-code-padding);
+  border-bottom: 1px solid var(--_mf-line, #e4e5e9);
+  color: var(--_mf-code-muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.mf-code-language {
+  --_mf-code-language-size: var(--mf-code-block-language-font-size, 12px);
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  color: var(--_mf-code-muted);
+  font-size: var(--_mf-code-language-size);
+  line-height: 1;
+  pointer-events: none;
+}
+.mf-code-copy.mf-copy-button {
+  --_mf-copy-button-color: var(--mf-copy-button-color, var(--_mf-code-muted));
+  --_mf-copy-button-background: var(
+    --mf-copy-button-background,
+    var(--_mf-code-background)
+  );
+  --_mf-copy-button-border-color: var(
+    --mf-copy-button-border-color,
+    var(--_mf-line, #dedee3)
+  );
+  --_mf-copy-button-border-radius: var(--mf-copy-button-border-radius, 4px);
+  --_mf-copy-button-padding: var(--mf-copy-button-padding, 10px);
+  --_mf-copy-button-hover-color: var(
+    --mf-copy-button-hover-color,
+    var(--_mf-code-color)
+  );
+  --_mf-copy-button-font-size: var(--mf-copy-button-font-size, 11px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  border: 1px solid var(--_mf-copy-button-border-color);
+  border-radius: var(--_mf-copy-button-border-radius);
+  padding: var(--_mf-copy-button-padding);
+  background: var(--_mf-copy-button-background);
+  color: var(--_mf-copy-button-color);
+  font: inherit;
+  font-size: var(--_mf-copy-button-font-size);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.mf-code-copy.mf-copy-button--idle span {
+  display: none;
+}
+.mf-code-copy:hover {
+  color: var(--_mf-copy-button-hover-color);
+  border-color: currentColor;
+}
+.mf-code-block > .mf-code-copy {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  right: 12px;
+  opacity: 0;
+}
+.mf-code-block:hover > .mf-code-copy,
+.mf-code-block:focus-within > .mf-code-copy {
+  opacity: 1;
+}
+.mf-code-block:hover > .mf-code-language,
+.mf-code-block:focus-within > .mf-code-language {
+  opacity: 0;
+}
+@media (hover: none) {
+  .mf-code-block > .mf-code-copy {
+    opacity: 1;
+  }
+  .mf-code-language {
+    right: 54px;
+  }
+}
+/* Keep the component surface override above Shiki's inline and dark-theme backgrounds. */
+.mf-docs .mf-article div.mf-code-block > pre.shiki,
+.mf-docs
+  .mf-article
+  .mf-code-group
+  .mf-code-panel
+  pre.shiki {
+  background: var(--_mf-code-background) !important;
+}
