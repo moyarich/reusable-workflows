@@ -13,8 +13,19 @@ import { searchPages } from "@moyarich/moyaforge-search-sqlite/client";
 import { routes } from "virtual:moyaforge-mdx/metadata";
 import registry from "../registry.config";
 import { Playground } from "./Playground";
+import { CodeBlock } from "./components/ui/CodeBlock/index.js";
+import { CodeGroup } from "./components/ui/CodeGroup/index.js";
+import { CodeTab } from "./components/ui/CodeGroup/CodeTab.js";
 
-const components = { Playground, Icon: DynamicIcon, a: DocumentationLink };
+const components = {
+  Playground,
+  Icon: DynamicIcon,
+  a: DocumentationLink,
+  pre: CodeBlock,
+  CodeBlock,
+  CodeGroup,
+  CodeTab,
+};
 const groups = buildDocumentationGroups(routes, registry.sources);
 const routing = createContentRouting(routes);
 
