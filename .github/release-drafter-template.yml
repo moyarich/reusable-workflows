@@ -65,7 +65,14 @@ categories:
   - type: version-resolver
     semver-increment: patch
 
-change-template: "- $TITLE (#$NUMBER) @$AUTHOR <!-- release-draft-sync:pr=$NUMBER -->"
+change-template: "- $TITLE (#$NUMBER) @$AUTHOR $BODY <!-- release-draft-sync:pr=$NUMBER -->"
+replacers:
+  - target: change-body
+    section: "## Release notes"
+    not-found: empty
+  - target: change-body
+    search: '/\\r?\\n/g'
+    replace: "<br>"
 no-changes-template: ""
 
 template: |
