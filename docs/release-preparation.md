@@ -128,11 +128,11 @@ This uses the CLI's default file output; it may create or update a changelog in 
 
 The reusable workflow and manual Release: Create Pull Request caller expose these options:
 
-| Input | Type | Default | Behavior |
-| --- | --- | --- | --- |
-| changelog | boolean | false | Finalize existing, reviewed and dependency notes |
-| changelog-from-git | boolean | false | Include package-scoped Git commits; implies changelog |
-| changelog-output | string | file | file, stdout (Markdown), or json (structured notes) |
+| Input              | Type    | Default | Behavior                                              |
+| ------------------ | ------- | ------- | ----------------------------------------------------- |
+| changelog          | boolean | false   | Finalize existing, reviewed and dependency notes      |
+| changelog-from-git | boolean | false   | Include package-scoped Git commits; implies changelog |
+| changelog-output   | string  | file    | file, stdout (Markdown), or json (structured notes)   |
 
 The non-file destinations imply changelog generation. These options require Changesets with stable auto/bump mode.
 
