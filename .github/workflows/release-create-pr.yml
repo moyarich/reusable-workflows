@@ -28,11 +28,6 @@ on:
         description: "Explicit target version; required when version-mode is exact."
         type: string
         default: ""
-      release-engine:
-        description: "native (default) or changesets (opt-in stable release planning and changelog generation)."
-        type: choice
-        options: [native, changesets]
-        default: native
       changesets-state:
         description: "Optional Changesets JSON with verified published versions, approved targets, pending exclusions or reviewed notes. No credentials."
         type: string
@@ -75,7 +70,6 @@ jobs:
       initial-version: ${{ inputs.initial-version }}
       version-bump: ${{ inputs.version-bump }}
       exact-version: ${{ inputs.exact-version }}
-      release-engine: ${{ inputs.release-engine }}
       changesets-state: ${{ inputs.changesets-state }}
       changelog: ${{ inputs.changelog }}
       changelog-from-git: ${{ inputs.changelog-from-git }}
