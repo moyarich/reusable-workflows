@@ -15,16 +15,16 @@
     "workspace-tools",
     "release-draft"
   ],
-  "homepage": "https://github.com/moyarich/workspace-tools#readme",
+  "homepage": "https://github.com/moyarich/reusable-workflows/tree/main/packages/workspace-tools",
   "bugs": {
-    "url": "https://github.com/moyarich/workspace-tools/issues"
+    "url": "https://github.com/moyarich/reusable-workflows/issues"
   },
   "publisher": "moyarich",
   "author": "Moya Richards",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/moyarich/workspace-tools.git",
+    "url": "git+https://github.com/moyarich/reusable-workflows.git",
     "directory": "packages/workspace-tools"
   },
   "type": "module",
@@ -63,7 +63,8 @@
     "@changesets/assemble-release-plan": "7.1.0",
     "@changesets/config": "4.1.0",
     "@inquirer/prompts": "^8.7.4",
-    "semver": "^7.8.5"
+    "semver": "^7.8.5",
+    "commander": "^15.0.0"
   },
   "exports": {},
   "devDependencies": {

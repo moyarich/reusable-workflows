@@ -163,9 +163,9 @@ Changesets is selected automatically for stable auto/bump planning and dependenc
 ## Further information
 
 - [Package changelog](./CHANGELOG.md)
-- [Documentation](https://github.com/moyarich/workspace-tools/tree/main/docs)
-- [Runnable examples](https://github.com/moyarich/workspace-tools/tree/main/examples)
-- [Repository and playground](https://github.com/moyarich/workspace-tools)
+- [Documentation](https://github.com/moyarich/reusable-workflows/tree/main/docs)
+- [Runnable examples](https://github.com/moyarich/reusable-workflows/tree/main/examples)
+- [Repository and playground](https://github.com/moyarich/reusable-workflows)
 - [Reusable GitHub workflows](https://github.com/moyarich/reusable-workflows) (maintained and released separately)
 
 Licensed under MIT.
