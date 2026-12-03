@@ -890,6 +890,8 @@ jobs:
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           SUMMARY_TARGET: ${{ inputs.package-name || steps.history.outputs.target-key || 'Repository' }}
           SUMMARY_VERSION: ${{ steps.identity.outputs.version || 'unresolved' }}
+          SUMMARY_EXPECTED_TAG: ${{ steps.match.outputs.expected-tag || 'auto' }}
+          SUMMARY_SEED_SHA: ${{ steps.reconcile-inputs.outputs.seed-sha || 'unresolved' }}
           SUMMARY_PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
           SUMMARY_TAG: ${{ steps.identity.outputs.tag || 'unresolved' }}
           SUMMARY_MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
@@ -913,6 +915,8 @@ jobs:
               echo '| Previous release | None |'
             fi
             printf '| Tag | `%s` |\n' "$SUMMARY_TAG"
+            printf '| Expected tag | `%s` |\n' "$SUMMARY_EXPECTED_TAG"
+            printf '| Seed SHA | `%s` |\n' "$SUMMARY_SEED_SHA"
             printf '| Version mode | `%s` |\n' "$SUMMARY_MODE"
             printf '| Target branch | `%s` |\n' "$SUMMARY_BRANCH"
             printf '| Result | **%s** |\n' "$SUMMARY_RESULT"
@@ -924,10 +928,13 @@ jobs:
             else
               echo '| Release | No draft link available |'
             fi
+            echo
+            echo "> Existing draft text is authoritative."
+            echo "> Release Drafter supplies newly merged PR entries; only unseen PR markers are appended."
             if [ -n "$BODY_FILE" ] && [ -f "$BODY_FILE" ]; then
               echo
               echo "## Release notes"
               echo
-              sed -E 's/<!-- release-draft-sync:[^>]*-->//g' "$BODY_FILE"
+              cat "$BODY_FILE"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
