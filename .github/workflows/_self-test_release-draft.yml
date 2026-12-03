@@ -180,7 +180,6 @@ jobs:
     uses: $/.github/workflows/reusable_release-drafter.yml
     with:
       target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
-      release-engine: changesets
       version-mode: auto
       changesets-state: '{"publishedVersions":{"@moyarich/reusable-workflows-cli":"0.2.1"}}'
       package-name: "@moyarich/reusable-workflows-cli"
