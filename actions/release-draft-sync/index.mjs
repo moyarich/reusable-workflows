@@ -50,7 +50,7 @@ function changelogSection(markdown, version) {
 	return notes.join("\n").trim();
 }
 function hasMeaningfulGeneratedBody(body) {
-	return body.replace(/^---\r?\n> \[!WARNING\]\r?\n> Release Drafter could not find a previous \*\*published release\*\* for \x60[^\r\n]+\x60\. This draft was created \*\*without a comparison baseline\*\*\.\r?\n\r?\n> \[!IMPORTANT\]\r?\n> Treat this draft as a manual starting point\.\r?\n> Review the proposed version, tag, and notes before publishing\.\r?\n\r?\nIf you did not expect this to happen, \[open an issue\]\(https:\/\/github\.com\/release-drafter\/release-drafter\/issues\/new\?template=previous-published-release-not-found\.yml\)\.\r?\n---[ \t]*$/gm, "").replace(/^<!-- release-draft-sync:candidate package=[^\r\n]+ -->[ \t]*$/gm, "").replace(/^## Install[ \t]*\r?\n(?:[ \t]*\r?\n)*\x60{3}sh\r?\nnpm install [^\r\n]+\r?\n\x60{3}[ \t]*$/gm, "").replace(/^[ \t]*[*-]\s*No changes\.?[ \t]*$/gim, "").replace(/^[ \t]*#+[ \t]+(?:Changes|Release notes|What's Changed)[ \t]*$/gim, "").trim().length > 0;
+	return body.replace(/^---\r?\n> \[!WARNING\]\r?\n> Release Drafter could not find a previous \*\*published release\*\* for \x60[^\r\n]+\x60\. This draft was created \*\*without a comparison baseline\*\*\.\r?\n\r?\n> \[!IMPORTANT\]\r?\n> Treat this draft as a manual starting point\.\r?\n> Review the proposed version, tag, and notes before publishing\.\r?\n\r?\nIf you did not expect this to happen, \[open an issue\]\(https:\/\/github\.com\/release-drafter\/release-drafter\/issues\/new\?template=previous-published-release-not-found\.yml\)\.\r?\n(?:[ \t]*\r?\n)*---[ \t]*$/gm, "").replace(/^<!-- release-draft-sync:candidate package=[^\r\n]+ -->[ \t]*$/gm, "").replace(/^## Install[ \t]*\r?\n(?:[ \t]*\r?\n)*\x60{3}sh\r?\nnpm install [^\r\n]+\r?\n\x60{3}[ \t]*$/gm, "").replace(/^[ \t]*[*-]\s*No changes\.?[ \t]*$/gim, "").replace(/^[ \t]*#+[ \t]+(?:Changes|Release notes|What's Changed)[ \t]*$/gim, "").trim().length > 0;
 }
 // ../cli/src/release-draft-sync/reconcile-rules.ts
 /** Deterministic release draft entry merging and metadata rules. */
@@ -174,11 +174,6 @@ ${commits}`
 function reconcileReleaseBody(options) {
 	const existing = options.existingBody.trim();
 	const generated = options.generatedBody.trim();
-	if (options.curatedNotes) {
-		const curated = options.curatedNotes;
-		const seedSha = existing.match(/<!--\s*release-draft-sync:seed-sha=([^\s]+)(?:\s+source=[^>]+)?\s*-->/)?.[1] || options.seedSha;
-		return ensureMetadata(curated, options.targetKey, seedSha, "changelog");
-	}
 	if (!existing) {
 		const seed = resolveInitialSeed(options);
 		return ensureMetadata(seed.body, options.targetKey, options.seedSha, seed.source);
