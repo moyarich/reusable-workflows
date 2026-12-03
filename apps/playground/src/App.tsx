@@ -7,10 +7,7 @@ import {
 } from "@moyarich/moyaforge/headless";
 import { RegistryRoutes } from "@moyarich/moyaforge/registry-routes";
 import { DocumentationSite } from "./components/ui/Layout/DocumentationSite/index.js";
-import {
-  SidebarV1,
-  Navigation,
-} from "./components/ui/SidebarV1/index.js";
+import { SidebarV1, Navigation } from "./components/ui/SidebarV1/index.js";
 import { buildDocumentationGroups } from "@moyarich/moyaforge-mdx/navigation";
 import { searchPages } from "@moyarich/moyaforge-search-sqlite/client";
 import { routes } from "virtual:moyaforge-mdx/metadata";
