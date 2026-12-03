@@ -58,6 +58,78 @@ jobs:
     uses: moyarich/reusable-workflows/.github/workflows/reusable_release-verify-preparation.yml@main
 ```
 
+## Select the release preparation engine
+
+The reusable workflow accepts an optional `release-engine` input. The default `native` retains existing behavior. Use `changesets` to delegate stable release planning and dependency propagation to the internal Changesets engine in Workspace Tools, without installing the Changesets CLI or creating a .changeset directory in the caller repository.
+
+```yaml
+jobs:
+  prepare:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: moyarich/reusable-workflows/.github/workflows/reusable_release-prepare-pr.yml@main
+    with:
+      package: all
+      release-engine: changesets
+      version-mode: auto
+      dry-run: true
+```
+
+| New input | Type | Default | Purpose |
+| --- | --- | --- | --- |
+| release-engine | string | native | Select native or changesets |
+| changesets-state | string | empty | Optional JSON publication state and approved targets; requires changesets |
+
+Stable auto/bump modes use Changesets. Exact, package-json and prerelease modes retain the native resolver; state JSON is rejected in native-only modes. The workflow checks out Workspace Tools from main and builds the CLI. The dependency [Workspace Tools PR #158](https://github.com/moyarich/workspace-tools/pull/158) must land before using the new engine.
+
+By default the engine queries configured npm registries for stable published versions. Registry failures do not imply first publication. Supply verified state explicitly when needed:
+
+```yaml
+with:
+  package: '@example/core'
+  release-engine: changesets
+  version-mode: bump
+  version-bump: minor
+  changesets-state: |
+    {
+      "publishedVersions": {
+        "@example/core": "1.2.0"
+      },
+      "approvedTargets": {
+        "@example/core": "1.3.0"
+      }
+    }
+  dry-run: true
+```
+
+Replace the illustrative package and versions with actual verified values; publishedVersions, when supplied, must include all eligible publishable packages. Null denotes confirmed unpublished. The state may also include excludedPending for reviewed unrelated pending packages and changelogs for reviewed notes. Do not embed registry credentials in state JSON.
+
+### Changelog support and current boundaries
+
+The state JSON is forwarded to Workspace Tools unchanged via a temporary file. For example, a changelogs entry can supply reviewed notes:
+
+```yaml
+with:
+  package: '@example/core'
+  release-engine: changesets
+  changesets-state: |
+    {
+      "changelogs": {
+        "@example/core": {
+          "notes": "### Added\n\n- Add public API."
+        }
+      }
+    }
+  dry-run: true
+```
+
+This uses the CLI's default file output; it may create or update a changelog in the runner checkout. Dry-run here means no branch or PR is created; the workflow still applies the plan locally and uploads its manifest artifact.
+
+Workspace Tools also implements --changelog, --changelog-from-git, and --changelog-output (file, stdout, json). **Those flags are not exposed by this reusable workflow yet.** Fileless Markdown/JSON output and automatic Git-derived notes are available through direct CLI usage, not through the current workflow input interface. The manual release-create-pr.yml caller also has not yet exposed the two new reusable inputs. Consumers can opt in by calling the reusable workflow directly.
+
+See [Workspace Tools PR #158](https://github.com/moyarich/workspace-tools/pull/158) for CLI usage and supported changelog formats. The existing release manifest schema and merged-PR verification remain unchanged.
+
 ## Publication boundary
 
 These two workflows prepare and verify; they intentionally do NOT automatically release or publish yet. The follow-up orchestration must gate publication on the validated merge SHA and exact approved package set, then reuse the existing workspace release and staged npm publish jobs. Never publish all workspace packages for a PR that approved only a subset. Keep manual Release and Publish workflows as recovery options.
