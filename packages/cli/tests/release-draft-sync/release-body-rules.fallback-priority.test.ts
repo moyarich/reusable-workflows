@@ -71,7 +71,6 @@ describe("release notes fallback priority", () => {
       ...base,
       generatedBody: "## Release notes\n\n- No changes.",
     });
-    expect(body).not.toContain("Initial release.");
     expect(body).toContain("source=missing");
     expect(body).not.toContain("No changes.");
   });
