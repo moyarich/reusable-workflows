@@ -822,19 +822,18 @@ jobs:
           if (existing && releases.indexOf(existing) >= 1000)
             throw Error("Draft is outside the native release lookup window");
           const body = readFileSync(e.BODY_FILE, "utf8").trimEnd();
-          // Protect literal dollar placeholders through both native rendering
-          // passes. The first pass maps A to B, the second restores the dollar.
+          // The native renderer expands version variables in its second pass.
+          // Fail closed on literal reserved tokens rather than altering curated notes.
+          const reserved = /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;
+          if (reserved.test(body)) throw Error("Curated notes contain a literal Release Drafter version token");
           let nonce = "MOYA_LITERAL_DOLLAR";
           while (body.includes(nonce)) nonce += "_";
           const config = {
             "tag-prefix": tag,
             "tag-template": tag,
             "name-template": e.RELEASE_NAME,
-            template: body.replace(/\$(?=[A-Z_])/g, nonce + "A"),
-            replacers: [
-              { search: "/" + nonce + "B/g", replace: "$$" },
-              { search: "/" + nonce + "A/g", replace: nonce + "B" }
-            ],
+            template: body.replace(/\$(?=[A-Z_])/g, nonce),
+            replacers: [{ search: nonce, replace: "$$" }],
             prerelease: existing?.prerelease ?? false,
             latest: false
           };
