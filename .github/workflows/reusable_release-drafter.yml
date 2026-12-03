@@ -813,12 +813,30 @@ jobs:
           ACTUAL_TAG: ${{ steps.write-preview.outputs.tag_name }}
           ACTUAL_BODY: ${{ steps.write-preview.outputs.body }}
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
+          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
+          EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
+          EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
         shell: bash
         run: |
           set -euo pipefail
           if [ "$ACTUAL_TAG" != "$EXPECTED_TAG" ] || [ "$(cat "$BODY_FILE")" != "$(printf '%s' "$ACTUAL_BODY")" ]; then
             echo "::error::Native write preview would alter release identity or curated notes."
             exit 1
+          fi
+          if [ "$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')" != "$EXPECTED_HEAD" ]; then
+            echo "::error::Target branch changed during drafting; rerun."
+            exit 1
+          fi
+          RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+          MATCHES="$(jq -c --arg tag "$EXPECTED_TAG" '[.[][] | select(.tag_name | startswith($tag))]' <<< "$RELEASES")"
+          if [ -n "$EXISTING_ID" ]; then
+            jq -e --arg tag "$EXPECTED_TAG" --arg id "$EXISTING_ID" 'length == 1 and .[0].draft and .[0].tag_name == $tag and (.[0].id | tostring) == $id' <<< "$MATCHES" >/dev/null
+            if [ "$(jq -r '.[0].body // ""' <<< "$MATCHES")" != "$(cat "$EXISTING_BODY_FILE")" ]; then
+              echo "::error::Existing draft was edited during preview; rerun."
+              exit 1
+            fi
+          else
+            jq -e 'length == 0' <<< "$MATCHES" >/dev/null
           fi
 
       - name: Create or update draft with native Release Drafter
