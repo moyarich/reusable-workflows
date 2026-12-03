@@ -765,6 +765,10 @@ jobs:
                 delete before[key];
                 delete after[key];
               }
+              // npm treats an omitted private flag as false. Making the
+              // default explicit does not change the published package.
+              if (before.private === false) delete before.private;
+              if (after.private === false) delete after.private;
               return JSON.stringify(normalize(before)) !== JSON.stringify(normalize(after));
             }
             if (/^(?:CHANGELOG\.md|package-lock\.json)$/i.test(local)) return false;
