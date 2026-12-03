@@ -76,10 +76,10 @@ jobs:
       dry-run: true
 ```
 
-| New input | Type | Default | Purpose |
-| --- | --- | --- | --- |
-| release-engine | string | native | Select native or changesets |
-| changesets-state | string | empty | Optional JSON publication state and approved targets; requires changesets |
+| New input        | Type   | Default | Purpose                                                                   |
+| ---------------- | ------ | ------- | ------------------------------------------------------------------------- |
+| release-engine   | string | native  | Select native or changesets                                               |
+| changesets-state | string | empty   | Optional JSON publication state and approved targets; requires changesets |
 
 Stable auto/bump modes use Changesets. Exact, package-json and prerelease modes retain the native resolver; state JSON is rejected in native-only modes. The workflow checks out Workspace Tools from main and builds the CLI. The dependency [Workspace Tools PR #158](https://github.com/moyarich/workspace-tools/pull/158) must land before using the new engine.
 
@@ -87,7 +87,7 @@ By default the engine queries configured npm registries for stable published ver
 
 ```yaml
 with:
-  package: '@example/core'
+  package: "@example/core"
   release-engine: changesets
   version-mode: bump
   version-bump: minor
@@ -111,7 +111,7 @@ The state JSON is forwarded to Workspace Tools unchanged via a temporary file. F
 
 ```yaml
 with:
-  package: '@example/core'
+  package: "@example/core"
   release-engine: changesets
   changesets-state: |
     {
