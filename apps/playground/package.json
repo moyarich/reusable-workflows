@@ -18,7 +18,9 @@
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.4",
     "@moyarich/moyaforge": "^0.1.0",
-    "@moyarich/moyaforge-mdx": "^0.1.0"
+    "@moyarich/moyaforge-mdx": "^0.1.0",
+    "@moyarich/moyaforge-ui": "^0.1.0",
+    "@moyarich/moyaforge-search-sqlite": "^0.1.0"
   },
   "devDependencies": {
     "@mdx-js/rollup": "^3.1.1",

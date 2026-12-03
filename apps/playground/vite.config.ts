@@ -5,6 +5,7 @@ import {
   createMdxOptions,
   remarkRewriteSourceLinks,
 } from "@moyarich/moyaforge-mdx";
+import { sqliteSearchPlugin } from "@moyarich/moyaforge-search-sqlite/vite";
 import { mdxRegistryPlugin } from "@moyarich/moyaforge-mdx/vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import registry from "./registry.config";
@@ -31,6 +32,7 @@ export default defineConfig({
   base: process.env.VITE_BASE_PATH || process.env.PAGES_BASE_PATH || "/",
   plugins: [
     mdxRegistryPlugin({ discovery, registry, root }),
+    sqliteSearchPlugin({ discovery, registry, root }),
     {
       ...compiler,
       enforce: "pre",
