@@ -41,17 +41,7 @@ export function reconcileReleaseBody(options: ReleaseBodyInputs): string {
   const existing = options.existingBody.trim();
   const generated = options.generatedBody.trim();
 
-  // A release-specific curated changelog is the source of truth for public
-  // notes. Do not reintroduce internal PR titles or stale install commands
-  // from persistent Release Drafter output on subsequent runs.
-  if (options.curatedNotes) {
-    const curated = options.curatedNotes;
-    const existingSeed = existing.match(
-      /<!--\s*release-draft-sync:seed-sha=([^\s]+)(?:\s+source=[^>]+)?\s*-->/,
-    );
-    const seedSha = existingSeed?.[1] || options.seedSha;
-    return ensureMetadata(curated, options.targetKey, seedSha, "changelog");
-  }
+  // Existing draft notes are authoritative. The changelog only seeds a new draft.
   if (!existing) {
     const seed = resolveInitialSeed(options);
     return ensureMetadata(

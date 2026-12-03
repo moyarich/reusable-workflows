@@ -75,6 +75,12 @@ describe("automatic package draft eligibility", () => {
       );
       commit();
       expect(check()).toBe("false");
+      write("package.json", JSON.stringify({ ...manifest, private: false }));
+      commit();
+      expect(check()).toBe("false");
+      write("package.json", JSON.stringify({ ...manifest, private: true }));
+      commit();
+      expect(check()).toBe("true");
       write(
         "package.json",
         JSON.stringify({ ...manifest, dependencies: { yaml: "^2.1.0" } }),

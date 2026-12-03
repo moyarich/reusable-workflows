@@ -68,7 +68,8 @@ export function validateOptions(o: CopyOptions): void {
     if (
       typeof file !== "string" ||
       !file ||
-      /[\\\\:*?\[\]\x00-\x1f]/.test(file) ||
+      /[\\:*?[\]]/.test(file) ||
+      [...file].some((character) => character.charCodeAt(0) < 32) ||
       file
         .split("/")
         .some(

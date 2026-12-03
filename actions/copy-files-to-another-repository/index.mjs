@@ -14,7 +14,7 @@ function validateOptions(o) {
 	if (!o.token) throw new Error("Destination token is required");
 	if (!existsSync(o.sourceDirectory) || !statSync(o.sourceDirectory).isDirectory()) throw new Error("Source directory not found");
 	if (!Array.isArray(o.deleteFiles ?? [])) throw new Error("delete-files must be a JSON array");
-	for (const file of o.deleteFiles ?? []) if (typeof file !== "string" || !file || /[\\\\:*?\[\]\x00-\x1f]/.test(file) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) throw new Error("Unsafe delete-files path: " + file);
+	for (const file of o.deleteFiles ?? []) if (typeof file !== "string" || !file || /[\\:*?[\]]/.test(file) || [...file].some((character) => character.charCodeAt(0) < 32) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) throw new Error("Unsafe delete-files path: " + file);
 	if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length) throw new Error("Source directory is empty");
 }
 function copyFiles(options) {
