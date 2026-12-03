@@ -3,28 +3,55 @@ on:
   workflow_call:
     inputs:
       package:
+        description: "Publishable package name, workspace directory, directory basename, or all."
         type: string
         default: all
       version-mode:
+        description: "Version source: auto (initial/next release), bump (SemVer increment), package-json (declared version), or exact (explicit version)."
         type: string
         default: auto
       initial-version:
+        description: "Version for a confirmed first release in auto mode (default 0.1.0)."
         type: string
         default: '0.1.0'
       version-bump:
+        description: "SemVer increment for auto/bump; Changesets supports stable patch, minor and major."
         type: string
         default: patch
       exact-version:
+        description: "Explicit target version; required when version-mode is exact."
         type: string
         default: ''
+      release-engine:
+        description: "native (default) or changesets (opt-in stable release planning and changelog generation)."
+        type: string
+        default: native
+      changesets-state:
+        description: "Optional Changesets JSON with verified published versions, approved targets, pending exclusions or reviewed notes. No credentials."
+        type: string
+        default: ''
+      changelog:
+        description: "Generate release notes from existing Unreleased, reviewed and dependency notes, without Git commit notes. Requires stable Changesets mode."
+        type: boolean
+        default: false
+      changelog-from-git:
+        description: "Add package-scoped commit notes since the published release tag. Automatically enables changelog; requires full Git history."
+        type: boolean
+        default: false
+      changelog-output:
+        description: "file: update CHANGELOG.md if enabled; stdout: Markdown artifact; json: JSON and Markdown artifacts. Non-file modes enable notes without editing changelog files."
+        type: string
+        default: file
       target-branch:
+        description: "Base branch to prepare and open the release review PR against."
         type: string
         default: main
       create-pr-without-version-changes:
-        description: Create a release PR even when no version changes are needed
+        description: "Open an editable review PR even if preparation produces no file changes."
         type: boolean
         default: false
       dry-run:
+        description: "Prepare changes and artifacts in the runner only; disable to create a review PR. Never publishes packages."
         type: boolean
         default: true
     secrets:
@@ -75,31 +102,168 @@ jobs:
           BUMP: ${{ inputs.version-bump }}
           INITIAL: ${{ inputs.initial-version }}
           EXACT: ${{ inputs.exact-version }}
+          ENGINE: ${{ inputs.release-engine }}
+          CHANGESETS_STATE: ${{ inputs.changesets-state }}
+          CHANGELOG: ${{ inputs.changelog }}
+          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
+          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
+          TARGET_BRANCH: ${{ inputs.target-branch }}
+          DRY_RUN: ${{ inputs.dry-run }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/release-preparation"
-          node .release-tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs \
+          args=()
+          case "$ENGINE" in
+            native)
+              if [[ -n "$CHANGESETS_STATE" ]]; then
+                echo "::error::changesets-state requires release-engine: changesets"
+                exit 1
+              fi
+              ;;
+            changesets)
+              args+=(--engine changesets)
+              if [[ -n "$CHANGESETS_STATE" ]]; then
+                printf '%s\n' "$CHANGESETS_STATE" > "$RUNNER_TEMP/release-preparation/state.json"
+                args+=(--changesets-state "$RUNNER_TEMP/release-preparation/state.json")
+              fi
+              ;;
+            *)
+              echo "::error::Invalid release-engine; expected native or changesets"
+              exit 1
+              ;;
+          esac
+          case "$CHANGELOG_OUTPUT" in
+            file|stdout|json) ;;
+            *) echo "::error::Invalid changelog-output; expected file, stdout or json"; exit 1 ;;
+          esac
+          if [[ "$CHANGELOG" == true || "$CHANGELOG_FROM_GIT" == true || "$CHANGELOG_OUTPUT" != file ]]; then
+            if [[ "$ENGINE" != changesets || ( "$MODE" != auto && "$MODE" != bump ) || ( "$BUMP" != patch && "$BUMP" != minor && "$BUMP" != major ) ]]; then
+              echo "::error::Changelog options require stable Changesets release preparation"
+              exit 1
+            fi
+            [[ "$CHANGELOG" != true ]] || args+=(--changelog)
+            [[ "$CHANGELOG_FROM_GIT" != true ]] || args+=(--changelog-from-git)
+            args+=(--changelog-output "$CHANGELOG_OUTPUT")
+          fi
+          if [[ "$ENGINE" == changesets && ( "$MODE" == auto || "$MODE" == bump ) && ( "$BUMP" == patch || "$BUMP" == minor || "$BUMP" == major ) ]]; then
+            args+=(--report "$RUNNER_TEMP/release-preparation/report.json")
+          fi
+          output="$RUNNER_TEMP/release-preparation/cli-output"
+          node .release-tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs "${args[@]}" \
             --package "$SELECTOR" \
             --version-mode "$MODE" \
             --version-bump "$BUMP" \
             --initial-version "$INITIAL" \
             --exact-version "$EXACT" \
             --write \
-            --manifest "$RUNNER_TEMP/release-preparation/manifest.json"
+            --manifest "$RUNNER_TEMP/release-preparation/manifest.json" > "$output"
+          case "$CHANGELOG_OUTPUT" in
+            stdout) mv "$output" "$RUNNER_TEMP/release-preparation/release-notes.md" ;;
+            json) mv "$output" "$RUNNER_TEMP/release-preparation/release-notes.json" ;;
+            file) cat "$output" ;;
+          esac
           git diff --check
-          # Package selection lives in the PR description, not the repository.
+          # Summarize the actual prepared tree, excluding the nested tooling checkout.
           node --input-type=module <<'NODE'
-          import { readFileSync, appendFileSync } from "node:fs";
-          const { packages } = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/release-preparation/manifest.json", "utf8"));
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            "## Release preparation\n\n| Package | Previous version | Prepared version |\n| --- | --- | --- |\n" +
-            packages.map(p => `| \`${p.name}\` | \`${p.currentVersion}\` | \`${p.version}\` |`).join("\n") + "\n");
+          import { execFileSync } from "node:child_process";
+          import { readFileSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
+          const dir = process.env.RUNNER_TEMP + "/release-preparation";
+          const read = (file) => JSON.parse(readFileSync(dir + "/" + file, "utf8"));
+          const manifest = read("manifest.json");
+          const report = existsSync(dir + "/report.json") ? read("report.json") : null;
+          const details = new Map((report?.packages ?? []).map(p => [p.name, p]));
+          const env = process.env;
+          const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
+          const enabled = env.CHANGELOG === "true" || env.CHANGELOG_FROM_GIT === "true" || env.CHANGELOG_OUTPUT !== "file" || Object.hasOwn(state, "changelogs");
+          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Unreleased, reviewed and dependency notes";
+          const effectiveEngine = report ? "changesets" : "native";
+          const cell = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/\x60/g, "&#96;").replace(/[\r\n]/g, " ");
+          const table = (head, rows) => [
+            "| " + head.join(" | ") + " |",
+            "| " + head.map(() => "---").join(" | ") + " |",
+            ...rows.map(row => "| " + row.map(cell).join(" | ") + " |"),
+          ].join("\n");
+          const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+          const tracked = git("diff", "--name-only", "-z", "HEAD", "--").split("\0").filter(Boolean);
+          const untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);
+          const files = [...new Set([...tracked, ...untracked])].filter(file => file !== ".release-tools" && !file.startsWith(".release-tools/")).sort();
+          const count = (pattern) => files.filter(file => pattern.test(file)).length;
+          const lines = [
+            "## Release preparation",
+            "",
+            "Preparation completed in the runner checkout. Nothing has been published.",
+            "",
+            "### Configuration",
+            "",
+            table(["Setting", "Value"], [
+              ["Requested engine", env.ENGINE], ["Effective engine", effectiveEngine],
+              ["Package selection", env.SELECTOR], ["Version mode", env.MODE],
+              ["Version bump", env.BUMP], ["Target branch", env.TARGET_BRANCH],
+              ["Publication state", report ? (Object.hasOwn(state, "publishedVersions") ? "Verified state input" : "Registry discovery") : "Native resolver"],
+              ["Changelog sources", sources], ["Changelog output", enabled ? env.CHANGELOG_OUTPUT : "Disabled"],
+              ["Dry run", env.DRY_RUN === "true" ? "Yes — no PR" : "No — review PR if needed"],
+            ]),
+            "",
+            "### Prepared packages",
+            "",
+            manifest.packages.length ? table(
+              ["Package", "Published", "Current manifest", "Prepared", "Selection"],
+              manifest.packages.map(p => {
+                const d = details.get(p.name);
+                return [p.name, d ? (d.publishedVersion === null ? "Unpublished" : d.publishedVersion) : "Not reported", p.currentVersion, p.version, d?.reason ?? "Not reported"];
+              })
+            ) : "No packages selected for release.",
+            "",
+            "### Pending packages",
+            "",
+            report ? (report.pending.length ? table(["Package", "Disposition"], report.pending.map(name => [name, report.excludedPending.includes(name) ? "Excluded by reviewed state" : "Pending"])) : "No unresolved or excluded pending packages.") : "Not reported by the native engine.",
+            "",
+          ];
+          const baselines = (report?.packages ?? []).filter(p => p.gitBaseline);
+          if (baselines.length) lines.push("### Git changelog baselines", "", table(["Package", "Published tag(s)", "History range"], baselines.map(p => [p.name, p.gitBaseline.tags.join(", ") || "First release (no tag)", p.gitBaseline.range])), "");
+          lines.push("### Actual file changes", "", table(["File type", "Changed files"], [
+            ["Package manifests", count(/(^|\/)package\.json$/)],
+            ["Lockfiles", count(/(^|\/)package-lock\.json$/)],
+            ["Changelogs", count(/(^|\/)CHANGELOG\.md$/)],
+            ["All files", files.length],
+          ]), "");
+          if (files.length) lines.push("<details><summary>Changed paths</summary>", "", ...files.map(file => "- " + cell(file)), "", "</details>", "");
+          else lines.push("No repository file changes.", "");
+          if (existsSync(dir + "/release-notes.json")) {
+            const { changelogs } = read("release-notes.json");
+            if (!Array.isArray(changelogs)) throw new Error("Missing structured changelog output");
+            writeFileSync(dir + "/release-notes.md", changelogs.map(({ name, markdown }) => "# " + name + "\n\n" + markdown.trimEnd()).join("\n\n") + "\n");
+          }
+          if (existsSync(dir + "/release-notes.md")) {
+            const notes = readFileSync(dir + "/release-notes.md", "utf8");
+            lines.push("### Proposed release notes", "", notes.trim() || "No release notes generated.", "");
+          } else if (enabled) {
+            lines.push("### Proposed release notes", "", "File mode: review prepared CHANGELOG.md changes in the PR or changed paths above.", "");
+          }
+          lines.push("### Artifacts to upload", "", "- prepared-release-manifest — original release plan", ...(report ? ["- prepared-release-diagnostics — publication baselines and selection details"] : []), ...(env.CHANGELOG_OUTPUT !== "file" ? ["- prepared-release-notes — generated release notes"] : []), "", "Retention: 30 days.", "");
+          appendFileSync(env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           NODE
       - name: Upload proposed release manifest
         uses: actions/upload-artifact@v7
         with:
           name: prepared-release-manifest
           path: ${{ runner.temp }}/release-preparation/manifest.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload preparation diagnostics
+        if: ${{ inputs.release-engine == 'changesets' && (inputs.version-mode == 'auto' || inputs.version-mode == 'bump') && (inputs.version-bump == 'patch' || inputs.version-bump == 'minor' || inputs.version-bump == 'major') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: prepared-release-diagnostics
+          path: ${{ runner.temp }}/release-preparation/report.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload proposed release notes
+        if: ${{ inputs.changelog-output == 'stdout' || inputs.changelog-output == 'json' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: prepared-release-notes
+          path: ${{ runner.temp }}/release-preparation/release-notes.*
           retention-days: 30
           if-no-files-found: error
       - name: Open preparation pull request
@@ -109,6 +273,13 @@ jobs:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           BASE: ${{ inputs.target-branch }}
           CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
+          ENGINE: ${{ inputs.release-engine }}
+          MODE: ${{ inputs.version-mode }}
+          BUMP: ${{ inputs.version-bump }}
+          CHANGELOG: ${{ inputs.changelog }}
+          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
+          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
+          CHANGESETS_STATE: ${{ inputs.changesets-state }}
         shell: bash
         run: |
           set -euo pipefail
@@ -118,12 +289,19 @@ jobs:
           git checkout -b "$branch"
           # Subsequent commits on this branch are normal development changes.
           git add -u
+          # Stage new changelogs explicitly; never stage the tooling checkout or temp files.
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              .release-tools/*) ;;
+              CHANGELOG.md|*/CHANGELOG.md) git add -- "$file" ;;
+            esac
+          done < <(git ls-files --others --exclude-standard -z)
           if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]]; then
-            echo "::notice title=No version changes::Selected packages already have the requested versions. No release preparation PR is required."
+            echo "::notice title=No version changes::Preparation produced no staged file changes. No release preparation PR is required."
             {
-              echo "## No version changes to prepare"
+              echo "## Result — no file changes to prepare"
               echo
-              echo "The selected package versions already match the target branch. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
+              echo "Preparation produced no staged file changes. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
               echo
               echo "To publish an existing version, use the **Release package** workflow with \`version-mode: package-json\`, \`draft: false\`, and \`dry-run: false\` after reviewing its existing draft."
               echo
@@ -142,25 +320,78 @@ jobs:
           git commit -m "release: prepare selected workspace versions"
           git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
           node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-          const { packages } = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/release-preparation/manifest.json", "utf8"));
+          import { execFileSync } from "node:child_process";
+          import { readFileSync, writeFileSync, existsSync } from "node:fs";
+          const env = process.env;
+          const dir = env.RUNNER_TEMP + "/release-preparation";
+          const { packages } = JSON.parse(readFileSync(dir + "/manifest.json", "utf8"));
+          const report = existsSync(dir + "/report.json") ? JSON.parse(readFileSync(dir + "/report.json", "utf8")) : null;
+          const details = new Map((report?.packages ?? []).map(p => [p.name, p]));
+          const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
+          const enabled = env.CHANGELOG === "true" || env.CHANGELOG_FROM_GIT === "true" || env.CHANGELOG_OUTPUT !== "file" || Object.hasOwn(state, "changelogs");
+          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Unreleased, reviewed and dependency notes";
+          const cell = value => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/\x60/g, "&#96;").replace(/[\r\n]/g, " ");
+          const table = (head, rows) => ["| " + head.join(" | ") + " |", "| " + head.map(() => "---").join(" | ") + " |", ...rows.map(row => "| " + row.map(cell).join(" | ") + " |")].join("\n");
+          const files = execFileSync("git", ["diff", "--name-only", "-z", "HEAD^", "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean).sort();
           const selection = { schemaVersion: 1, packages: packages.map(({name, directory}) => ({name, directory})) };
+          const runUrl = env.GITHUB_SERVER_URL + "/" + env.GITHUB_REPOSITORY + "/actions/runs/" + env.GITHUB_RUN_ID;
           const body = [
-            "Review workspace versions, dependency ranges and lockfile. The branch remains editable: README, changelog, code, tests and versions may change before merge.",
-            "If present, .github/release-review.md is an informational review marker. You may remove or restore it to the base version after making other changes.",
+            "## Release preparation",
             "",
-            "The following package selection can be edited during review. Final versions are read from merged package.json files.",
+            "Review the proposed versions, dependency ranges, lockfile and release notes before merging. This PR does not publish packages or create releases.",
+            "",
+            "### Configuration",
+            "",
+            table(["Setting", "Value"], [
+              ["Target branch", env.BASE],
+              ["Requested engine", env.ENGINE],
+              ["Effective engine", report ? "changesets" : "native"],
+              ["Version mode", env.MODE],
+              ["Version bump", env.BUMP],
+              ["Changelog sources", sources],
+              ["Changelog output", enabled ? env.CHANGELOG_OUTPUT : "Disabled"],
+            ]),
+            "",
+            "### Prepared packages",
+            "",
+            packages.length ? table(["Package", "Published", "Current", "Prepared", "Selection"], packages.map(p => {
+              const d = details.get(p.name);
+              return [p.name, d ? (d.publishedVersion === null ? "Unpublished" : d.publishedVersion) : "Not reported", p.currentVersion, p.version, d?.reason ?? "Not reported"];
+            })) : "No packages selected.",
+            "",
+            ...(report?.pending.length ? ["### Pending packages", "", table(["Package", "Disposition"], report.pending.map(name => [name, report.excludedPending.includes(name) ? "Excluded by reviewed state" : "Pending"])), ""] : []),
+            "### Changed files",
+            "",
+            files.length ? files.map(file => "- " + cell(file)).join("\n") : "No file changes.",
+            "",
+            "### Release notes",
+            "",
+            !enabled ? "Changelog generation was not requested." : env.CHANGELOG_OUTPUT === "file" ? "Review the prepared CHANGELOG.md files in the Files changed tab." : "Review the proposed release notes in the [workflow summary and prepared-release-notes artifact](" + runUrl + "). Physical changelog files were not updated by the generator.",
+            "",
+            "### Review",
+            "",
+            "- [Preparation workflow run and artifacts](" + runUrl + ") (artifacts retained for 30 days).",
+            "- The branch remains editable. Final package versions are read from merged package.json files; this description and the proposed artifacts may become stale after edits.",
+            "- If present, .github/release-review.md is an informational marker and may be removed after other changes are made.",
+            "",
+            "### Approved package selection",
+            "",
+            "This selection can be edited during review. Preserve the markers for automated merge verification.",
             "",
             "<!-- release-preparation:start -->",
-            "```json",
+            "\x60\x60\x60json",
             JSON.stringify(selection, null, 2),
-            "```",
+            "\x60\x60\x60",
             "<!-- release-preparation:end -->",
             "",
-            "Preparation details are attached to the initiating workflow run. Merge only after CI passes."
+            "Merge only after CI passes."
           ].join("\n");
-          writeFileSync(process.env.RUNNER_TEMP + "/release-preparation/pr-body.md", body + "\n");
+          writeFileSync(dir + "/pr-body.md", body + "\n");
           NODE
           gh pr create --base "$BASE" --head "$branch" --title "release: prepare packages" --body-file "$RUNNER_TEMP/release-preparation/pr-body.md"
           pr="$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')"
           echo "number=$pr" >> "$GITHUB_OUTPUT"
+          printf '\n### Result\n\nReview PR: [%s#%s](%s/%s/pull/%s)\n' "$GITHUB_REPOSITORY" "$pr" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$pr" >> "$GITHUB_STEP_SUMMARY"
+      - name: Summarize dry-run result
+        if: ${{ inputs.dry-run }}
+        run: printf '\n### Result\n\nDry run — no branch, pull request, release, or publication created.\n' >> "$GITHUB_STEP_SUMMARY"
