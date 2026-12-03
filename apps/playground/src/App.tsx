@@ -6,17 +6,16 @@ import {
   createContentRouting,
 } from "@moyarich/moyaforge/headless";
 import { RegistryRoutes } from "@moyarich/moyaforge/registry-routes";
-import { DocumentationSite } from "@moyarich/moyaforge-ui/components/Layout/DocumentationSite";
+import { DocumentationSite } from "./components/ui/Layout/DocumentationSite/index.js";
 import {
   SidebarV1,
   Navigation,
-} from "@moyarich/moyaforge-ui/components/SidebarV1";
+} from "./components/ui/SidebarV1/index.js";
 import { buildDocumentationGroups } from "@moyarich/moyaforge-mdx/navigation";
 import { searchPages } from "@moyarich/moyaforge-search-sqlite/client";
 import { routes } from "virtual:moyaforge-mdx/metadata";
 import registry from "../registry.config";
 import { Playground } from "./Playground";
-import "@moyarich/moyaforge-ui/styles.css";
 
 const components = { Playground, Icon: DynamicIcon, a: DocumentationLink };
 const groups = buildDocumentationGroups(routes, registry.sources);
