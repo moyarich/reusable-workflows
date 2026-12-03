@@ -6,7 +6,7 @@ on:
       workspace-tools-source:
         type: string
         required: false
-        default: auto
+        default: ""
       package:
         type: string
         required: false
@@ -98,9 +98,18 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Checkout version-matched reusable workflow actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          persist-credentials: false
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         id: workspace-tools
-        uses: moyarich/reusable-workflows/actions/setup-workspace-tools@main
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-source }}
       - name: Prepare versions, manifests and lockfile
