@@ -113,5 +113,10 @@ ${result}`;
 <!-- release-draft-sync:seed-sha=${seedSha} source=${source} -->`,
     );
   }
-  return result.trim();
+  return result
+    .trim()
+    .replace(
+      /(<!-- release-draft-sync:(?:target|seed-sha)=[^\n]* -->)\n(<!-- release-draft-sync:generated:start -->)/g,
+      "$1\n\n$2",
+    );
 }

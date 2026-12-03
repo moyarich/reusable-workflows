@@ -145,7 +145,7 @@ function ensureMetadata(body, targetKey, seedSha, source) {
 ${result}`;
 	if (seedSha && !/<!--\s*release-draft-sync:seed-sha=/.test(result)) result = result.replace(/^(<!--\s*release-draft-sync:target=.*?-->)/, `$1
 <!-- release-draft-sync:seed-sha=${seedSha} source=${source} -->`);
-	return result.trim();
+	return result.trim().replace(/(<!-- release-draft-sync:(?:target|seed-sha)=[^\n]* -->)\n(<!-- release-draft-sync:generated:start -->)/g, "$1\n\n$2");
 }
 // ../cli/src/release-draft-sync/release-body-rules.ts
 /** Release body decisions with all external data supplied by the caller. */
