@@ -377,7 +377,10 @@ try {
   const firstState = JSON.parse(readFileSync(state, "utf8"));
   write(state, { ...firstState, changelogs: undefined });
   const emptyNotes = firstRun("--changelog-output", "json");
-  assert.equal(emptyNotes.packages.find((p) => p.name === "@fixture/first").version, "0.3.2");
+  assert.equal(
+    emptyNotes.packages.find((p) => p.name === "@fixture/first").version,
+    "0.3.2",
+  );
   assert.deepEqual(emptyNotes.changelogs, []);
   assert(!existsSync(join(firstDir, "CHANGELOG.md")));
   assert.throws(() => firstRun("--changelog"), /No release notes/);
