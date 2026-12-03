@@ -53,7 +53,9 @@ interface PackageArtifact {
   shasum: string | null;
 }
 
-function publicArtifact(artifact: PackageArtifact): Omit<PackageArtifact, "path"> {
+function publicArtifact(
+  artifact: PackageArtifact,
+): Omit<PackageArtifact, "path"> {
   const { filename, name, version, size, integrity, shasum } = artifact;
   return { filename, name, version, size, integrity, shasum };
 }
@@ -1268,4 +1270,3 @@ export function publishWorkspacePackage(
 
   return result;
 }
-

@@ -814,4 +814,3 @@ export function runDependencyCheck(
 
   checkPackage(root, selectedPackage, format, options);
 }
-
