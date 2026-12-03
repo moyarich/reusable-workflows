@@ -172,6 +172,47 @@ jobs:
           echo '## Release identity, version and note-priority contracts' >> "$GITHUB_STEP_SUMMARY"
           echo "| Vitest contracts | $RESULT |" >> "$GITHUB_STEP_SUMMARY"
 
+  shared-planner:
+    name: Shared Changesets release planning
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: $/.github/workflows/reusable_release-drafter.yml
+    with:
+      target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
+      version-mode: auto
+      changesets-state: '{"publishedVersions":{"@moyarich/reusable-workflows-cli":"0.2.1"}}'
+      package-name: "@moyarich/reusable-workflows-cli"
+      package-directory: packages/cli
+      tag-prefix: "self-test-shared-v"
+      release-name: "Shared Planner Self-Test v{{VERSION}}"
+      changelog-path: packages/cli/CHANGELOG.md
+      target-key: shared-planner-self-test
+      dry-run: true
+
+  verify-shared-planner:
+    name: Verify shared planned version and dry-run
+    needs: shared-planner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Verify prepared version and tag
+        env:
+          VERSION: ${{ needs.shared-planner.outputs.version }}
+          TAG: ${{ needs.shared-planner.outputs.tag }}
+          ACTION: ${{ needs.shared-planner.outputs.draft-action }}
+          URL: ${{ needs.shared-planner.outputs.release-url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$VERSION" = "0.2.2"
+          test "$TAG" = "self-test-shared-v0.2.2"
+          test "$ACTION" = "previewed"
+          test -z "$URL"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
+
   aggregate-summary:
     name: Release draft self-test result
     needs:
@@ -182,6 +223,8 @@ jobs:
       - note-priority-integration
       - release-drafter-minimal
       - verify-minimal
+      - shared-planner
+      - verify-shared-planner
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -195,6 +238,8 @@ jobs:
           PRIORITIES: ${{ needs.note-priority-integration.result }}
           MINIMAL: ${{ needs.release-drafter-minimal.result }}
           MINIMAL_VERIFY: ${{ needs.verify-minimal.result }}
+          SHARED: ${{ needs.shared-planner.result }}
+          SHARED_VERIFY: ${{ needs.verify-shared-planner.result }}
         run: |
           {
             echo "## Release draft self-test"
@@ -208,5 +253,7 @@ jobs:
             echo "| All five bundled action priority integrations | $PRIORITIES |"
             echo "| Minimal fallback workflow (dry run) | $MINIMAL |"
             echo "| Minimal fallback and dry-run verification | $MINIMAL_VERIFY |"
+            echo "| Shared Changesets planning | $SHARED |"
+            echo "| Shared planned version and dry-run verification | $SHARED_VERIFY |"
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$DRAFTER" = success && test "$CONTRACTS" = success && test "$NO_CHANGELOG" = success && test "$FALLBACK" = success && test "$PRIORITIES" = success && test "$MINIMAL" = success && test "$MINIMAL_VERIFY" = success
+          test "$DRAFTER" = success && test "$CONTRACTS" = success && test "$NO_CHANGELOG" = success && test "$FALLBACK" = success && test "$PRIORITIES" = success && test "$MINIMAL" = success && test "$MINIMAL_VERIFY" = success && test "$SHARED" = success && test "$SHARED_VERIFY" = success
