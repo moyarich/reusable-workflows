@@ -81,8 +81,8 @@ jobs:
       - name: Checkout workspace-tools release tooling
         uses: actions/checkout@v7
         with:
-          repository: moyarich/workspace-tools
-          ref: main
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
           path: .release-tools
           persist-credentials: false
           fetch-depth: 1

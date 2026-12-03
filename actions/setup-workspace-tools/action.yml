@@ -3,13 +3,13 @@ description: Resolve @moyarich/workspace-tools from the npm registry, current ch
 
 inputs:
   workspace-tools-source:
-    description: "auto (current in moyarich/workspace-tools, upstream main elsewhere), registry:npm:<version>, checkout:current, or checkout:upstream;branch:<ref>"
+    description: "Default: version-matched monorepo checkout. Overrides: registry:npm:<version>, checkout:current, or checkout:upstream;branch:<ref>"
     required: false
-    default: auto
+    default: ""
   build-command:
     description: Build command used when source is checkout:current or checkout:upstream.
     required: false
-    default: npm run build
+    default: npm run build --workspace @moyarich/workspace-tools
 
 outputs:
   bin-dir:
@@ -32,16 +32,13 @@ runs:
       shell: bash
       env:
         REQUESTED_SOURCE: ${{ inputs.workspace-tools-source }}
-        CALLER_REPOSITORY: ${{ github.repository }}
+        ACTION_DIR: ${{ github.action_path }}
       run: |
         set -euo pipefail
         source="$REQUESTED_SOURCE"
         if [[ -z "$source" || "$source" == auto ]]; then
-          if [[ "$CALLER_REPOSITORY" == moyarich/workspace-tools ]]; then
-            source=checkout:current
-          else
-            source='checkout:upstream;branch:main'
-          fi
+          revision="$(git -C "$ACTION_DIR" rev-parse HEAD)"
+          source="checkout:upstream;sha:$revision"
         fi
         echo "source=$source" >> "$GITHUB_OUTPUT"
         echo "Workspace Tools source: $source"
@@ -91,7 +88,7 @@ runs:
         rm -rf "$TOOL_DIR"
         mkdir -p "$TOOL_DIR"
         git -C "$TOOL_DIR" init -q
-        git -C "$TOOL_DIR" remote add origin https://github.com/moyarich/workspace-tools.git
+        git -C "$TOOL_DIR" remote add origin https://github.com/moyarich/reusable-workflows.git
         git -C "$TOOL_DIR" -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch --depth=1 origin "$UPSTREAM_REF"
         git -C "$TOOL_DIR" checkout -q --detach FETCH_HEAD
 
