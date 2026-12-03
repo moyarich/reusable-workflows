@@ -20,6 +20,14 @@ on:
         description: "auto, bump:minor, exact:1.2.3, or package-json"
         default: auto
         type: string
+      release-engine:
+        description: Release planning engine (native or changesets)
+        default: native
+        type: string
+      changesets-state:
+        description: Optional JSON verified publication state and approved targets
+        default: ""
+        type: string
       release:
         description: "auto, tag:<tag>, or name:<name>"
         default: auto
@@ -55,6 +63,16 @@ on:
         type: string
       version-mode:
         description: Version resolution mode (bump, package-json, exact); empty retains automatic or explicit version
+        required: false
+        default: ""
+        type: string
+      release-engine:
+        description: Release planning engine (native or changesets)
+        required: false
+        default: native
+        type: string
+      changesets-state:
+        description: Optional JSON verified publication state and approved targets
         required: false
         default: ""
         type: string
@@ -309,9 +327,87 @@ jobs:
             echo "effective-version=$EFFECTIVE_VERSION"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Select shared release planning
+        id: planner
+        env:
+          ENGINE: ${{ inputs.release-engine }}
+          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
+          STATE: ${{ inputs.changesets-state }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ENGINE" in
+            native|'') enabled=false ;;
+            changesets)
+              enabled=false
+              if [[ -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && "$MODE" =~ ^(auto|bump)$ && "$BUMP" =~ ^(patch|minor|major)$ ]]; then
+                enabled=true
+              fi
+              ;;
+            *) echo "::error::Invalid release-engine"; exit 1 ;;
+          esac
+          if [[ "$enabled" != true && -n "$STATE" ]]; then
+            echo "::error::changesets-state requires stable shared planning without explicit version or tag"
+            exit 1
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout shared release planner
+        if: steps.planner.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: moyarich/workspace-tools
+          ref: main
+          path: .github/reusable-workflows-runtime/workspace-tools
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Preview shared release plan
+        id: shared-plan
+        if: steps.planner.outputs.enabled == 'true'
+        env:
+          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
+          STATE: ${{ inputs.changesets-state }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools=.github/reusable-workflows-runtime/workspace-tools
+          npm ci --prefix "$tools" --include=optional --no-audit --no-fund
+          npm exec --prefix "$tools" --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
+          plan="$(mktemp -d "$RUNNER_TEMP/draft-plan.XXXXXX")"
+          trap 'rm -rf "$plan"' EXIT
+          selector="${PACKAGE_NAME:-${TARGET_PATH:-.}}"
+          args=()
+          if [[ -n "$STATE" ]]; then
+            printf '%s\n' "$STATE" > "$plan/state.json"
+            args+=(--changesets-state "$plan/state.json")
+          fi
+          node "$tools/packages/workspace-tools/dist/bin/workspace-prepare-release.mjs" \
+            --package "$selector" --engine changesets --version-mode "$MODE" \
+            --version-bump "$BUMP" --initial-version "$INITIAL_VERSION" \
+            --manifest "$plan/manifest.json" "${args[@]}"
+          PLAN_FILE="$plan/manifest.json" node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          const e = process.env;
+          const { packages } = JSON.parse(readFileSync(e.PLAN_FILE, 'utf8'));
+          const matches = packages.filter(p =>
+            (!e.PACKAGE_NAME || p.name === e.PACKAGE_NAME) &&
+            (!e.TARGET_PATH || p.directory === e.TARGET_PATH) &&
+            (e.PACKAGE_NAME || e.TARGET_PATH || p.directory === '.')
+          );
+          if (matches.length !== 1 || !/^\d+\.\d+\.\d+$/.test(matches[0].version))
+            throw Error('Shared release plan must contain exactly one stable target identity');
+          appendFileSync(e.GITHUB_OUTPUT, 'version=' + matches[0].version + '\n');
+          NODE
+          git diff --exit-code
+          git diff --cached --exit-code
+
       - name: Resolve requested release version
         id: resolve-version
         env:
+          PLANNED_VERSION: ${{ steps.shared-plan.outputs.version }}
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump }}
           EXACT: ${{ steps.typed.outputs.exact-version || inputs.exact-version }}
@@ -333,7 +429,9 @@ jobs:
             return { major:+m[1], minor:+m[2], patch:+m[3], pre:m[4] || '' };
           };
           let version = e.EXPLICIT;
-          if (e.MODE === 'exact') {
+          if (e.PLANNED_VERSION) {
+            version = e.PLANNED_VERSION;
+          } else if (e.MODE === 'exact') {
             if (!e.EXACT) throw Error('exact-version is required for exact mode');
             version = e.EXACT;
           } else if (e.MODE === 'package-json') {
@@ -895,6 +993,7 @@ jobs:
           SUMMARY_PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
           SUMMARY_TAG: ${{ steps.identity.outputs.tag || 'unresolved' }}
           SUMMARY_MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          SUMMARY_ENGINE: ${{ steps.planner.outputs.enabled == 'true' && 'changesets' || 'native' }}
           SUMMARY_BRANCH: ${{ inputs.target-branch }}
           SUMMARY_RESULT: ${{ steps.write.outputs.action || 'not written' }}
           SUMMARY_DRY_RUN: ${{ inputs.dry-run }}
@@ -918,6 +1017,7 @@ jobs:
             printf '| Expected tag | `%s` |\n' "$SUMMARY_EXPECTED_TAG"
             printf '| Seed SHA | `%s` |\n' "$SUMMARY_SEED_SHA"
             printf '| Version mode | `%s` |\n' "$SUMMARY_MODE"
+            printf '| Release planning engine | `%s` |\n' "$SUMMARY_ENGINE"
             printf '| Target branch | `%s` |\n' "$SUMMARY_BRANCH"
             printf '| Result | **%s** |\n' "$SUMMARY_RESULT"
             printf '| Dry run | %s |\n' "$SUMMARY_DRY_RUN"
