@@ -28,6 +28,28 @@ on:
         description: Exact version for exact mode
         type: string
         default: ""
+      release-engine:
+        description: Release preparation engine
+        type: choice
+        options: [native, changesets]
+        default: native
+      changesets-state:
+        description: Optional verified release state JSON (no credentials)
+        type: string
+        default: ""
+      changelog:
+        description: Finalize existing and dependency changelog notes
+        type: boolean
+        default: false
+      changelog-from-git:
+        description: Include package-scoped Git commit notes
+        type: boolean
+        default: false
+      changelog-output:
+        description: Changelog destination
+        type: choice
+        options: [file, stdout, json]
+        default: file
       create-pr-without-version-changes:
         description: Create a release PR for editing README, changelog, or other files without changing versions
         type: boolean
@@ -53,6 +75,11 @@ jobs:
       initial-version: ${{ inputs.initial-version }}
       version-bump: ${{ inputs.version-bump }}
       exact-version: ${{ inputs.exact-version }}
+      release-engine: ${{ inputs.release-engine }}
+      changesets-state: ${{ inputs.changesets-state }}
+      changelog: ${{ inputs.changelog }}
+      changelog-from-git: ${{ inputs.changelog-from-git }}
+      changelog-output: ${{ inputs.changelog-output }}
       target-branch: main
       create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
       dry-run: ${{ inputs.dry-run }}
