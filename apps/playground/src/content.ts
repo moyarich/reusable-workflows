@@ -32,6 +32,16 @@ const contentSources = [
     label: "Examples",
     description: "Copyable workflow examples.",
   },
+  {
+    directory: "packages/workspace-tools/docs",
+    label: "Workspace Tools",
+    description: "Workspace Tools guides and CLI reference.",
+  },
+  {
+    directory: "packages/workspace-tools/examples",
+    label: "Workspace Tools Examples",
+    description: "Copyable Workspace Tools commands.",
+  },
 ] as const;
 
 function humanize(value: string): string {
