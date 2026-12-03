@@ -8,8 +8,8 @@ on:
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
       - "actions/_assets/**"
-      - "packages/cli/tests/release-draft-sync/release-identity-marker.*.test.mjs"
-      - "packages/cli/tests/release-draft-sync/release-draft-auto-version.*.test.mjs"
+      - "packages/cli/src/release-draft-sync/**"
+      - "packages/cli/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
       - "CHANGELOG.md"
@@ -19,8 +19,8 @@ on:
       - ".github/workflows/_self-test_release-draft.yml"
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
-      - "packages/cli/tests/release-draft-sync/release-identity-marker.*.test.mjs"
-      - "packages/cli/tests/release-draft-sync/release-draft-auto-version.*.test.mjs"
+      - "packages/cli/src/release-draft-sync/**"
+      - "packages/cli/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
       - "CHANGELOG.md"
@@ -45,6 +45,52 @@ jobs:
       target-key: release-drafter-self-test
       dry-run: true
 
+  release-drafter-no-changelog:
+    name: First release without changelog
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: $/.github/workflows/reusable_release-drafter.yml
+    with:
+      target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
+      initial-version: "0.1.0"
+      tag-prefix: "self-test-no-changelog-v"
+      release-name: "No Changelog Self-Test v{{VERSION}}"
+      changelog-path: .github/nonexistent-changelog.md
+      template-path: .github/release-drafter-template.yml
+      target-key: release-drafter-no-changelog-self-test
+      dry-run: true
+
+  verify-no-changelog:
+    name: Verify first-release fallback
+    needs: release-drafter-no-changelog
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check first release notes and dry-run result
+        env:
+          VERSION: ${{ needs.release-drafter-no-changelog.outputs.version }}
+          TAG: ${{ needs.release-drafter-no-changelog.outputs.tag }}
+          ACTION: ${{ needs.release-drafter-no-changelog.outputs.draft-action }}
+          BODY: ${{ needs.release-drafter-no-changelog.outputs.release-body }}
+          URL: ${{ needs.release-drafter-no-changelog.outputs.release-url }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$VERSION" = "0.1.0"
+          test "$TAG" = "self-test-no-changelog-v0.1.0"
+          test "$ACTION" = "previewed"
+          test -z "$URL"
+          grep -Fq 'source=commits' <<< "$BODY"
+          if grep -Fq 'without a comparison baseline' <<< "$BODY"; then
+            echo "::error::Native first-release boilerplate replaced commit notes."
+            exit 1
+          fi
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
+
   release-contracts:
     name: Release marker and version contracts
     runs-on: ubuntu-latest
@@ -55,7 +101,7 @@ jobs:
           node-version: "24"
       - name: Install test dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - run: npx --no-install vitest run packages/cli/tests/release-draft-sync/release-identity-marker. packages/cli/tests/release-draft-sync/release-draft-auto-version.
+      - run: npx --no-install vitest run packages/cli/tests/release-draft-sync/
         id: contracts
       - name: Write contract summary
         if: always()
@@ -67,7 +113,7 @@ jobs:
 
   aggregate-summary:
     name: Release draft self-test result
-    needs: [release-drafter, release-contracts]
+    needs: [release-drafter, release-drafter-no-changelog, verify-no-changelog, release-contracts]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -76,6 +122,8 @@ jobs:
         env:
           DRAFTER: ${{ needs.release-drafter.result }}
           CONTRACTS: ${{ needs.release-contracts.result }}
+          NO_CHANGELOG: ${{ needs.release-drafter-no-changelog.result }}
+          FALLBACK: ${{ needs.verify-no-changelog.result }}
         run: |
           {
             echo "## Release draft self-test"
@@ -83,6 +131,8 @@ jobs:
             echo "| Contract | Result |"
             echo "| --- | --- |"
             echo "| Reusable release drafter (dry run) | $DRAFTER |"
+            echo "| First release without changelog (dry run) | $NO_CHANGELOG |"
+            echo "| Commit-history fallback and dry-run verification | $FALLBACK |"
             echo "| Identity and version contracts | $CONTRACTS |"
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$DRAFTER" = success && test "$CONTRACTS" = success
+          test "$DRAFTER" = success && test "$CONTRACTS" = success && test "$NO_CHANGELOG" = success && test "$FALLBACK" = success
