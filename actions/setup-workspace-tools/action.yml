@@ -101,7 +101,7 @@ runs:
       run: |
         set -euo pipefail
         cd "$RUNNER_TEMP/workspace-tools-upstream"
-        npm ci --include=optional
+        npm ci --workspace @moyarich/workspace-tools --include-workspace-root --include=optional
         bash -lc "$BUILD_COMMAND"
         test -f packages/workspace-tools/dist/bin/discover-packages.mjs || { echo "::error::Upstream build missing discover-packages CLI"; exit 1; }
 
