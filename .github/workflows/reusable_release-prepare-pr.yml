@@ -3,48 +3,55 @@ on:
   workflow_call:
     inputs:
       package:
+        description: "Publishable package name, workspace directory, directory basename, or all."
         type: string
         default: all
       version-mode:
+        description: "Version source: auto (initial/next release), bump (SemVer increment), package-json (declared version), or exact (explicit version)."
         type: string
         default: auto
       initial-version:
+        description: "Version for a confirmed first release in auto mode (default 0.1.0)."
         type: string
         default: '0.1.0'
       version-bump:
+        description: "SemVer increment for auto/bump; Changesets supports stable patch, minor and major."
         type: string
         default: patch
       exact-version:
+        description: "Explicit target version; required when version-mode is exact."
         type: string
         default: ''
       release-engine:
-        description: Release preparation engine (native or changesets)
+        description: "native (default) or changesets (opt-in stable release planning and changelog generation)."
         type: string
         default: native
       changesets-state:
-        description: Optional JSON release state with verified publication baselines and approved targets
+        description: "Optional Changesets JSON with verified published versions, approved targets, pending exclusions or reviewed notes. No credentials."
         type: string
         default: ''
       changelog:
-        description: Finalize reviewed and dependency changelog notes
+        description: "Generate release notes from existing Unreleased, reviewed and dependency notes, without Git commit notes. Requires stable Changesets mode."
         type: boolean
         default: false
       changelog-from-git:
-        description: Include package-scoped Git commit notes
+        description: "Add package-scoped commit notes since the published release tag. Automatically enables changelog; requires full Git history."
         type: boolean
         default: false
       changelog-output:
-        description: Changelog destination (file, stdout or json)
+        description: "file: update CHANGELOG.md if enabled; stdout: Markdown artifact; json: JSON and Markdown artifacts. Non-file modes enable notes without editing changelog files."
         type: string
         default: file
       target-branch:
+        description: "Base branch to prepare and open the release review PR against."
         type: string
         default: main
       create-pr-without-version-changes:
-        description: Create a release PR even when no version changes are needed
+        description: "Open an editable review PR even if preparation produces no file changes."
         type: boolean
         default: false
       dry-run:
+        description: "Prepare changes and artifacts in the runner only; disable to create a review PR. Never publishes packages."
         type: boolean
         default: true
     secrets:
