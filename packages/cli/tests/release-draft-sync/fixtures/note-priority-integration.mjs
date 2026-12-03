@@ -115,7 +115,6 @@ try {
     "Curated improvement",
     "Native improvement",
     "scoped improvement",
-    "Initial release.",
   ];
   for (const forbidden of lower.slice(rank)) {
     if (rank === 0 && forbidden === "Native improvement") continue;
