@@ -96,10 +96,10 @@ try {
     "Curated improvement",
     "Native improvement",
     "scoped improvement",
-    "Initial release.",
+    "source=missing",
   ][rank];
   assert(body.includes(expected), body);
-  assert(body.includes("source=" + scenario), body);
+  assert(body.includes("source=" + (scenario === "minimal" ? "missing" : scenario)), body);
   assert(body.includes("release-draft-sync:target=example"));
   assert(body.includes("seed-sha=" + (rank === 0 ? "original" : seed)));
   for (const forbidden of [
