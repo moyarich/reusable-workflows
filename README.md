@@ -52,6 +52,7 @@ For additional configuration, permissions, and workflow inputs, see the [Getting
 | [Available Workflows](docs/02-workflows/page.mdx)             | Discover workflows by purpose and capability.                |
 | [Workflow Reference](docs/03-reference/01-workflows/page.mdx) | Explore supported inputs, secrets, permissions, and outputs. |
 | [Examples](examples/)                                         | Browse practical, copyable workflow configurations.          |
+| [Release Preparation](docs/release-preparation.md) | Prepare workspace release PRs using native or opt-in Changesets planning. |
 | [Release Drafter](docs/release-drafter-dispatch/page.mdx)     | Configure release drafting and synchronization.              |
 | [CI Self-Healing](examples/ci-self-heal/page.mdx)             | Explore automated CI recovery and safeguards.                |
 
