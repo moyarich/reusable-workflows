@@ -1,21 +1,35 @@
 /** Pure release-note extraction and content classification. */
 export function changelogSection(markdown: string, version: string) {
   if (!version) return "";
-  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const heading = new RegExp(
-    "^##\\s+\\[?" + escaped + "\\]?(?:\\s+-\\s+.+)?\\s*$",
-  );
-  const notes: string[] = [];
-  let collecting = false;
+  const sections = new Map<string, string[]>();
+  let current = "";
   for (const line of markdown.split("\n")) {
-    if (!collecting && heading.test(line.trim())) {
-      collecting = true;
+    if (/^##\s+/.test(line)) {
+      const match = line.trim().match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/);
+      current = match?.[1]?.toLowerCase() ?? "";
+      if (current && !sections.has(current)) sections.set(current, []);
       continue;
     }
-    if (collecting && /^##\s+/.test(line)) break;
-    if (collecting) notes.push(line);
+    if (current && !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim())) {
+      sections.get(current)?.push(line);
+    }
   }
-  return notes.join("\n").trim();
+  const exact = sections.get(version.toLowerCase());
+  if (exact) return exact.join("\n").trim();
+  const requested = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+  if (!requested) return "";
+  const newerThan = (previous: string) => {
+    const match = previous.match(/^(\d+)\.(\d+)\.(\d+)$/);
+    if (!match) return false;
+    for (let i = 1; i <= 3; i++) {
+      const difference = Number(requested[i]) - Number(match[i]);
+      if (difference) return difference > 0;
+    }
+    return false;
+  };
+  const versions = [...sections.keys()].filter((key) => key !== "unreleased");
+  if (!versions.every(newerThan)) return "";
+  return sections.get("unreleased")?.join("\n").trim() ?? "";
 }
 export function hasMeaningfulGeneratedBody(body: string) {
   return (
