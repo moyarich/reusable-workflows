@@ -373,6 +373,15 @@ try {
         env: { ...process.env, npm_config_offline: "true" },
       }),
     );
+  // A fileless preview can include a release without any available notes.
+  const firstState = JSON.parse(readFileSync(state, "utf8"));
+  write(state, { ...firstState, changelogs: undefined });
+  const emptyNotes = firstRun("--changelog-output", "json");
+  assert.equal(emptyNotes.packages.find((p) => p.name === "@fixture/first").version, "0.3.2");
+  assert.deepEqual(emptyNotes.changelogs, []);
+  assert(!existsSync(join(firstDir, "CHANGELOG.md")));
+  assert.throws(() => firstRun("--changelog"), /No release notes/);
+  write(state, firstState);
   const firstPreview = firstRun();
   assert.equal(
     firstPreview.packages.find((p) => p.name === "@fixture/first").version,
