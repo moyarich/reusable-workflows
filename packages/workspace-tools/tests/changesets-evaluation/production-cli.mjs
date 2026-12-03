@@ -392,7 +392,9 @@ try {
   git("add", "packages/first/index.js");
   git("commit", "-qm", "feat: expose first value");
   const fallback = firstRun("--changelog-output", "json");
-  assert.deepEqual(fallback.changelogs[0].changelog.added, ["expose first value"]);
+  assert.deepEqual(fallback.changelogs[0].changelog.added, [
+    "expose first value",
+  ]);
   assert(!existsSync(join(firstDir, "CHANGELOG.md")));
   write(state, firstState);
   const firstPreview = firstRun();
