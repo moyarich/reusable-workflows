@@ -205,12 +205,26 @@ async function prepareWithChangesets() {
       const reviewed = [entry.notes, gitNotes, plan.dependencyNotes[pkg.name]]
         .filter(Boolean)
         .join("\n\n");
-      const content = finalizeChangelog(
-        original,
-        pkg.version,
-        reviewed,
-        entry.links,
-      );
+      let content;
+      try {
+        content = finalizeChangelog(
+          original,
+          pkg.version,
+          reviewed,
+          entry.links,
+        );
+      } catch (error) {
+        // Fileless previews may have no notes for a package. Do not invent
+        // notes or weaken explicit changelog file finalization.
+        if (
+          outputNotes &&
+          error instanceof Error &&
+          error.message === "No release notes"
+        ) {
+          continue;
+        }
+        throw error;
+      }
       if (outputNotes) {
         generatedChangelogs.push({
           name: pkg.name,
