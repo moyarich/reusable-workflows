@@ -1,5 +1,8 @@
 .mf-code-block {
-  --_mf-code-background: var(--mf-code-block-background, var(--_mf-soft, #f6f6f7));
+  --_mf-code-background: var(
+    --mf-code-block-background,
+    var(--_mf-soft, #f6f6f7)
+  );
   --_mf-code-color: var(--mf-code-block-color, var(--_mf-text, #303038));
   --_mf-code-muted: var(--mf-code-block-muted-color, var(--_mf-muted, #73737c));
   --_mf-code-border: var(--mf-code-block-border-color, transparent);
@@ -121,10 +124,6 @@ div.mf-code-block > pre code,
 }
 /* Keep the component surface override above Shiki's inline and dark-theme backgrounds. */
 .mf-docs .mf-article div.mf-code-block > pre.shiki,
-.mf-docs
-  .mf-article
-  .mf-code-group
-  .mf-code-panel
-  pre.shiki {
+.mf-docs .mf-article .mf-code-group .mf-code-panel pre.shiki {
   background: var(--_mf-code-background) !important;
 }
