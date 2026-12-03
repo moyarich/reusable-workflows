@@ -76,7 +76,11 @@ export function CodeGroup({
               id={`${id}-tab-${index}`}
               aria-controls={`${id}-panel-${index}`}
               aria-selected={active === index}
-              className={active === index ? "mf-code-tab mf-code-tab--active" : "mf-code-tab"}
+              className={
+                active === index
+                  ? "mf-code-tab mf-code-tab--active"
+                  : "mf-code-tab"
+              }
               tabIndex={active === index ? 0 : -1}
               onClick={() => setSelected(index)}
               onKeyDown={keyDown}

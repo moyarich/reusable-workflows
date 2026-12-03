@@ -1,5 +1,8 @@
 .mf-code-group {
-  --_mf-code-background: var(--mf-code-group-background, var(--_mf-soft, #f6f6f7));
+  --_mf-code-background: var(
+    --mf-code-group-background,
+    var(--_mf-soft, #f6f6f7)
+  );
   --_mf-code-color: var(--mf-code-group-color, var(--_mf-text, #303038));
   --_mf-code-muted: var(--mf-code-group-muted-color, var(--_mf-muted, #73737c));
   --_mf-code-border: var(--mf-code-group-border, var(--_mf-line, #e4e5e9));
