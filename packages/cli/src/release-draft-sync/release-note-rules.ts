@@ -5,12 +5,17 @@ export function changelogSection(markdown: string, version: string) {
   let current = "";
   for (const line of markdown.split("\n")) {
     if (/^##\s+/.test(line)) {
-      const match = line.trim().match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/);
+      const match = line
+        .trim()
+        .match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/);
       current = match?.[1]?.toLowerCase() ?? "";
       if (current && !sections.has(current)) sections.set(current, []);
       continue;
     }
-    if (current && !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim())) {
+    if (
+      current &&
+      !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim())
+    ) {
       sections.get(current)?.push(line);
     }
   }

@@ -25,7 +25,11 @@ describe("Keep a Changelog unreleased notes", () => {
   });
 
   it("handles first releases and empty unreleased sections", () => {
-    expect(changelogSection("## [Unreleased]\n\n- First feature", "0.1.0")).toBe("- First feature");
-    expect(changelogSection("## [Unreleased]\n\n## [0.1.0]\n- Old", "0.1.1")).toBe("");
+    expect(
+      changelogSection("## [Unreleased]\n\n- First feature", "0.1.0"),
+    ).toBe("- First feature");
+    expect(
+      changelogSection("## [Unreleased]\n\n## [0.1.0]\n- Old", "0.1.1"),
+    ).toBe("");
   });
 });
