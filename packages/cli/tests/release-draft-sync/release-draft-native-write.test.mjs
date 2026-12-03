@@ -92,9 +92,9 @@ function prepare(releases, existingId = "", notes = body) {
 describe("native exact-tag draft writes", () => {
   it("delegates mutations to the native action and respects caller dry-run", () => {
     expect(script).toBeTruthy();
-    const write = workflow.split("id: write-native")[1]?.split(
-      "- name: Verify native result",
-    )[0];
+    const write = workflow
+      .split("id: write-native")[1]
+      ?.split("- name: Verify native result")[0];
     expect(write).toContain("release-drafter/release-drafter@v7.11.0");
     expect(write).toContain("publish: false");
     expect(write).toContain("dry-run: ${{ inputs.dry-run }}");
