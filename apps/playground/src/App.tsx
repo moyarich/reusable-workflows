@@ -20,7 +20,9 @@ export function App() {
           <p className="eyebrow">moyarich/reusable-workflows</p>
           <h1>Reusable Workflows &amp; Workspace Tools</h1>
         </div>
-        <a href="https://github.com/moyarich/reusable-workflows">GitHub repository</a>
+        <a href="https://github.com/moyarich/reusable-workflows">
+          GitHub repository
+        </a>
       </header>
       <div className="playground-layout">
         <aside className="sidebar" aria-label="Documentation navigation">
@@ -28,9 +30,13 @@ export function App() {
             <section key={source} className="sidebar-section">
               <h2>{config.navigation.label}</h2>
               <nav>
-                {navigation.filter((page) => page.source === source).map((page) => (
-                  <Link key={page.path} to={page.path}>{page.title}</Link>
-                ))}
+                {navigation
+                  .filter((page) => page.source === source)
+                  .map((page) => (
+                    <Link key={page.path} to={page.path}>
+                      {page.title}
+                    </Link>
+                  ))}
               </nav>
             </section>
           ))}
@@ -40,7 +46,9 @@ export function App() {
             <RegistryRoutes
               fallback={<p>Loading documentation…</p>}
               notFound={<h1>Page not found</h1>}
-              renderPage={(_page, content) => <article className="content-page">{content}</article>}
+              renderPage={(_page, content) => (
+                <article className="content-page">{content}</article>
+              )}
             />
           </MDXProvider>
         </main>

@@ -1,6 +1,10 @@
 import mdx from "@mdx-js/rollup";
 import react from "@vitejs/plugin-react";
-import { createContentDiscovery, createMdxOptions, remarkRewriteSourceLinks } from "@moyarich/moyaforge-mdx";
+import {
+  createContentDiscovery,
+  createMdxOptions,
+  remarkRewriteSourceLinks,
+} from "@moyarich/moyaforge-mdx";
 import { mdxRegistryPlugin } from "@moyarich/moyaforge-mdx/vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 import registry from "./registry.config";
@@ -8,13 +12,20 @@ import registry from "./registry.config";
 const root = import.meta.dirname;
 const discovery = createContentDiscovery(registry, root);
 const { registry: discovered } = await discovery.get();
-const compiler = mdx(createMdxOptions({
-  additionalRemarkPlugins: [[remarkRewriteSourceLinks, {
-    config: registry,
-    root,
-    routes: discovered.routes,
-  }]],
-}));
+const compiler = mdx(
+  createMdxOptions({
+    additionalRemarkPlugins: [
+      [
+        remarkRewriteSourceLinks,
+        {
+          config: registry,
+          root,
+          routes: discovered.routes,
+        },
+      ],
+    ],
+  }),
+);
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || process.env.PAGES_BASE_PATH || "/",
