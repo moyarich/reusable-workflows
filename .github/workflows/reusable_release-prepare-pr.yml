@@ -240,16 +240,22 @@ jobs:
           } else if (enabled) {
             lines.push("### Proposed release notes", "", "File mode: review prepared CHANGELOG.md changes in the PR or changed paths above.", "");
           }
-          lines.push("### Artifacts to upload", "", "- prepared-release-manifest — original release plan" + (report ? " and separate diagnostics" : ""), ...(env.CHANGELOG_OUTPUT !== "file" ? ["- prepared-release-notes — generated release notes"] : []), "", "Retention: 30 days.", "");
+          lines.push("### Artifacts to upload", "", "- prepared-release-manifest — original release plan", ...(report ? ["- prepared-release-diagnostics — publication baselines and selection details"] : []), ...(env.CHANGELOG_OUTPUT !== "file" ? ["- prepared-release-notes — generated release notes"] : []), "", "Retention: 30 days.", "");
           appendFileSync(env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           NODE
       - name: Upload proposed release manifest
         uses: actions/upload-artifact@v7
         with:
           name: prepared-release-manifest
-          path: |
-            ${{ runner.temp }}/release-preparation/manifest.json
-            ${{ runner.temp }}/release-preparation/report.json
+          path: ${{ runner.temp }}/release-preparation/manifest.json
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload preparation diagnostics
+        if: ${{ inputs.release-engine == 'changesets' && (inputs.version-mode == 'auto' || inputs.version-mode == 'bump') && (inputs.version-bump == 'patch' || inputs.version-bump == 'minor' || inputs.version-bump == 'major') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: prepared-release-diagnostics
+          path: ${{ runner.temp }}/release-preparation/report.json
           retention-days: 30
           if-no-files-found: error
       - name: Upload proposed release notes
@@ -284,11 +290,11 @@ jobs:
             esac
           done < <(git ls-files --others --exclude-standard -z)
           if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]]; then
-            echo "::notice title=No version changes::Selected packages already have the requested versions. No release preparation PR is required."
+            echo "::notice title=No version changes::Preparation produced no staged file changes. No release preparation PR is required."
             {
-              echo "## No version changes to prepare"
+              echo "## Result — no file changes to prepare"
               echo
-              echo "The selected package versions already match the target branch. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
+              echo "Preparation produced no staged file changes. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
               echo
               echo "To publish an existing version, use the **Release package** workflow with \`version-mode: package-json\`, \`draft: false\`, and \`dry-run: false\` after reviewing its existing draft."
               echo
