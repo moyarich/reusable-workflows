@@ -204,17 +204,34 @@ async function prepareWithChangesets() {
         );
       const dependencyNotes = plan.dependencyNotes[pkg.name];
       const combine = (...notes) => notes.filter(Boolean).join("\n\n");
-      const finalize = (notes) => finalizeChangelog(original, pkg.version, notes, entry.links);
+      const finalize = (notes) =>
+        finalizeChangelog(original, pkg.version, notes, entry.links);
       const draft = githubReleaseNotes(root, pkg, null, "draft");
       let content;
       try {
-        content = finalize(combine(entry.notes, draft, values.changelogFromGit ? gitNotes() : "", dependencyNotes));
+        content = finalize(
+          combine(
+            entry.notes,
+            draft,
+            values.changelogFromGit ? gitNotes() : "",
+            dependencyNotes,
+          ),
+        );
       } catch (error) {
-        if (!(error instanceof Error) || error.message !== "No release notes") throw error;
+        if (!(error instanceof Error) || error.message !== "No release notes")
+          throw error;
         const commits = gitNotes();
-        const prs = githubReleaseNotes(root, pkg, baselines.get(pkg.name), "prs");
+        const prs = githubReleaseNotes(
+          root,
+          pkg,
+          baselines.get(pkg.name),
+          "prs",
+        );
         const fallback = prs || commits;
-        if (!fallback) throw new Error("Missing release notes: " + pkg.name + "@" + pkg.version);
+        if (!fallback)
+          throw new Error(
+            "Missing release notes: " + pkg.name + "@" + pkg.version,
+          );
         content = finalize(fallback);
       }
       if (outputNotes) {
