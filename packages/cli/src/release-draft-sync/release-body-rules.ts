@@ -35,7 +35,7 @@ function resolveInitialSeed(options: ReleaseBodyInputs) {
 ${commits}`,
     };
   }
-  return { source: "minimal", body: "## Release notes\n\nInitial release." };
+  return { source: "missing", body: "" };
 }
 export function reconcileReleaseBody(options: ReleaseBodyInputs): string {
   const existing = options.existingBody.trim();
@@ -44,6 +44,9 @@ export function reconcileReleaseBody(options: ReleaseBodyInputs): string {
   // Existing draft notes are authoritative. The changelog only seeds a new draft.
   if (!existing) {
     const seed = resolveInitialSeed(options);
+    if (seed.source === "missing") {
+      process.stderr.write(`Missing release notes: ${options.targetKey}\n`);
+    }
     return ensureMetadata(
       seed.body,
       options.targetKey,
