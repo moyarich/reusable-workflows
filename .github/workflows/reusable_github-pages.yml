@@ -199,6 +199,7 @@ jobs:
         working-directory: ${{ inputs.working-directory }}
         env:
           BUILD_COMMAND: ${{ inputs.build-command }}
+          NODE_AUTH_TOKEN: ${{ secrets.package-token || github.token }}
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
           PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
