@@ -350,7 +350,7 @@ try {
     },
     excludedPending: ["@fixture/core", "@fixture/addon"],
     changelogs: {
-      "@fixture/first": { notes: "### Added\n\n- Initial release." },
+      "@fixture/first": { notes: "### Added\n\n- Expose the first value." },
     },
   });
   const firstArgs = [
@@ -373,17 +373,27 @@ try {
         env: { ...process.env, npm_config_offline: "true" },
       }),
     );
-  // A fileless preview can include a release without any available notes.
+  // Missing notes fail explicitly for every output mode, without writing.
   const firstState = JSON.parse(readFileSync(state, "utf8"));
   write(state, { ...firstState, changelogs: undefined });
-  const emptyNotes = firstRun("--changelog-output", "json");
-  assert.equal(
-    emptyNotes.packages.find((p) => p.name === "@fixture/first").version,
-    "0.3.2",
-  );
-  assert.deepEqual(emptyNotes.changelogs, []);
+  for (const args of [
+    ["--changelog-output", "json"],
+    ["--changelog-output", "stdout"],
+    ["--changelog"],
+  ]) {
+    assert.throws(
+      () => firstRun(...args),
+      /Missing release notes: @fixture\/first@0\.3\.2/,
+    );
+  }
   assert(!existsSync(join(firstDir, "CHANGELOG.md")));
-  assert.throws(() => firstRun("--changelog"), /No release notes/);
+  // Package-scoped history supplies real notes when curated notes are absent.
+  writeFileSync(join(firstDir, "index.js"), "export const first = 1;\n");
+  git("add", "packages/first/index.js");
+  git("commit", "-qm", "feat: expose first value");
+  const fallback = firstRun("--changelog-output", "json");
+  assert.deepEqual(fallback.changelogs[0].changelog.added, ["expose first value"]);
+  assert(!existsSync(join(firstDir, "CHANGELOG.md")));
   write(state, firstState);
   const firstPreview = firstRun();
   assert.equal(
