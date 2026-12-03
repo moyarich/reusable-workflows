@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.mjs";
 import { gitReleaseNotes } from "./git-release-notes.mjs";
+import { githubReleaseNotes } from "./github-release-notes.mjs";
 import {
   finalizeChangelog,
   releaseChangelogEntry,
@@ -197,33 +198,24 @@ async function prepareWithChangesets() {
         throw new Error("Invalid reviewed changelog notes: " + pkg.name);
       const file = resolve(root, pkg.directory, "CHANGELOG.md");
       const original = existsSync(file) ? readFileSync(file, "utf8") : "";
-      const gitNotes = values.changelogFromGit
-        ? gitReleaseNotes(root, pkg, publishedVersions[pkg.name], (baseline) =>
-            baselines.set(pkg.name, baseline),
-          )
-        : "";
-      const reviewed = [entry.notes, gitNotes, plan.dependencyNotes[pkg.name]]
-        .filter(Boolean)
-        .join("\n\n");
+      const gitNotes = () =>
+        gitReleaseNotes(root, pkg, publishedVersions[pkg.name], (baseline) =>
+          baselines.set(pkg.name, baseline),
+        );
+      const dependencyNotes = plan.dependencyNotes[pkg.name];
+      const combine = (...notes) => notes.filter(Boolean).join("\n\n");
+      const finalize = (notes) => finalizeChangelog(original, pkg.version, notes, entry.links);
+      const draft = githubReleaseNotes(root, pkg, null, "draft");
       let content;
       try {
-        content = finalizeChangelog(
-          original,
-          pkg.version,
-          reviewed,
-          entry.links,
-        );
+        content = finalize(combine(entry.notes, draft, values.changelogFromGit ? gitNotes() : "", dependencyNotes));
       } catch (error) {
-        // Fileless previews may have no notes for a package. Do not invent
-        // notes or weaken explicit changelog file finalization.
-        if (
-          outputNotes &&
-          error instanceof Error &&
-          error.message === "No release notes"
-        ) {
-          continue;
-        }
-        throw error;
+        if (!(error instanceof Error) || error.message !== "No release notes") throw error;
+        const commits = gitNotes();
+        const prs = githubReleaseNotes(root, pkg, baselines.get(pkg.name), "prs");
+        const fallback = prs || commits;
+        if (!fallback) throw new Error("Missing release notes: " + pkg.name + "@" + pkg.version);
+        content = finalize(fallback);
       }
       if (outputNotes) {
         generatedChangelogs.push({
