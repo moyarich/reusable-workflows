@@ -207,33 +207,23 @@ async function prepareWithChangesets() {
       const finalize = (notes) =>
         finalizeChangelog(original, pkg.version, notes, entry.links);
       const draft = githubReleaseNotes(root, pkg, null, "draft");
+      let sourceNotes = combine(entry.notes, draft, values.changelogFromGit ? gitNotes() : "");
       let content;
       try {
-        content = finalize(
-          combine(
-            entry.notes,
-            draft,
-            values.changelogFromGit ? gitNotes() : "",
-            dependencyNotes,
-          ),
-        );
+        content = finalize(sourceNotes);
       } catch (error) {
-        if (!(error instanceof Error) || error.message !== "No release notes")
-          throw error;
-        const commits = gitNotes();
-        const prs = githubReleaseNotes(
-          root,
-          pkg,
-          baselines.get(pkg.name),
-          "prs",
-        );
-        const fallback = prs || commits;
-        if (!fallback)
-          throw new Error(
-            "Missing release notes: " + pkg.name + "@" + pkg.version,
-          );
-        content = finalize(fallback);
+        if (!(error instanceof Error) || error.message !== "No release notes") throw error;
+        // Offline callers with dependency notes need not have a Git history.
+        if ((process.env.GITHUB_REPOSITORY && process.env.GH_TOKEN) || !dependencyNotes) {
+          const commits = gitNotes();
+          const prs = githubReleaseNotes(root, pkg, baselines.get(pkg.name), "prs");
+          sourceNotes = prs || commits;
+        }
+        if (!sourceNotes && !dependencyNotes)
+          throw new Error("Missing release notes: " + pkg.name + "@" + pkg.version);
       }
+      if (!content || dependencyNotes)
+        content = finalize(combine(sourceNotes, dependencyNotes));
       if (outputNotes) {
         generatedChangelogs.push({
           name: pkg.name,
