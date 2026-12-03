@@ -235,6 +235,7 @@ async function prepareWithChangesets() {
         if (!sourceNotes && !dependencyNotes)
           throw new Error(
             "Missing release notes: " + pkg.name + "@" + pkg.version,
+            { cause: error },
           );
       }
       if (!content || dependencyNotes)
