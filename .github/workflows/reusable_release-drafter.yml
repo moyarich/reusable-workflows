@@ -504,48 +504,12 @@ jobs:
           fi
           EXPECTED_TAG="$NATIVE_TAG"
           RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          EXISTING="$(
-            jq -c               --arg marker "<!-- release-draft-sync:target=$TARGET_KEY -->"               --arg expectedTag "$EXPECTED_TAG" '
-              [
-                .[][] |
-                select(
-                  .draft == true and
-                  ((.body // "") | contains($marker)) and
-                  .tag_name == $expectedTag
-                )
-              ]
-              | sort_by(.created_at)
-              | first // empty
-            ' <<< "$RELEASES"
-          )"
-
-          # Migration path for drafts created before persistent target markers.
-          # When the caller supplied a version/tag, never migrate a different
-          # version's draft into the requested release identity.
-          if [ -z "$EXISTING" ]; then
-            EXISTING="$(
-              jq -c                 --arg prefix "$TAG_PREFIX"                 --arg expectedTag "$EXPECTED_TAG" '
-                [
-                  .[][] |
-                  select(
-                    .draft == true and
-                    (.tag_name | startswith($prefix)) and
-                    .tag_name == $expectedTag
-                  )
-                ]
-                | sort_by(.created_at)
-                | first // empty
-              ' <<< "$RELEASES"
-            )"
+          MATCHES="$(jq -c --arg tag "$EXPECTED_TAG" '[.[][] | select(.draft == true and .tag_name == $tag)]' <<< "$RELEASES")"
+          if [ "$(jq 'length' <<< "$MATCHES")" -gt 1 ]; then
+            echo "::error::Multiple drafts share $EXPECTED_TAG. Reconcile them before drafting."
+            exit 1
           fi
-
-          # A stable canonical draft prevents future runs from hopping between
-          # multiple drafts that share a tag. Leave duplicates untouched for
-          # manual reconciliation: they may contain distinct reviewer edits.
-          DUPLICATE_COUNT="$(jq -r --arg tag "$EXPECTED_TAG" '[.[][] | select(.draft == true and .tag_name == $tag)] | length' <<< "$RELEASES")"
-          if (( DUPLICATE_COUNT > 1 )); then
-            echo "::warning::$DUPLICATE_COUNT draft releases share $EXPECTED_TAG. Reusing the oldest matching draft; reconcile duplicates manually."
-          fi
+          EXISTING="$(jq -c 'first // empty' <<< "$MATCHES")"
 
           EXISTING_BODY_FILE="$RUNNER_TEMP/existing-release-body.md"
           : > "$EXISTING_BODY_FILE"
@@ -636,20 +600,6 @@ jobs:
 
           if [ -z "$VERSION" ] || [ -z "$TAG" ] || [ -z "$NAME" ]; then
             echo "::error::Release Drafter did not resolve a complete release identity."
-            exit 1
-          fi
-
-          PUBLISHED_ID="$(
-            gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-              jq -r --arg tag "$TAG" '
-                [.[][] | select(.draft == false and .tag_name == $tag)]
-                | first
-                | .id // empty
-              '
-          )"
-
-          if [ -n "$PUBLISHED_ID" ]; then
-            echo "::error::A published GitHub Release already exists for $TAG."
             exit 1
           fi
 
@@ -842,9 +792,38 @@ jobs:
           appendFileSync(e.GITHUB_OUTPUT, "eligible=true\nhead=" + head + "\n");
           NODE
 
+      - name: Preview exact-tag native write
+        id: write-preview
+        if: steps.prepare-write.outputs.eligible == 'true'
+        uses: release-drafter/release-drafter@v7.11.0
+        with:
+          config-name: file:release-drafter-write.json
+          commitish: ${{ inputs.target-branch }}
+          from: ${{ steps.prepare-write.outputs.head }}
+          version: ${{ steps.identity.outputs.version }}
+          tag: ${{ steps.identity.outputs.tag }}
+          name: ${{ steps.identity.outputs.name }}
+          publish: false
+          dry-run: true
+
+      - name: Validate native write preview
+        if: steps.prepare-write.outputs.eligible == 'true'
+        env:
+          EXPECTED_TAG: ${{ steps.identity.outputs.tag }}
+          ACTUAL_TAG: ${{ steps.write-preview.outputs.tag_name }}
+          ACTUAL_BODY: ${{ steps.write-preview.outputs.body }}
+          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$ACTUAL_TAG" != "$EXPECTED_TAG" ] || [ "$(cat "$BODY_FILE")" != "$(printf '%s' "$ACTUAL_BODY")" ]; then
+            echo "::error::Native write preview would alter release identity or curated notes."
+            exit 1
+          fi
+
       - name: Create or update draft with native Release Drafter
         id: write-native
-        if: steps.prepare-write.outputs.eligible == 'true'
+        if: steps.prepare-write.outputs.eligible == 'true' && !inputs.dry-run
         uses: release-drafter/release-drafter@v7.11.0
         with:
           config-name: file:release-drafter-write.json
@@ -864,8 +843,8 @@ jobs:
           EXISTING_URL: ${{ steps.match.outputs.existing-url }}
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
           RELEASE_ID: ${{ steps.write-native.outputs.id }}
-          ACTUAL_TAG: ${{ steps.write-native.outputs.tag_name }}
-          ACTUAL_BODY: ${{ steps.write-native.outputs.body }}
+          ACTUAL_TAG: ${{ inputs.dry-run && steps.write-preview.outputs.tag_name || steps.write-native.outputs.tag_name }}
+          ACTUAL_BODY: ${{ inputs.dry-run && steps.write-preview.outputs.body || steps.write-native.outputs.body }}
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           RELEASE_URL: ${{ steps.write-native.outputs.html_url }}
           DRY_RUN: ${{ inputs.dry-run }}
