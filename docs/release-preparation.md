@@ -105,7 +105,7 @@ with:
 
 Replace the illustrative package and versions with actual verified values; publishedVersions, when supplied, must include all eligible publishable packages. Null denotes confirmed unpublished. The state may also include excludedPending for reviewed unrelated pending packages and changelogs for reviewed notes. Do not embed registry credentials in state JSON.
 
-### Changelog support and current boundaries
+### Changelog generation and destinations
 
 The state JSON is forwarded to Workspace Tools unchanged via a temporary file. For example, a changelogs entry can supply reviewed notes:
 
@@ -126,7 +126,29 @@ with:
 
 This uses the CLI's default file output; it may create or update a changelog in the runner checkout. Dry-run here means no branch or PR is created; the workflow still applies the plan locally and uploads its manifest artifact.
 
-Workspace Tools also implements --changelog, --changelog-from-git, and --changelog-output (file, stdout, json). **Those flags are not exposed by this reusable workflow yet.** Fileless Markdown/JSON output and automatic Git-derived notes are available through direct CLI usage, not through the current workflow input interface. The manual release-create-pr.yml caller also has not yet exposed the two new reusable inputs. Consumers can opt in by calling the reusable workflow directly.
+The reusable workflow and manual Release: Create Pull Request caller expose these options:
+
+| Input | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| changelog | boolean | false | Finalize existing, reviewed and dependency notes |
+| changelog-from-git | boolean | false | Include package-scoped Git commits; implies changelog |
+| changelog-output | string | file | file, stdout (Markdown), or json (structured notes) |
+
+The non-file destinations imply changelog generation. These options require Changesets with stable auto/bump mode.
+
+```yaml
+with:
+  package: all
+  release-engine: changesets
+  version-mode: auto
+  changelog-from-git: true
+  changelog-output: json
+  dry-run: true
+```
+
+Use file to update physical changelogs; use stdout or json to leave existing changelog files untouched, even when creating a preparation PR. The workflow captures Markdown/JSON outside the repository in the runner temporary directory, renders proposed notes in the job summary, and uploads the prepared-release-notes artifact for 30 days. JSON mode includes both structured JSON and rendered Markdown. The prepared-release-manifest artifact remains independent and unchanged. Generated notes are proposals and are not automatically published as GitHub release bodies.
+
+New changelog headings use the UTC preparation date. Git generation requires complete history and matching published package tags. Missing notes or unsupported changelog formatting can fail preparation. Dry-run still applies version changes in the disposable checkout, but never opens a PR. The manual caller exposes release-engine, changesets-state and all three changelog inputs.
 
 See [Workspace Tools PR #158](https://github.com/moyarich/workspace-tools/pull/158) for CLI usage and supported changelog formats. The existing release manifest schema and merged-PR verification remain unchanged.
 
