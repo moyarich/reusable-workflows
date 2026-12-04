@@ -18,7 +18,8 @@ const workflow = readFileSync(
   "utf8",
 );
 const script = workflow
-  .split("export RELEASES_FILE")[1]
+  .split("      - name: Check release eligibility and prepare native write")[1]
+  ?.split("export RELEASES_FILE")[1]
   ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1];
 
 const tag = "@example/mdx@0.1.1";
