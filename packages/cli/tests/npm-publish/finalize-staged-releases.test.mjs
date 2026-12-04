@@ -94,3 +94,21 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     ),
   ).rejects.toThrow();
 });
+
+test("temporary GitHub draft tags retain canonical publication identity", async () => {
+  const draft = { ...release, tag_name: "untagged-0123456789abcdef" };
+  const published = [];
+  const api = {
+    release: async () => draft,
+    commit: async () => info.commit,
+    archive: async () => ({}),
+    publish: async (id, tag) => published.push({ id, tag }),
+  };
+  expect(await finalizeRelease(draft, api, async () => true, true)).toBe("ready (preview)");
+  expect(published).toEqual([]);
+  expect(await finalizeRelease(draft, api, async () => false, false)).toBe("awaiting registry publication");
+  expect(await finalizeRelease(draft, api, async () => true, false)).toBe("published");
+  expect(published).toEqual([{ id: draft.id, tag: info.tag }]);
+  await expect(finalizeRelease({ ...draft, tag_name: "v9.9.9" }, api, async () => true, false)).rejects.toThrow("Invalid release publication metadata");
+  await expect(finalizeRelease(draft, { ...api, commit: async () => "changed" }, async () => true, false)).rejects.toThrow("Canonical tag changed");
+});
