@@ -137,8 +137,7 @@ export async function finalizeRelease(release, api, query, dryRun) {
 /** Verify npm view dist metadata, which may be wrapped in a singleton array. */
 export function verifyRegistryDist(dist, archive, alias) {
   if (Array.isArray(dist)) {
-    if (dist.length !== 1)
-      throw Error("Ambiguous registry response: " + alias);
+    if (dist.length !== 1) throw Error("Ambiguous registry response: " + alias);
     dist = dist[0];
   }
   if (
@@ -146,8 +145,11 @@ export function verifyRegistryDist(dist, archive, alias) {
     typeof dist !== "object" ||
     Array.isArray(dist) ||
     (dist.integrity
-      ? typeof dist.integrity !== "string" || dist.integrity !== archive.integrity
-      : typeof dist.shasum !== "string" || !dist.shasum || dist.shasum !== archive.sha1)
+      ? typeof dist.integrity !== "string" ||
+        dist.integrity !== archive.integrity
+      : typeof dist.shasum !== "string" ||
+        !dist.shasum ||
+        dist.shasum !== archive.sha1)
   )
     throw Error("Published artifact differs or checksum unavailable: " + alias);
   return true;

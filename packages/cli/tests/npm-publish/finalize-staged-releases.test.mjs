@@ -137,13 +137,25 @@ test("temporary GitHub draft tags retain canonical publication identity", async 
 test("verifies registry dist objects and singleton arrays", () => {
   const archive = {
     sha1: "70847a21b9195cf425136190161d13af20e8c541",
-    integrity: "sha512-RFQE91JqIisvNVUxfMTL00P7Eca7qP6WtpvXUEqU/76bkmRGcY7CKGL5HOdpau+u2WmzpkVgqMHGKKeHYXO/hA==",
+    integrity:
+      "sha512-RFQE91JqIisvNVUxfMTL00P7Eca7qP6WtpvXUEqU/76bkmRGcY7CKGL5HOdpau+u2WmzpkVgqMHGKKeHYXO/hA==",
   };
   const dist = { shasum: archive.sha1, integrity: archive.integrity };
   expect(verifyRegistryDist(dist, archive, "npm")).toBe(true);
   expect(verifyRegistryDist([dist], archive, "npm")).toBe(true);
-  expect(verifyRegistryDist([{ shasum: archive.sha1 }], archive, "github")).toBe(true);
-  for (const value of [[], [dist, dist], [null], [[dist]], {}, null, { shasum: "wrong" }, { ...dist, integrity: "wrong" }]) {
+  expect(
+    verifyRegistryDist([{ shasum: archive.sha1 }], archive, "github"),
+  ).toBe(true);
+  for (const value of [
+    [],
+    [dist, dist],
+    [null],
+    [[dist]],
+    {},
+    null,
+    { shasum: "wrong" },
+    { ...dist, integrity: "wrong" },
+  ]) {
     expect(() => verifyRegistryDist(value, archive, "npm")).toThrow();
   }
   expect(() => verifyRegistryDist({}, {}, "npm")).toThrow();
