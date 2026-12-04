@@ -123,7 +123,7 @@ export async function finalizeRelease(release, api, query, dryRun) {
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
   if (dryRun) return "ready (preview)";
-  await api.publish(release.id);
+  await api.publish(release.id, info.tag);
   return "published";
 }
 async function main() {
@@ -136,7 +136,7 @@ async function main() {
     release: (id) => get("repos/" + repo + "/releases/" + id),
     commit: (tag) =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
-    publish: (id) => {
+    publish: (id, tag) => {
       const result = JSON.parse(
         gh(
           "api",
@@ -145,9 +145,11 @@ async function main() {
           "repos/" + repo + "/releases/" + id,
           "-F",
           "draft=false",
+          "-f",
+          "tag_name=" + tag,
         ),
       );
-      if (result.draft !== false)
+      if (result.draft !== false || result.tag_name !== tag)
         throw Error("Release publication not confirmed");
     },
     archive: (asset, info) => {
@@ -218,6 +220,10 @@ async function main() {
         "repos/" + repo + "/releases/" + release.id,
         "-f",
         "body=" + body,
+        "-f",
+        "tag_name=" + info.tag,
+        "-F",
+        "draft=true",
       );
     return;
   }
