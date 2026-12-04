@@ -1,83 +1,22 @@
 import { test, expect } from "vitest";
-import {
-  finalizeReceipt,
-  validateReceipt,
-} from "../../../../scripts/finalize-staged-releases.mjs";
-
-const receipt = {
-  schemaVersion: 1,
-  repository: "example/repo",
-  runId: "1",
-  releaseId: "2",
-  tag: "@example/pkg@0.2.0",
-  name: "Package v0.2.0",
-  commit: "a".repeat(40),
-  package: "@example/pkg",
-  version: "0.2.0",
-  targets: [
-    {
-      alias: "npm",
-      url: "https://registry.npmjs.org",
-      tokenSource: "npm-token",
-    },
-    {
-      alias: "github",
-      url: "https://npm.pkg.github.com",
-      tokenSource: "github-token",
-      publishGithubRelease: true,
-    },
-  ],
-};
-test("only publishes the existing release after all registries confirm", async () => {
-  let count = 0;
-  const api = {
-    release: async () => ({
-      draft: true,
-      tag_name: receipt.tag,
-      name: receipt.name,
-    }),
-    commit: async () => receipt.commit,
-    publish: async (id) => {
-      expect(id).toBe("2");
-      count++;
-    },
-  };
-  expect(
-    await finalizeReceipt(
-      receipt,
-      api,
-      async (_, t) => t.alias === "github",
-      false,
-    ),
-  ).toBe("awaiting registry publication");
-  expect(await finalizeReceipt(receipt, api, async () => true, true)).toBe(
-    "ready (preview)",
-  );
-  expect(count).toBe(0);
-  expect(await finalizeReceipt(receipt, api, async () => true, false)).toBe(
-    "published",
-  );
-  expect(count).toBe(1);
-  await expect(
-    finalizeReceipt(
-      receipt,
-      { ...api, commit: async () => "changed" },
-      async () => true,
-      false,
-    ),
-  ).rejects.toThrow();
+import { finalizeRelease, readPublication, writePublication } from "../../../../scripts/finalize-staged-releases.mjs";
+const info={schemaVersion:1,tag:"@example/pkg@0.2.0",commit:"a".repeat(40),package:"@example/pkg",version:"0.2.0",targets:[{alias:"npm",url:"https://registry.npmjs.org",tokenSource:"npm-token"},{alias:"github",url:"https://npm.pkg.github.com",tokenSource:"github-token",publishGithubRelease:true}]};
+const release={id:2,tag_name:info.tag,name:"Package v0.2.0",draft:true,body:writePublication("Curated notes",info),assets:[{id:3,name:"example-pkg-0.2.0.tgz",state:"uploaded",digest:"sha256:test"}]};
+test("release metadata preserves curated notes and is idempotent",()=>{
+  expect(readPublication(release.body)).toEqual(info);
+  expect(release.body.startsWith("Curated notes")).toBe(true);
+  expect(writePublication(release.body,info)).toBe(release.body);
+  expect(()=>writePublication(release.body,{...info,commit:"b".repeat(40)})).toThrow();
 });
-test("rejects mismatched receipts and unsafe credential destinations", () => {
-  expect(validateReceipt(receipt, "example/repo", 1)).toBe(receipt);
-  expect(() => validateReceipt(receipt, "other/repo", 1)).toThrow();
-  expect(() =>
-    validateReceipt(
-      {
-        ...receipt,
-        targets: [{ ...receipt.targets[1], url: "https://example.org" }],
-      },
-      "example/repo",
-      1,
-    ),
-  ).toThrow();
+test("finalizes only marked drafts with canonical archives and all registries verified",async()=>{
+  let count=0;
+  const api={release:async()=>release,commit:async()=>info.commit,archive:async()=>({}),publish:async id=>{expect(id).toBe(2);count++;}};
+  expect(await finalizeRelease({...release,body:"Unprepared candidate"},api,async()=>true,false)).toBe("skipped");
+  expect(await finalizeRelease(release,api,async(_,t)=>t.alias==="github",false)).toBe("awaiting registry publication");
+  expect(await finalizeRelease(release,api,async()=>true,true)).toBe("ready (preview)");
+  expect(count).toBe(0);
+  expect(await finalizeRelease(release,api,async()=>true,false)).toBe("published");
+  expect(count).toBe(1);
+  await expect(finalizeRelease({...release,assets:[]},api,async()=>true,false)).rejects.toThrow();
+  await expect(finalizeRelease(release,{...api,commit:async()=>"changed"},async()=>true,false)).rejects.toThrow();
 });

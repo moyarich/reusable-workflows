@@ -6,10 +6,6 @@ on:
       dry-run:
         type: boolean
         default: true
-      publish-workflow:
-        description: Trusted publication caller filename
-        type: string
-        default: publish-npm.yml
     secrets:
       npm-token:
         required: false
@@ -23,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      actions: read
       contents: write
       packages: read
     concurrency:
@@ -46,6 +41,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NPM_TOKEN: ${{ secrets.npm-token }}
           CUSTOM_REGISTRY_TOKEN: ${{ secrets.custom-registry-token }}
-          PUBLISH_WORKFLOW: ${{ inputs.publish-workflow }}
           DRY_RUN: ${{ inputs.dry-run }}
         run: node scripts/finalize-staged-releases.mjs
