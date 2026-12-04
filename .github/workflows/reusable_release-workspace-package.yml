@@ -106,6 +106,7 @@ jobs:
         with:
           node-version: "24"
       - name: Checkout version-matched reusable workflow actions
+        if: ${{ inputs.selection-source == 'manual' }}
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
@@ -115,6 +116,7 @@ jobs:
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
+        if: ${{ inputs.selection-source == 'manual' }}
         id: workspace-tools
         uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
@@ -137,6 +139,7 @@ jobs:
           import { execFileSync } from 'node:child_process';
           const e = process.env;
           const packages = JSON.parse(e.DISCOVERED).included;
+          if (!Array.isArray(packages)) throw Error('Invalid package inventory');
           const releases = JSON.parse(readFileSync(e.RUNNER_TEMP + '/package-releases.json', 'utf8')).flat();
           const selected = [];
           for (const p of packages) {
@@ -149,6 +152,8 @@ jobs:
             if (!drafts.length) continue;
             if (drafts.length !== 1 || matches.length !== 1 || !matches[0].draft) throw Error('Ambiguous or stale draft for ' + p.name + '; expected ' + tag);
             const release = matches[0];
+            if (!Number.isSafeInteger(release.id) || release.id <= 0) throw Error('Invalid draft identity: ' + tag);
+            if (release.target_commitish !== e.GITHUB_REF_NAME && release.target_commitish !== e.GITHUB_SHA) throw Error('Draft targets another branch or revision: ' + tag);
             selected.push({ name: p.name, directory: p.directory, version: manifest.version, major: Number(manifest.version.split('.')[0]), releaseId: String(release.id), releaseTag: tag });
           }
           if (!selected.length && e.SELECTOR !== 'all') throw Error('No matching draft for ' + e.SELECTOR);
@@ -283,6 +288,7 @@ jobs:
           VALIDATE_STATUS: ${{ needs.gate.result }}
           RELEASE_STATUS: ${{ needs.release.result }}
           REQUESTED_PACKAGE: ${{ inputs.package }}
+          SELECTION_SOURCE: ${{ inputs.selection-source }}
           VERSION_MODE: ${{ inputs.version-mode }}
           VERSION_BUMP: ${{ inputs.version-bump }}
           DRY_RUN: ${{ inputs.dry-run }}
@@ -296,6 +302,7 @@ jobs:
             echo "| --- | --- |"
             printf '| Repository | `%s` |\n' "$GITHUB_REPOSITORY"
             printf '| Requested packages | `%s` |\n' "$REQUESTED_PACKAGE"
+            printf '| Selection source | `%s` |\n' "$SELECTION_SOURCE"
             printf '| Version mode | `%s` |\n' "$VERSION_MODE"
             printf '| Version bump | `%s` |\n' "$VERSION_BUMP"
             printf '| Dry run | **%s** |\n' "$DRY_RUN"
@@ -314,8 +321,8 @@ jobs:
             echo
             echo "## Discovered packages"
             echo
-            if jq -e 'type == "array"' >/dev/null 2>&1 <<< "$DISCOVERED_JSON"; then
-              printf 'Discovered: **%s**\n\n' "$(jq 'length' <<< "$DISCOVERED_JSON")"
+            if jq -e '.included | type == "array"' >/dev/null 2>&1 <<< "$DISCOVERED_JSON"; then
+              printf 'Discovered: **%s**\n\n' "$(jq '.included | length' <<< "$DISCOVERED_JSON")"
             else
               echo "Discovery did not return a package inventory."
             fi
@@ -351,6 +358,8 @@ jobs:
             echo
             if [[ "$DISCOVER_STATUS" == failure || "$SELECTION_STATUS" == failure || "$SELECT_STATUS" == failure || "$PREPARE_STATUS" == failure || "$VALIDATE_STATUS" == failure || "$RELEASE_STATUS" == failure ]]; then
               echo "**Failed** — see unsuccessful jobs above; dry-run mode does not imply success."
+            elif [[ "$SELECT_STATUS" == success && "$SELECTION_SOURCE" == drafts && "$RELEASE_STATUS" == skipped ]]; then
+              echo '**No matching package drafts to release.**'
             elif [[ "$RELEASE_STATUS" == success && "$DRY_RUN" == true ]]; then
               echo "**Dry-run completed** — no release or tag mutations requested."
             elif [[ "$RELEASE_STATUS" == success ]]; then
