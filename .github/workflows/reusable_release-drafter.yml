@@ -752,15 +752,24 @@ jobs:
           target-path: ${{ inputs.package-directory }}
 
       - name: Apply reviewed versioned changelog
+        id: reviewed-notes
         if: ${{ inputs.approved-changelog }}
         env:
           VERSION: ${{ steps.identity.outputs.version }}
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           TARGET_KEY: ${{ steps.history.outputs.target-key }}
+          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
+          EXISTING_URL: ${{ steps.match.outputs.existing-url }}
+          EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
+          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry-run }}
         shell: bash
         run: |
+          set -euo pipefail
           node --input-type=module <<'NODE'
-          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync } from "node:fs";
+          import { createHash } from "node:crypto";
+          import { join } from "node:path";
           import { execFileSync } from "node:child_process";
           const e = process.env;
           if (!existsSync(e.CHANGELOG_PATH)) process.exit(0);
@@ -776,7 +785,29 @@ jobs:
           if (!notes) process.exit(0);
           const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
           const metadata = readFileSync(e.BODY_FILE, "utf8").split("\n").filter(line => /^<!-- release-draft-sync:/.test(line) && /(?:target|seed-sha|source)=/.test(line)).map(line => line.replace(/seed-sha=[^ ]+/, "seed-sha=" + head).replace(/source=[^ ]+/, "source=changelog"));
-          writeFileSync(e.BODY_FILE, [notes, ...metadata].join("\n\n") + "\n");
+          const body = [notes, ...metadata].join("\n\n") + "\n";
+          if (e.DRY_RUN !== "true" && e.EXISTING_ID && readFileSync(e.EXISTING_BODY_FILE, "utf8").trimEnd() !== body.trimEnd()) {
+            const dir = join(e.RUNNER_TEMP, "previous-release-notes");
+            mkdirSync(dir, { recursive: true });
+            copyFileSync(e.EXISTING_BODY_FILE, join(dir, "release-notes.md"));
+            writeFileSync(join(dir, "metadata.json"), JSON.stringify({
+              schemaVersion: 1,
+              repository: e.GH_REPO,
+              package: e.PACKAGE_NAME || e.TARGET_KEY,
+              version: e.VERSION,
+              tag: e.RELEASE_TAG,
+              releaseId: e.EXISTING_ID,
+              releaseUrl: e.EXISTING_URL,
+              mergeSha: head,
+              workflowRunId: e.GITHUB_RUN_ID,
+              workflowRunAttempt: e.GITHUB_RUN_ATTEMPT,
+              archivedAt: new Date().toISOString()
+            }, null, 2) + "\n");
+            const key = createHash("sha256").update(e.RELEASE_TAG).digest("hex").slice(0, 16);
+            const name = "previous-release-notes-" + key + "-" + e.GITHUB_RUN_ATTEMPT;
+            appendFileSync(e.GITHUB_OUTPUT, "backup-name=" + name + "\n");
+          }
+          writeFileSync(e.BODY_FILE, body);
           NODE
 
       - name: Check release eligibility and prepare native write
@@ -948,6 +979,15 @@ jobs:
           else
             jq -e 'length == 0' <<< "$MATCHES" >/dev/null
           fi
+
+      - name: Archive previous release notes before replacement
+        if: ${{ steps.prepare-write.outputs.eligible == 'true' && steps.reviewed-notes.outputs.backup-name != '' && !inputs.dry-run }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.reviewed-notes.outputs.backup-name }}
+          path: ${{ runner.temp }}/previous-release-notes/
+          retention-days: 90
+          if-no-files-found: error
 
       - name: Create or update draft with native Release Drafter
         id: write-native
