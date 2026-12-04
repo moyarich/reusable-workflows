@@ -88,7 +88,13 @@ export function validatePublication(info, release) {
   }
   return info;
 }
-export async function finalizeRelease(release, api, query, dryRun, report = () => {}) {
+export async function finalizeRelease(
+  release,
+  api,
+  query,
+  dryRun,
+  report = () => {},
+) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
   validatePublication(info, release);
@@ -107,24 +113,44 @@ export async function finalizeRelease(release, api, query, dryRun, report = () =
     throw Error("Expected exactly one canonical release archive");
   if (release.tag_name !== info.tag && (await api.tagExists(release.tag_name)))
     throw Error("Draft refers to a different existing Git tag");
-  const results = await Promise.all(info.targets.map(async (target) => {
-    try {
-      const result = await query(info, target, null);
-      return { target, result };
-    } catch (error) {
-      return { target, error };
-    }
-  }));
-  for (const row of results) report(row.target, row.error ? "blocked: " + row.error.message : row.result ? "available" : "pending");
+  const results = await Promise.all(
+    info.targets.map(async (target) => {
+      try {
+        const result = await query(info, target, null);
+        return { target, result };
+      } catch (error) {
+        return { target, error };
+      }
+    }),
+  );
+  for (const row of results)
+    report(
+      row.target,
+      row.error
+        ? "blocked: " + row.error.message
+        : row.result
+          ? "available"
+          : "pending",
+    );
   const required = results.filter(({ target }) => target.required !== false);
-  if (required.some(({ error }) => error)) throw required.find(({ error }) => error).error;
-  if (required.some(({ result }) => !result)) return "awaiting registry publication";
+  if (required.some(({ error }) => error))
+    throw required.find(({ error }) => error).error;
+  if (required.some(({ result }) => !result))
+    return "awaiting registry publication";
   const archive = await api.archive(assets[0], info);
   for (const row of results.filter(({ result }) => result)) {
     try {
-      const verified = row.result === true || verifyRegistryDist(row.result, archive, row.target.alias);
-      if (!verified) throw Error("Registry verification failed: " + row.target.alias);
-      report(row.target, (info.artifactType ?? "npm") === "npm" ? "checksum verified" : "version verified");
+      const verified =
+        row.result === true ||
+        verifyRegistryDist(row.result, archive, row.target.alias);
+      if (!verified)
+        throw Error("Registry verification failed: " + row.target.alias);
+      report(
+        row.target,
+        (info.artifactType ?? "npm") === "npm"
+          ? "checksum verified"
+          : "version verified",
+      );
     } catch (error) {
       report(row.target, "blocked: " + error.message);
       if (row.target.required !== false) throw error;
@@ -390,13 +416,24 @@ async function main() {
       );
       appendFileSync(
         e.GITHUB_STEP_SUMMARY,
-        "- [" + label + "](" + release.html_url + "): " + status + "\n" +
-          [...rows].map(([alias, value]) => "  - " + alias + ": " + value + "\n").join(""),
+        "- [" +
+          label +
+          "](" +
+          release.html_url +
+          "): " +
+          status +
+          "\n" +
+          [...rows]
+            .map(([alias, value]) => "  - " + alias + ": " + value + "\n")
+            .join(""),
       );
     } catch (error) {
       failed = true;
       console.error("Release " + release.id + ": " + error.message);
-      appendFileSync(e.GITHUB_STEP_SUMMARY, "- Release " + release.id + ": blocked — " + error.message + "\n");
+      appendFileSync(
+        e.GITHUB_STEP_SUMMARY,
+        "- Release " + release.id + ": blocked — " + error.message + "\n",
+      );
     }
   }
   if (failed) process.exitCode = 1;
