@@ -31,7 +31,9 @@ export function planPublishedAssetBackfill(release, filename, digest) {
     throw Error("An independently recorded SHA-256 digest is required");
   if (release.draft !== false)
     throw Error("Published asset backfill requires a published release");
-  const matches = (release.assets ?? []).filter((asset) => asset.name === filename);
+  const matches = (release.assets ?? []).filter(
+    (asset) => asset.name === filename,
+  );
   if (matches.length > 1) throw Error("Ambiguous canonical asset");
   if (matches.length === 1) {
     const asset = matches[0];
