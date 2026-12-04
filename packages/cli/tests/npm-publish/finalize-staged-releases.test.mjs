@@ -161,3 +161,13 @@ test("verifies registry dist objects and singleton arrays", () => {
   }
   expect(() => verifyRegistryDist({}, {}, "npm")).toThrow();
 });
+
+test("pending required registries defer archive download; optional failures do not block", async () => {
+  const marked = { ...release, body: writePublication("Notes", { ...info, targets: [info.targets[0], { ...info.targets[1], required: false }] }) };
+  let downloads = 0;
+  const api = { release: async () => marked, commit: async () => info.commit, archive: async () => { downloads++; return {}; }, publish: async () => {} };
+  expect(await finalizeRelease(marked, api, async () => false, false)).toBe("awaiting registry publication");
+  expect(downloads).toBe(0);
+  expect(await finalizeRelease(marked, api, async (_, target) => { if (target.required === false) throw Error("optional unavailable"); return true; }, false)).toBe("published");
+  expect(downloads).toBe(1);
+});
