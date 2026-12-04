@@ -27,6 +27,10 @@ on:
         description: Repository-relative path to generated VSIX files (empty uses generated VSIX from vsce package)
         type: string
         default: ""
+      artifact-variant:
+        description: Canonical VSIX variant, if any
+        type: string
+        default: ""
       artifact-name:
         description: Uploaded artifact name
         type: string
@@ -89,7 +93,7 @@ on:
       vsix-name:
         value: ${{ jobs.extension.outputs.vsix-name }}
       release-asset-status:
-        value: ${{ jobs.release-asset.outputs.status }}
+        value: ${{ jobs.extension.result == 'success' && 'reused' || 'unavailable' }}
   workflow_dispatch:
     inputs:
       package-directory:
@@ -198,7 +202,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: moyarich/reusable-workflows
-          ref: main
+          ref: ${{ job.workflow_sha }}
           path: .github/reusable-extension-registry-config
           persist-credentials: false
           sparse-checkout: .github/reusable-configurations/vscode-registries.yml
@@ -263,64 +267,45 @@ jobs:
             out.puts "Configuration: #{requested_file != '' && File.file?(requested_file) ? requested_file : 'bundled defaults'}"
           end
           RUBY
-      - name: Install dependencies
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.package-token || github.token }}
-          COMMAND: ${{ inputs.install-command || 'npm ci --include=optional' }}
-        run: bash -euo pipefail -c "$COMMAND"
-      - name: Validate extension
-        if: ${{ inputs.check-command != '' }}
-        env:
-          COMMAND: ${{ inputs.check-command }}
-        run: bash -euo pipefail -c "$COMMAND"
-      - name: Package VSIX
-        if: ${{ inputs.package-command != '' }}
-        env:
-          COMMAND: ${{ inputs.package-command }}
-        run: bash -euo pipefail -c "$COMMAND"
-      - name: Package extension with vsce
-        if: ${{ inputs.artifact-glob == '' && inputs.package-command == '' }}
-        env:
-          DIRECTORY: ${{ inputs.package-directory }}
-          PACKAGE_ARGS: ${{ inputs.vsce-package-args }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$DIRECTORY"
-          read -r -a flags <<< "$PACKAGE_ARGS"
-          npx --yes @vscode/vsce package "${flags[@]}"
-      - name: Resolve VSIX artifact path
+      - name: Checkout shared artifact contract
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/artifact-runtime
+          sparse-checkout: scripts/release-artifact.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Download canonical VSIX
         id: vsix
         env:
-          GLOB: ${{ inputs.artifact-glob }}
+          GH_TOKEN: ${{ github.token }}
           DIRECTORY: ${{ inputs.package-directory }}
-          ARTIFACT_NAME: ${{ inputs.artifact-name }}
-        shell: bash
-        run: |
-          if [ -z "$GLOB" ]; then
-            echo "glob=$DIRECTORY/*.vsix" >> "$GITHUB_OUTPUT"
-          else
-            echo "glob=$GLOB" >> "$GITHUB_OUTPUT"
-          fi
-          echo "name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
-      - name: Verify VSIX output
-        env:
-          GLOB: ${{ steps.vsix.outputs.glob }}
+          VERSION: ${{ steps.identity.outputs.version }}
+          REQUESTED_TAG: ${{ inputs.release-tag }}
+          TAG_PREFIX: ${{ inputs.release-tag-prefix }}
+          VARIANT: ${{ inputs.artifact-variant }}
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob globstar
-          files=( $GLOB )
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No VSIX files matched $GLOB"
-            exit 1
-          fi
-          for file in "${files[@]}"; do
-            [ -f "$file" ] && [ -s "$file" ] || { echo "::error::Empty or invalid VSIX: $file"; exit 1; }
-            [[ "$file" == *.vsix ]] || { echo "::error::Expected .vsix artifact: $file"; exit 1; }
-          done
-          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one VSIX, found ${#files[@]}"; exit 1; }
-          printf 'Validated %s VSIX file(s)\n' "${#files[@]}"
+          TYPE=vscode
+          NAME="$(jq -er '.publisher + "." + .name' "$DIRECTORY/package.json")"
+          TAG="${REQUESTED_TAG:-${TAG_PREFIX:-v}$VERSION}"
+          commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
+          manifest="${DIRECTORY%/}/package.json"
+          manifest="${manifest#./}"
+          git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION" '(.publisher+"."+ .name)==$name and .version==$version' >/dev/null
+          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/scripts/release-artifact.mjs"
+          filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]|select(length==1)|.[0]')"
+          asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
+          digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
+          mkdir -p "$RUNNER_TEMP/canonical-extension"
+          file="$RUNNER_TEMP/canonical-extension/$filename"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
+          node "$contract" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "$digest"
+          echo "glob=$file" >> "$GITHUB_OUTPUT"
+          echo "name=$filename" >> "$GITHUB_OUTPUT"
       - name: Upload validated VSIX
         uses: actions/upload-artifact@v7
         with:
@@ -350,17 +335,16 @@ jobs:
           STATUS: ${{ job.status }}
           RELEASE_TAG: ${{ inputs.release-tag }}
           TAG_PREFIX: ${{ inputs.release-tag-prefix }}
-          ATTACH_RELEASE_ASSET: ${{ inputs.attach-release-asset }}
         shell: bash
         run: |
           set -euo pipefail
           {
-            echo "## VS Code extension · Packaging"
+            echo "## VS Code extension · Canonical artifact"
             echo
             if [[ "$STATUS" == success ]]; then
-              echo "✅ **Packaging and validation succeeded**"
+              echo "✅ **Canonical artifact validation succeeded**"
             else
-              echo "❌ **Packaging or validation failed** — no extension was published by this job."
+              echo "❌ **Canonical artifact validation failed** — no extension was published by this job."
             fi
             echo
             echo "| Setting | Value |"
@@ -371,14 +355,14 @@ jobs:
             printf '| Registry targets | %s |\n' "${REGISTRY:-not resolved}"
             printf '| Mode | %s |\n' "$([[ "$DRY_RUN" == true ]] && echo 'Dry run (no publishing)' || echo 'Live publishing requested')"
             printf '| VSIX path | `%s` |\n' "${VSIX:-not generated}"
-            printf '| Release asset | %s |\n' "$([[ "$DRY_RUN" == true ]] && echo 'Not attached (dry run)' || [[ "$ATTACH_RELEASE_ASSET" == true ]] && echo 'Requested after successful publishing' || echo 'Disabled')"
+            echo "| Release asset | Existing canonical VSIX |"
             printf '| Release tag | `%s` |\n' "${RELEASE_TAG:-${TAG_PREFIX}${VERSION:-<version>}}"
             echo
             if [[ "$STATUS" != success ]]; then
               echo "### Troubleshooting"
               echo
               echo 'Check the first failed step above. The selected directory must contain a real VS Code extension manifest (`publisher`, `engines.vscode`, and an unscoped extension `name`).'
-              echo 'For custom packaging, set `package-command` and `artifact-glob` to produce exactly one .vsix.'
+              echo 'Run Release / Package Assets to create the canonical VSIX.'
               echo
             elif [[ "$DRY_RUN" == true ]]; then
               echo "### Next step"
@@ -429,7 +413,7 @@ jobs:
   outcome:
     name: "job: Aggregate extension publishing"
     if: ${{ always() && needs.extension.result == 'success' }}
-    needs: [extension, publish, release-asset]
+    needs: [extension, publish]
     runs-on: ubuntu-latest
     outputs:
       publish-status: ${{ steps.aggregate.outputs.status }}
@@ -439,15 +423,14 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry-run }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
-          RELEASE_ASSET_RESULT: ${{ needs.release-asset.result }}
           ATTACH_RELEASE_ASSET: ${{ inputs.attach-release-asset }}
         shell: bash
         run: |
           set -euo pipefail
           if [ "$DRY_RUN" = true ]; then
             echo "status=validated" >> "$GITHUB_OUTPUT"
-            echo "VSIX packaged and validated (dry run; no registry publication)." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$PUBLISH_RESULT" = success ] && { [ "$ATTACH_RELEASE_ASSET" != true ] || [ "$RELEASE_ASSET_RESULT" = success ]; }; then
+            echo "Canonical VSIX validated (dry run; no registry publication)." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$PUBLISH_RESULT" = success ]; then
             echo "status=published" >> "$GITHUB_OUTPUT"
             echo "VSIX published to configured registries." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -455,55 +438,3 @@ jobs:
             exit 1
           fi
 
-  release-asset:
-    name: "job: Attach VSIX to existing GitHub Release"
-    needs: [extension, publish]
-    if: ${{ !inputs.dry-run && inputs.attach-release-asset && needs.extension.result == 'success' && needs.publish.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    outputs:
-      status: ${{ steps.attach.outputs.status }}
-    steps:
-      - name: Download packaged VSIX
-        uses: actions/download-artifact@v8
-        with:
-          name: ${{ inputs.artifact-name || 'open-vsx-vsix' }}
-          path: ${{ runner.temp }}/vsix
-      - name: Attach VSIX asset to existing release
-        id: attach
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          REQUESTED_TAG: ${{ inputs.release-tag }}
-          TAG_PREFIX: ${{ inputs.release-tag-prefix }}
-          VERSION: ${{ needs.extension.outputs.extension-version }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag="${REQUESTED_TAG:-${TAG_PREFIX}${VERSION}}"
-          mapfile -d '' -t files < <(find "$RUNNER_TEMP/vsix" -type f -name '*.vsix' -print0)
-          if [ "${#files[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one packaged VSIX"
-            exit 1
-          fi
-          # Find drafts as well as published releases by tag.
-          release="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-            jq -c --arg tag "$tag" '[.[][] | select(.tag_name == $tag)] | first // empty')"
-          if [ -z "$release" ]; then
-            echo "::error::No GitHub Release (draft or published) exists for $tag"
-            exit 1
-          fi
-          filename="$(basename "${files[0]}")"
-          if jq -e --arg name "$filename" '.assets[]? | select(.name == $name)' <<< "$release" >/dev/null; then
-            echo "::warning title=VSIX already attached::$filename already exists on release $tag"
-            echo "status=already-attached" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$(jq -r '.immutable // false' <<< "$release")" = true ]; then
-            echo "::error::Release $tag is immutable; attach VSIX before finalizing the release"
-            exit 1
-          fi
-          gh release upload "$tag" "${files[0]}" --repo "$GH_REPO"
-          echo "status=attached" >> "$GITHUB_OUTPUT"
-          echo "Attached `$filename` to release `$tag`." >> "$GITHUB_STEP_SUMMARY"
