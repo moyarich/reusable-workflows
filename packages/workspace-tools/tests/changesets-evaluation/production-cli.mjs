@@ -224,6 +224,92 @@ try {
     "Production CLI preview, application, lockfile and approved replay passed.",
   );
 
+  // Advanced peer ranges must remain internal edges even when the published
+  // baseline is outside the current range (as in an unpublished release draft).
+  const advancedRoot = mkdtempSync(join(tmpdir(), "workspace-advanced-peer-"));
+  try {
+    write(join(advancedRoot, "package.json"), {
+      name: "advanced-fixture",
+      private: true,
+      workspaces: ["packages/*"],
+    });
+    const coreDir = join(advancedRoot, "packages/core");
+    const uiDir = join(advancedRoot, "packages/ui");
+    mkdirSync(coreDir, { recursive: true });
+    mkdirSync(uiDir, { recursive: true });
+    write(join(coreDir, "package.json"), {
+      name: "@fixture/core",
+      version: "0.1.1",
+    });
+    write(join(uiDir, "package.json"), {
+      name: "@fixture/ui",
+      version: "0.2.0",
+      peerDependencies: { "@fixture/core": "^0.1.1" },
+    });
+    const advancedState = join(advancedRoot, "state.json");
+    write(advancedState, {
+      publishedVersions: {
+        "@fixture/core": "0.1.0",
+        "@fixture/ui": "0.1.0",
+      },
+      approvedTargets: {
+        "@fixture/core": "0.1.1",
+        "@fixture/ui": "0.2.0",
+      },
+    });
+    const advancedRun = (...args) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            cli,
+            "--package",
+            "@fixture/core",
+            "--changesets-state",
+            advancedState,
+            ...args,
+          ],
+          {
+            cwd: advancedRoot,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+            env: { ...process.env, npm_config_offline: "true" },
+          },
+        ),
+      );
+    const advanced = advancedRun();
+    assert.deepEqual(
+      Object.fromEntries(advanced.packages.map((p) => [p.name, p.version])),
+      { "@fixture/core": "0.1.1", "@fixture/ui": "0.2.0" },
+    );
+    assert.deepEqual(advanced.pending, []);
+    advancedRun("--write");
+    assert.equal(
+      JSON.parse(readFileSync(join(uiDir, "package.json"), "utf8"))
+        .peerDependencies["@fixture/core"],
+      "^0.1.1",
+    );
+    // A new target outside the actual range still propagates the peer update.
+    write(advancedState, {
+      publishedVersions: {
+        "@fixture/core": "0.1.0",
+        "@fixture/ui": "0.1.0",
+      },
+      approvedTargets: {
+        "@fixture/core": "0.2.0",
+        "@fixture/ui": "0.2.0",
+      },
+    });
+    advancedRun("--write");
+    assert.equal(
+      JSON.parse(readFileSync(join(uiDir, "package.json"), "utf8"))
+        .peerDependencies["@fixture/core"],
+      "^0.2.0",
+    );
+  } finally {
+    rmSync(advancedRoot, { recursive: true, force: true });
+  }
+
   // Test Git notes and the dedicated flag against a real package-scoped history.
   const git = (...args) =>
     execFileSync("git", args, { cwd: root, stdio: "pipe" });
