@@ -345,9 +345,10 @@ jobs:
           if [ -n "$EXISTING_DRAFT_ID" ]; then
             jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$EXISTING" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
             RELEASE_ID="$EXISTING_DRAFT_ID"
-            # Explicitly associate the selected draft with the canonical tag.
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-              -f tag_name="$RELEASE_TAG" -F draft=${{ inputs.draft }} >/dev/null
+            if [ "${{ inputs.draft }}" = false ]; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+                -f tag_name="$RELEASE_TAG" -F draft=false >/dev/null
+            fi
             UPDATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
             RELEASE_URL="$(jq -r .html_url <<< "$UPDATED")"
             STATUS="$(jq -r 'if .draft then "draft" else "published" end' <<< "$UPDATED")"
@@ -395,7 +396,7 @@ jobs:
                 -f target_commitish="${{ inputs.target-ref }}" \
                 -F draft=${{ inputs.draft }}
             )"
-            if [ "$(jq -r '.tag_name // empty' <<< "$CREATED")" != "$RELEASE_TAG" ]; then
+            if ! jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag or (.draft == true and (.tag_name | test("^untagged-[a-f0-9]+$")))' <<< "$CREATED" >/dev/null; then
               echo "::error::GitHub release creation returned an unexpected tag."
               exit 1
             fi
@@ -410,7 +411,7 @@ jobs:
           fi
 
           VERIFIED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-          jq -e --arg tag "$RELEASE_TAG" --arg id "$RELEASE_ID" '.tag_name == $tag and (.id | tostring) == $id' <<< "$VERIFIED" >/dev/null || {
+          jq -e --arg tag "$RELEASE_TAG" --arg id "$RELEASE_ID" '(.id | tostring) == $id and (.tag_name == $tag or (.draft == true and (.tag_name | test("^untagged-[a-f0-9]+$"))))' <<< "$VERIFIED" >/dev/null || {
             echo "::error::GitHub release is not associated with the canonical tag $RELEASE_TAG"
             exit 1
           }
