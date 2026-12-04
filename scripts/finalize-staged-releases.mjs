@@ -94,12 +94,18 @@ export async function finalizeRelease(
   query,
   dryRun,
   report = () => {},
+  progress = () => {},
 ) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
+  progress("Validate publication metadata");
   validatePublication(info, release);
-  if ((await api.commit(info.tag)) !== info.commit)
-    throw Error("Canonical tag changed");
+  progress("Verify canonical Git tag " + info.tag + " at " + info.commit);
+  const actualCommit = await api.commit(info.tag);
+  progress(
+    "Git tag commit: expected " + info.commit + "; resolved " + actualCommit,
+  );
+  if (actualCommit !== info.commit) throw Error("Canonical tag changed");
   const assetName = artifactName({
     type: info.artifactType ?? "npm",
     name: info.package,
@@ -113,33 +119,97 @@ export async function finalizeRelease(
     throw Error("Expected exactly one canonical release archive");
   if (release.tag_name !== info.tag && (await api.tagExists(release.tag_name)))
     throw Error("Draft refers to a different existing Git tag");
+  progress(
+    "Canonical archive located: " +
+      assetName +
+      " (asset #" +
+      assets[0].id +
+      "; size " +
+      (assets[0].size ?? "unknown") +
+      " bytes; digest " +
+      assets[0].digest +
+      ")",
+  );
   const results = await Promise.all(
     info.targets.map(async (target) => {
+      report(
+        target,
+        "checking version availability (" +
+          (target.required === false ? "optional" : "required") +
+          ")",
+      );
       try {
+        progress(
+          "Query " +
+            target.alias +
+            ": " +
+            new URL(target.url).origin +
+            " — " +
+            info.package +
+            "@" +
+            info.version +
+            " (" +
+            (target.query?.type ?? "npm") +
+            ")",
+        );
         const result = await query(info, target, null);
+        report(target, result ? "version available" : "version not available");
         return { target, result };
       } catch (error) {
+        report(target, "blocked: " + error.message);
         return { target, error };
       }
     }),
   );
-  for (const row of results)
-    report(
-      row.target,
-      row.error
-        ? "blocked: " + row.error.message
-        : row.result
-          ? "available"
-          : "pending",
-    );
   const required = results.filter(({ target }) => target.required !== false);
   if (required.some(({ error }) => error))
     throw required.find(({ error }) => error).error;
-  if (required.some(({ result }) => !result))
+  if (required.some(({ result }) => !result)) {
+    progress(
+      "Required registry version missing: " +
+        required
+          .filter(({ result }) => !result)
+          .map(({ target }) => target.alias)
+          .join(", ") +
+        "; keep draft and skip archive download",
+    );
     return "awaiting registry publication";
+  }
+  progress("Download and verify canonical archive: " + assetName);
   const archive = await api.archive(assets[0], info);
+  progress("Canonical archive digest and manifest verified");
   for (const row of results.filter(({ result }) => result)) {
     try {
+      report(
+        row.target,
+        "verifying " +
+          ((info.artifactType ?? "npm") === "npm"
+            ? "archive checksum"
+            : "published version"),
+      );
+      if ((info.artifactType ?? "npm") === "npm" && row.result !== true) {
+        const dist =
+          Array.isArray(row.result) && row.result.length === 1
+            ? row.result[0]
+            : row.result;
+        const safeDigest = (value) =>
+          typeof value === "string" &&
+          /^(?:[a-f0-9]{40}|sha512-[A-Za-z0-9+/=]+)$/.test(value)
+            ? value
+            : "missing or unsupported";
+        const field = dist?.integrity ? "integrity" : "shasum";
+        progress(
+          row.target.alias +
+            " " +
+            field +
+            ": expected " +
+            safeDigest(
+              field === "integrity" ? archive.integrity : archive.sha1,
+            ) +
+            "; registry returned " +
+            safeDigest(dist?.[field]),
+        );
+      }
       const verified =
         row.result === true ||
         verifyRegistryDist(row.result, archive, row.target.alias);
@@ -156,6 +226,7 @@ export async function finalizeRelease(
       if (row.target.required !== false) throw error;
     }
   }
+  progress("Recheck release identity and canonical tag before publication");
   const current = await api.release(release.id);
   if (!current.draft) {
     if (current.id !== release.id || current.tag_name !== info.tag)
@@ -174,8 +245,13 @@ export async function finalizeRelease(
     throw Error("Release identity or archive changed");
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
-  if (dryRun) return "ready (preview)";
+  if (dryRun) {
+    progress("Dry run: all required checks passed; no release changes made");
+    return "ready (preview)";
+  }
+  progress("Publish GitHub release #" + release.id + " using " + info.tag);
   await api.publish(release.id, info.tag);
+  progress("GitHub publication confirmed");
   return "published";
 }
 /** Verify npm view dist metadata, which may be wrapped in a singleton array. */
@@ -252,6 +328,16 @@ async function main() {
         writeFileSync(file, bytes);
         const digest =
           "sha256:" + createHash("sha256").update(bytes).digest("hex");
+        console.log(
+          "  Archive #" +
+            asset.id +
+            ": downloaded " +
+            bytes.length +
+            " bytes; expected " +
+            asset.digest +
+            "; calculated " +
+            digest,
+        );
         if (asset.digest !== digest)
           throw Error("Release archive digest mismatch");
         verifyArtifact(
@@ -390,6 +476,13 @@ async function main() {
       rmSync(directory, { recursive: true, force: true });
     }
   };
+  console.log(
+    "Discover GitHub releases in " +
+      repo +
+      " (" +
+      (e.DRY_RUN === "false" ? "live" : "dry run") +
+      ")",
+  );
   const releases = JSON.parse(
     gh(
       "api",
@@ -414,7 +507,31 @@ async function main() {
       (e.DRY_RUN === "false" ? "Publish verified releases" : "Preview only") +
       "\n",
   );
+  summary(
+    "Found " +
+      releases.length +
+      " releases: " +
+      releases.filter((r) => !r.draft).length +
+      " published; " +
+      drafts.length +
+      " drafts in scope.",
+  );
+  const counts = new Map();
   for (const release of drafts) {
+    const display = String(
+      release.name || release.tag_name || "Unnamed release",
+    ).replace(/[\r\n]/g, " ");
+    const rows = new Map();
+    let label = display;
+    console.log(
+      "Inspect release #" +
+        release.id +
+        ": " +
+        display +
+        " (" +
+        release.assets.length +
+        " assets)",
+    );
     try {
       const info = readPublication(release.body);
       if (!info) {
@@ -425,25 +542,45 @@ async function main() {
         summary(
           "- Release #" +
             release.id +
-            ": skipped — " +
+            " (" +
+            display +
+            "): skipped — " +
             (duplicate
               ? "version already published (duplicate draft)"
-              : "no publication metadata"),
+              : "no publication metadata; " +
+                release.assets.length +
+                " assets; registry destinations unknown; no registry query performed"),
         );
         continue;
       }
       eligible++;
-      const label = info.package + "@" + info.version;
-      const rows = new Map();
+      label = info.package + "@" + info.version;
+      console.log(
+        "Staged release: " +
+          label +
+          " (#" +
+          release.id +
+          "); canonical tag " +
+          info.tag +
+          "; required registries " +
+          info.targets
+            .filter((t) => t.required !== false)
+            .map((t) => t.alias)
+            .join(", "),
+      );
       const status = await finalizeRelease(
         release,
         api,
         query,
         e.DRY_RUN !== "false",
-        (target, status) => rows.set(target.alias, status),
+        (target, status) => {
+          rows.set(target.alias, status);
+          console.log("  [" + target.alias + "] " + status);
+        },
+        (message) => console.log("  " + message),
       );
-      appendFileSync(
-        e.GITHUB_STEP_SUMMARY,
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+      summary(
         "- [" +
           label +
           "](" +
@@ -457,10 +594,19 @@ async function main() {
       );
     } catch (error) {
       failed = true;
+      counts.set("blocked", (counts.get("blocked") ?? 0) + 1);
       console.error("Release " + release.id + ": " + error.message);
-      appendFileSync(
-        e.GITHUB_STEP_SUMMARY,
-        "- Release " + release.id + ": blocked — " + error.message + "\n",
+      summary(
+        "- " +
+          label +
+          " (#" +
+          release.id +
+          "): blocked — " +
+          error.message +
+          "\n" +
+          [...rows]
+            .map(([alias, value]) => "  - " + alias + ": " + value)
+            .join("\n"),
       );
     }
   }
@@ -473,6 +619,7 @@ async function main() {
       skipped +
       ".",
   );
+  for (const [status, count] of counts) summary("- " + status + ": " + count);
   if (!eligible && !failed)
     summary("No staged releases require registry verification.");
   if (e.RELEASE_ID && !drafts.length) {
