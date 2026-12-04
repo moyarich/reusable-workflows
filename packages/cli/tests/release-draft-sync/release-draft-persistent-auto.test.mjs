@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 const workflow = readFileSync(
   new URL(
@@ -23,6 +23,16 @@ const release = (version, draft = true, target = "main") => ({
 function select(version, releases) {
   const root = mkdtempSync(join(tmpdir(), "persistent-draft-"));
   try {
+    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    git("init");
+    git("-c", "user.name=CI", "-c", "user.email=ci@example.com", "commit", "--allow-empty", "-m", "release");
+    const commit = git("rev-parse", "HEAD");
+    releases = releases.map(r => {
+      if (!r.staged) return r;
+      git("tag", r.tag_name);
+      const info = { schemaVersion: 1, tag: r.tag_name, version: r.tag_name.split("@").at(-1), commit };
+      return { ...r, body: `<!-- release-publication:v1 ${Buffer.from(JSON.stringify(info)).toString("base64")} -->` };
+    });
     writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "output"), "");
@@ -37,6 +47,7 @@ function select(version, releases) {
           TAG_PREFIX: "@example/pkg@",
           TARGET_PATH: ".",
           TARGET_BRANCH: "main",
+          BUMP: "patch",
           RELEASES_FILE: join(root, "releases.json"),
           GITHUB_OUTPUT: join(root, "output"),
         },
@@ -75,4 +86,24 @@ test("ambiguous candidates and other target branches fail closed", () => {
     0,
   );
   expect(select("0.1.1", [release("0.1.1", true, "other")]).status).not.toBe(0);
+});
+
+test("staged release is the baseline and the next ordinary draft stays editable", () => {
+  const staged = { ...release("0.2.0"), staged: true };
+  const fresh = select("0.2.0", [release("0.1.0", false), staged]);
+  expect(fresh.status).toBe(0);
+  expect(fresh.output).toMatch(/baseline-tag=@example\/pkg@0\.2\.0/);
+  expect(fresh.output).toMatch(/baseline-sha=[a-f0-9]{40}/);
+  expect(fresh.output).toMatch(/version=0\.2\.1$/);
+  const existing = select("0.2.0", [staged, release("0.3.0")]);
+  expect(existing.status).toBe(0);
+  expect(existing.output).toMatch(/version=0\.3\.0$/);
+});
+test("a newer published version supersedes an older staged release", () => {
+  const result = select("0.3.0", [
+    { ...release("0.2.0"), staged: true },
+    release("0.3.0", false),
+    release("0.3.1"),
+  ]);
+  expect(result).toEqual({ status: 0, output: "version=0.3.1" });
 });
