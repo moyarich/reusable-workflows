@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mkdtempSync,
   mkdirSync,
+  copyFileSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -33,6 +34,15 @@ const draft = {
 function select(releases, selector = "all") {
   const cwd = mkdtempSync(join(tmpdir(), "draft-release-selection-"));
   try {
+    const runtime = join(cwd, ".github/reusable-workflows-runtime/scripts");
+    mkdirSync(runtime, { recursive: true });
+    copyFileSync(
+      new URL(
+        "../../../../scripts/find-canonical-release.mjs",
+        import.meta.url,
+      ),
+      join(runtime, "find-canonical-release.mjs"),
+    );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(
       "git",
@@ -120,6 +130,18 @@ describe("existing package draft selection", () => {
       },
     ]);
   });
+  it("selects a draft by canonical identity metadata instead of its temporary tag", () => {
+    const actual = select([
+      {
+        ...draft,
+        tag_name: "opaque-draft-identity",
+        body: "<!-- release-draft-sync:v2\ntag=@example/ui@0.2.0\n-->",
+      },
+    ]);
+    expect(actual.result.status, actual.result.stderr).toBe(0);
+    expect(actual.matrix.include).toHaveLength(1);
+    expect(actual.matrix.include[0].releaseId).toBe("42");
+  });
   it("does not invent releases when there are no matching drafts", () => {
     expect(select([]).matrix.include).toEqual([]);
     expect(select([draft], "packages/core").matrix.include).toEqual([]);
@@ -135,8 +157,12 @@ describe("existing package draft selection", () => {
   });
   it("skips staged drafts even when the manifest still matches", () => {
     expect(
-      select([{ ...draft, body: "<!-- release-publication:v1 metadata -->" }])
-        .matrix.include,
+      select([
+        {
+          ...draft,
+          body: `<!-- release-publication:v1 ${Buffer.from(JSON.stringify({ schemaVersion: 1, tag: draft.tag_name, package: "@example/ui", version: "0.2.0" })).toString("base64")} -->`,
+        },
+      ]).matrix.include,
     ).toEqual([]);
   });
   it("rejects duplicate or different-branch drafts", () => {

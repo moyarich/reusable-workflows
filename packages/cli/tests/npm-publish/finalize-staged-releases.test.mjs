@@ -3,6 +3,7 @@ import {
   finalizeRelease,
   readPublication,
   writePublication,
+  verifyRegistryDist,
 } from "../../../../scripts/finalize-staged-releases.mjs";
 const info = {
   schemaVersion: 1,
@@ -52,8 +53,9 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     release: async () => release,
     commit: async () => info.commit,
     archive: async () => ({}),
-    publish: async (id) => {
+    publish: async (id, tag) => {
       expect(id).toBe(2);
+      expect(tag).toBe(info.tag);
       count++;
     },
   };
@@ -92,4 +94,106 @@ test("finalizes only marked drafts with canonical archives and all registries ve
       false,
     ),
   ).rejects.toThrow();
+});
+
+test("temporary GitHub draft tags retain canonical publication identity", async () => {
+  const draft = { ...release, tag_name: "opaque-draft-identity" };
+  const published = [];
+  const api = {
+    release: async () => draft,
+    tagExists: async (tag) => tag === "v9.9.9",
+    commit: async () => info.commit,
+    archive: async () => ({}),
+    publish: async (id, tag) => published.push({ id, tag }),
+  };
+  expect(await finalizeRelease(draft, api, async () => true, true)).toBe(
+    "ready (preview)",
+  );
+  expect(published).toEqual([]);
+  expect(await finalizeRelease(draft, api, async () => false, false)).toBe(
+    "awaiting registry publication",
+  );
+  expect(await finalizeRelease(draft, api, async () => true, false)).toBe(
+    "published",
+  );
+  expect(published).toEqual([{ id: draft.id, tag: info.tag }]);
+  await expect(
+    finalizeRelease(
+      { ...draft, tag_name: "v9.9.9" },
+      api,
+      async () => true,
+      false,
+    ),
+  ).rejects.toThrow("Draft refers to a different existing Git tag");
+  await expect(
+    finalizeRelease(
+      draft,
+      { ...api, commit: async () => "changed" },
+      async () => true,
+      false,
+    ),
+  ).rejects.toThrow("Canonical tag changed");
+});
+
+test("verifies registry dist objects and singleton arrays", () => {
+  const archive = {
+    sha1: "70847a21b9195cf425136190161d13af20e8c541",
+    integrity:
+      "sha512-RFQE91JqIisvNVUxfMTL00P7Eca7qP6WtpvXUEqU/76bkmRGcY7CKGL5HOdpau+u2WmzpkVgqMHGKKeHYXO/hA==",
+  };
+  const dist = { shasum: archive.sha1, integrity: archive.integrity };
+  expect(verifyRegistryDist(dist, archive, "npm")).toBe(true);
+  expect(verifyRegistryDist([dist], archive, "npm")).toBe(true);
+  expect(
+    verifyRegistryDist([{ shasum: archive.sha1 }], archive, "github"),
+  ).toBe(true);
+  for (const value of [
+    [],
+    [dist, dist],
+    [null],
+    [[dist]],
+    {},
+    null,
+    { shasum: "wrong" },
+    { ...dist, integrity: "wrong" },
+  ]) {
+    expect(() => verifyRegistryDist(value, archive, "npm")).toThrow();
+  }
+  expect(() => verifyRegistryDist({}, {}, "npm")).toThrow();
+});
+
+test("pending required registries defer archive download; optional failures do not block", async () => {
+  const marked = {
+    ...release,
+    body: writePublication("Notes", {
+      ...info,
+      targets: [info.targets[0], { ...info.targets[1], required: false }],
+    }),
+  };
+  let downloads = 0;
+  const api = {
+    release: async () => marked,
+    commit: async () => info.commit,
+    archive: async () => {
+      downloads++;
+      return {};
+    },
+    publish: async () => {},
+  };
+  expect(await finalizeRelease(marked, api, async () => false, false)).toBe(
+    "awaiting registry publication",
+  );
+  expect(downloads).toBe(0);
+  expect(
+    await finalizeRelease(
+      marked,
+      api,
+      async (_, target) => {
+        if (target.required === false) throw Error("optional unavailable");
+        return true;
+      },
+      false,
+    ),
+  ).toBe("published");
+  expect(downloads).toBe(1);
 });

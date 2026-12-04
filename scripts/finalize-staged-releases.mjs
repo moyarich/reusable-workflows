@@ -42,7 +42,7 @@ export function validatePublication(info, release) {
   });
   if (
     info.schemaVersion !== 1 ||
-    info.tag !== release.tag_name ||
+    (release.draft !== true && release.tag_name !== info.tag) ||
     !/^[a-f0-9]{40}$/.test(info.commit) ||
     !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(info.package) ||
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
@@ -69,6 +69,7 @@ export function validatePublication(info, release) {
       url.hash ||
       !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(t.alias) ||
       aliases.has(t.alias) ||
+      (t.required !== undefined && typeof t.required !== "boolean") ||
       (type === "npm" &&
         (!["npm-token", "github-token", "custom-registry-token"].includes(
           t.tokenSource,
@@ -87,7 +88,13 @@ export function validatePublication(info, release) {
   }
   return info;
 }
-export async function finalizeRelease(release, api, query, dryRun) {
+export async function finalizeRelease(
+  release,
+  api,
+  query,
+  dryRun,
+  report = () => {},
+) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
   validatePublication(info, release);
@@ -104,14 +111,59 @@ export async function finalizeRelease(release, api, query, dryRun) {
   );
   if (assets.length !== 1)
     throw Error("Expected exactly one canonical release archive");
-  const archive = await api.archive(assets[0], info);
-  const checks = await Promise.all(
-    info.targets.map((t) => query(info, t, archive)),
+  if (release.tag_name !== info.tag && (await api.tagExists(release.tag_name)))
+    throw Error("Draft refers to a different existing Git tag");
+  const results = await Promise.all(
+    info.targets.map(async (target) => {
+      try {
+        const result = await query(info, target, null);
+        return { target, result };
+      } catch (error) {
+        return { target, error };
+      }
+    }),
   );
-  if (!checks.every(Boolean)) return "awaiting registry publication";
+  for (const row of results)
+    report(
+      row.target,
+      row.error
+        ? "blocked: " + row.error.message
+        : row.result
+          ? "available"
+          : "pending",
+    );
+  const required = results.filter(({ target }) => target.required !== false);
+  if (required.some(({ error }) => error))
+    throw required.find(({ error }) => error).error;
+  if (required.some(({ result }) => !result))
+    return "awaiting registry publication";
+  const archive = await api.archive(assets[0], info);
+  for (const row of results.filter(({ result }) => result)) {
+    try {
+      const verified =
+        row.result === true ||
+        verifyRegistryDist(row.result, archive, row.target.alias);
+      if (!verified)
+        throw Error("Registry verification failed: " + row.target.alias);
+      report(
+        row.target,
+        (info.artifactType ?? "npm") === "npm"
+          ? "checksum verified"
+          : "version verified",
+      );
+    } catch (error) {
+      report(row.target, "blocked: " + error.message);
+      if (row.target.required !== false) throw error;
+    }
+  }
   const current = await api.release(release.id);
-  if (!current.draft) return "already published";
+  if (!current.draft) {
+    if (current.id !== release.id || current.tag_name !== info.tag)
+      throw Error("Published release identity changed");
+    return "already published";
+  }
   if (
+    current.id !== release.id ||
     current.tag_name !== release.tag_name ||
     current.name !== release.name ||
     JSON.stringify(readPublication(current.body)) !== JSON.stringify(info) ||
@@ -123,9 +175,30 @@ export async function finalizeRelease(release, api, query, dryRun) {
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
   if (dryRun) return "ready (preview)";
-  await api.publish(release.id);
+  await api.publish(release.id, info.tag);
   return "published";
 }
+/** Verify npm view dist metadata, which may be wrapped in a singleton array. */
+export function verifyRegistryDist(dist, archive, alias) {
+  if (Array.isArray(dist)) {
+    if (dist.length !== 1) throw Error("Ambiguous registry response: " + alias);
+    dist = dist[0];
+  }
+  if (
+    !dist ||
+    typeof dist !== "object" ||
+    Array.isArray(dist) ||
+    (dist.integrity
+      ? typeof dist.integrity !== "string" ||
+        dist.integrity !== archive.integrity
+      : typeof dist.shasum !== "string" ||
+        !dist.shasum ||
+        dist.shasum !== archive.sha1)
+  )
+    throw Error("Published artifact differs or checksum unavailable: " + alias);
+  return true;
+}
+
 async function main() {
   const e = process.env,
     repo = e.GITHUB_REPOSITORY;
@@ -136,7 +209,17 @@ async function main() {
     release: (id) => get("repos/" + repo + "/releases/" + id),
     commit: (tag) =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
-    publish: (id) => {
+    tagExists: (tag) => {
+      if (!tag) return false;
+      try {
+        get("repos/" + repo + "/git/ref/tags/" + encodeURIComponent(tag));
+        return true;
+      } catch (error) {
+        if (/HTTP 404/.test(String(error.stderr))) return false;
+        throw error;
+      }
+    },
+    publish: (id, tag) => {
       const result = JSON.parse(
         gh(
           "api",
@@ -145,9 +228,11 @@ async function main() {
           "repos/" + repo + "/releases/" + id,
           "-F",
           "draft=false",
+          "-f",
+          "tag_name=" + tag,
         ),
       );
-      if (result.draft !== false)
+      if (result.draft !== false || result.tag_name !== tag)
         throw Error("Release publication not confirmed");
     },
     archive: (asset, info) => {
@@ -191,7 +276,7 @@ async function main() {
   };
   if (process.argv[2] === "mark") {
     const release = api.release(e.RELEASE_ID);
-    if (!release.draft || release.tag_name !== e.RELEASE_TAG)
+    if (!release.draft || String(release.id) !== e.RELEASE_ID)
       throw Error("Release identity changed");
     const info = validatePublication(
       {
@@ -209,6 +294,20 @@ async function main() {
     );
     if (api.commit(info.tag) !== info.commit)
       throw Error("Canonical tag changed");
+    if (release.tag_name !== info.tag && api.tagExists(release.tag_name))
+      throw Error("Draft refers to a different existing Git tag");
+    const expectedAsset = artifactName({
+      type: info.artifactType ?? "npm",
+      name: info.package,
+      version: info.version,
+      variant: info.variant,
+    });
+    const assets = release.assets.filter(
+      (a) => a.name === expectedAsset && a.state === "uploaded",
+    );
+    if (assets.length !== 1)
+      throw Error("Expected exactly one canonical release archive");
+    await api.archive(assets[0], info);
     const body = writePublication(release.body ?? "", info);
     if (body !== release.body)
       gh(
@@ -218,6 +317,8 @@ async function main() {
         "repos/" + repo + "/releases/" + release.id,
         "-f",
         "body=" + body,
+        "-F",
+        "draft=true",
       );
     return;
   }
@@ -283,16 +384,8 @@ async function main() {
         if (/E404|404 Not Found/.test(String(error.stderr))) return false;
         throw Error("Registry query failed: " + t.alias);
       }
-      if (
-        !dist ||
-        (dist.integrity
-          ? dist.integrity !== archive.integrity
-          : dist.shasum !== archive.sha1)
-      )
-        throw Error(
-          "Published artifact differs or checksum unavailable: " + t.alias,
-        );
-      return true;
+      if (Array.isArray(dist) && dist.length === 0) return false;
+      return archive ? verifyRegistryDist(dist, archive, t.alias) : dist;
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -310,19 +403,37 @@ async function main() {
     (r) => r.draft && (!e.RELEASE_ID || String(r.id) === e.RELEASE_ID),
   )) {
     try {
+      const info = readPublication(release.body);
+      if (!info) continue;
+      const label = info.package + "@" + info.version;
+      const rows = new Map();
       const status = await finalizeRelease(
         release,
         api,
         query,
         e.DRY_RUN !== "false",
+        (target, status) => rows.set(target.alias, status),
       );
       appendFileSync(
         e.GITHUB_STEP_SUMMARY,
-        "- " + release.tag_name + ": " + status + "\n",
+        "- [" +
+          label +
+          "](" +
+          release.html_url +
+          "): " +
+          status +
+          "\n" +
+          [...rows]
+            .map(([alias, value]) => "  - " + alias + ": " + value + "\n")
+            .join(""),
       );
     } catch (error) {
       failed = true;
-      console.error(release.tag_name + ": " + error.message);
+      console.error("Release " + release.id + ": " + error.message);
+      appendFileSync(
+        e.GITHUB_STEP_SUMMARY,
+        "- Release " + release.id + ": blocked — " + error.message + "\n",
+      );
     }
   }
   if (failed) process.exitCode = 1;

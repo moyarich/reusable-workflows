@@ -120,7 +120,9 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime
           persist-credentials: false
-          sparse-checkout: actions
+          sparse-checkout: |
+            actions
+            scripts/find-canonical-release.mjs
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         if: ${{ inputs.selection-source == 'manual' }}
@@ -144,6 +146,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
+          import { findCanonicalRelease } from './.github/reusable-workflows-runtime/scripts/find-canonical-release.mjs';
           const e = process.env;
           const packages = JSON.parse(e.DISCOVERED).included;
           if (!Array.isArray(packages)) throw Error('Invalid package inventory');
@@ -155,12 +158,8 @@ jobs:
             if (manifest.name !== p.name || manifest.private) throw Error('Package identity changed: ' + p.name);
             if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(manifest.version)) throw Error('Invalid manifest version: ' + p.name);
             const tag = p.name + '@' + manifest.version;
-            const drafts = releases.filter(r => r.draft && !(r.body || '').includes('<!-- release-publication:v1 ') && r.tag_name.startsWith(p.name + '@'));
-            const matches = releases.filter(r => r.tag_name === tag);
-            if (!drafts.length) continue;
-            if (!drafts.some(r => r.tag_name === tag)) continue;
-            if (matches.length !== 1 || !matches[0].draft) throw Error('Ambiguous or stale draft for ' + p.name + '; expected ' + tag);
-            const release = matches[0];
+            const release = findCanonicalRelease(releases, tag);
+            if (!release?.draft || (release.body || "").includes("<!-- release-publication:v1 ")) continue;
             if (!Number.isSafeInteger(release.id) || release.id <= 0) throw Error('Invalid draft identity: ' + tag);
             let targetSha = e.GITHUB_SHA;
             try { targetSha = execFileSync('git', ['rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}'], {encoding:'utf8', stdio:['ignore','pipe','ignore']}).trim(); } catch {}
@@ -276,6 +275,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Checkout shared release lookup
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/release-runtime
+          sparse-checkout: scripts/find-canonical-release.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Resolve canonical release source
         id: source
         env:
@@ -287,7 +295,8 @@ jobs:
             test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit"
           fi
           releases="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          id="$(jq -r --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | if length > 1 then error("duplicate release") else .[0].id // empty end' <<< "$releases")"
+          release="$(node .github/release-runtime/scripts/find-canonical-release.mjs "$TAG" <<< "$releases")"
+          id="$(jq -r '.id // empty' <<< "$release")"
           if [ "${{ inputs.dry-run }}" != true ]; then test -n "$id"; fi
           {
             echo "commit=$commit"

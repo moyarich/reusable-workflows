@@ -318,7 +318,9 @@ jobs:
           ref: main
           path: .github/reusable-workflows-runtime
           persist-credentials: false
-          sparse-checkout: actions
+          sparse-checkout: |
+            actions
+            scripts/find-canonical-release.mjs
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -538,11 +540,7 @@ jobs:
 
           RELEASE="$(
             gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-              jq -c --arg tag "$RELEASE_TAG" '
-                [.[][] | select(.tag_name == $tag)]
-                | sort_by(.updated_at // .created_at)
-                | last // empty
-              '
+              node .github/reusable-workflows-runtime/scripts/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           VALID=true
@@ -679,8 +677,8 @@ jobs:
 
   publish-matrix:
     name: "job: Publish npm · ${{ matrix.target.alias }}"
-    needs: publish-package
-    if: ${{ needs.publish-package.result == 'success' }}
+    needs: [publish-package, mark-staged-release]
+    if: ${{ always() && needs.publish-package.result == 'success' && (needs.mark-staged-release.result == 'success' || needs.mark-staged-release.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -917,8 +915,8 @@ jobs:
 
   mark-staged-release:
     name: "job: Record pending publication on release"
-    needs: [publish-package, aggregate]
-    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.can-publish == 'true' && needs.publish-package.outputs.required-targets-json != '[]' && needs.publish-package.outputs.release-is-draft == 'true' }}
+    needs: publish-package
+    if: ${{ !inputs.dry-run && needs.publish-package.result == 'success' && needs.publish-package.outputs.required-targets-json != '[]' && needs.publish-package.outputs.release-is-draft == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -951,7 +949,7 @@ jobs:
   finalize-github-release:
     name: "job: Verify required registries and finalize GitHub Release"
     needs: [publish-package, aggregate, mark-staged-release]
-    if: ${{ !inputs.dry-run && needs.mark-staged-release.result == 'success' }}
+    if: ${{ !inputs.dry-run && needs.mark-staged-release.result == 'success' && needs.aggregate.result == 'success' }}
     permissions:
       contents: write
       packages: read
