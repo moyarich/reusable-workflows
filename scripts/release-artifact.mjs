@@ -26,6 +26,24 @@ export function artifactName({ type, name, version, variant = "" }) {
   );
 }
 
+export function planPublishedAssetBackfill(release, filename, digest) {
+  if (!/^sha256:[a-f0-9]{64}$/.test(digest))
+    throw Error("An independently recorded SHA-256 digest is required");
+  if (release.draft !== false)
+    throw Error("Published asset backfill requires a published release");
+  const matches = (release.assets ?? []).filter((asset) => asset.name === filename);
+  if (matches.length > 1) throw Error("Ambiguous canonical asset");
+  if (matches.length === 1) {
+    const asset = matches[0];
+    if (asset.state !== "uploaded" || asset.digest !== digest)
+      throw Error("Existing canonical asset differs; refusing replacement");
+    return { action: "reuse", assetId: asset.id };
+  }
+  if (release.immutable !== false)
+    throw Error("Release is immutable or mutability is unknown");
+  return { action: "attach" };
+}
+
 export function verifyArtifact(file, identity, digest) {
   const actual =
     "sha256:" + createHash("sha256").update(readFileSync(file)).digest("hex");
