@@ -101,7 +101,9 @@ export async function finalizeRelease(
   progress("Validate publication metadata");
   validatePublication(info, release);
   progress("Verify canonical Git tag " + info.tag + " at " + info.commit);
-  if ((await api.commit(info.tag)) !== info.commit)
+  const actualCommit = await api.commit(info.tag);
+  progress("Git tag commit: expected " + info.commit + "; resolved " + actualCommit);
+  if (actualCommit !== info.commit)
     throw Error("Canonical tag changed");
   const assetName = artifactName({
     type: info.artifactType ?? "npm",
@@ -121,7 +123,7 @@ export async function finalizeRelease(
       assetName +
       " (asset #" +
       assets[0].id +
-      ")",
+      "; size " + (assets[0].size ?? "unknown") + " bytes; digest " + assets[0].digest + ")",
   );
   const results = await Promise.all(
     info.targets.map(async (target) => {
@@ -132,6 +134,7 @@ export async function finalizeRelease(
           ")",
       );
       try {
+        progress("Query " + target.alias + ": " + new URL(target.url).origin + " — " + info.package + "@" + info.version + " (" + (target.query?.type ?? "npm") + ")");
         const result = await query(info, target, null);
         report(target, result ? "version available" : "version not available");
         return { target, result };
@@ -146,7 +149,7 @@ export async function finalizeRelease(
     throw required.find(({ error }) => error).error;
   if (required.some(({ result }) => !result)) {
     progress(
-      "Required registry version missing; keep draft and skip archive download",
+      "Required registry version missing: " + required.filter(({result}) => !result).map(({target}) => target.alias).join(", ") + "; keep draft and skip archive download",
     );
     return "awaiting registry publication";
   }
@@ -162,6 +165,12 @@ export async function finalizeRelease(
             ? "archive checksum"
             : "published version"),
       );
+      if ((info.artifactType ?? "npm") === "npm" && row.result !== true) {
+        const dist = Array.isArray(row.result) && row.result.length === 1 ? row.result[0] : row.result;
+        const safeDigest = value => typeof value === "string" && /^(?:[a-f0-9]{40}|sha512-[A-Za-z0-9+/=]+)$/.test(value) ? value : "missing or unsupported";
+        const field = dist?.integrity ? "integrity" : "shasum";
+        progress(row.target.alias + " " + field + ": expected " + safeDigest(field === "integrity" ? archive.integrity : archive.sha1) + "; registry returned " + safeDigest(dist?.[field]));
+      }
       const verified =
         row.result === true ||
         verifyRegistryDist(row.result, archive, row.target.alias);
@@ -280,6 +289,7 @@ async function main() {
         writeFileSync(file, bytes);
         const digest =
           "sha256:" + createHash("sha256").update(bytes).digest("hex");
+        console.log("  Archive #" + asset.id + ": downloaded " + bytes.length + " bytes; expected " + asset.digest + "; calculated " + digest);
         if (asset.digest !== digest)
           throw Error("Release archive digest mismatch");
         verifyArtifact(
@@ -489,13 +499,13 @@ async function main() {
             "): skipped — " +
             (duplicate
               ? "version already published (duplicate draft)"
-              : "no publication metadata"),
+              : "no publication metadata; " + release.assets.length + " assets; registry destinations unknown; no registry query performed"),
         );
         continue;
       }
       eligible++;
       label = info.package + "@" + info.version;
-      console.log("Staged release: " + label + " (#" + release.id + ")");
+      console.log("Staged release: " + label + " (#" + release.id + "); canonical tag " + info.tag + "; required registries " + info.targets.filter(t => t.required !== false).map(t => t.alias).join(", "));
       const status = await finalizeRelease(
         release,
         api,
