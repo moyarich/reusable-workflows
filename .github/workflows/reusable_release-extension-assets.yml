@@ -81,7 +81,9 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
-          sparse-checkout: scripts/release-artifact.mjs
+          sparse-checkout: |
+            scripts/release-artifact.mjs
+            scripts/find-canonical-release.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve and reuse canonical artifact
@@ -100,7 +102,7 @@ jobs:
           fi
           contract="$GITHUB_WORKSPACE/.github/artifact-runtime/scripts/release-artifact.mjs"
           filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]|select(length==1)|.[0]')"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/scripts/find-canonical-release.mjs "$TAG")"
           id="$(jq -er .id <<< "$release")"
           mkdir -p "$RUNNER_TEMP/canonical-extension"
           file="$RUNNER_TEMP/canonical-extension/$filename"
