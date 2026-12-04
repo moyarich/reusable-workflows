@@ -50,7 +50,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: workspace-package-release-${{ github.repository }}-${{ inputs.package }}
+  group: workspace-package-release-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -87,7 +87,7 @@ jobs:
   select:
     name: Resolve and prepare versions with Workspace Tools
     needs: [discover-packages, select-packages]
-    if: ${{ always() && needs.discover-packages.result == 'success' && (inputs.selection-source == 'drafts' || needs.select-packages.result == 'success') }}
+    if: ${{ always() && needs.discover-packages.result == 'success' && (inputs.selection-source != 'manual' || needs.select-packages.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -96,6 +96,11 @@ jobs:
       count: ${{ steps.drafts.outputs.count || steps.versions.outputs.count }}
       target-sha: ${{ steps.drafts.outputs.target-sha || steps.versions.outputs.target-sha }}
     steps:
+      - name: Validate selection source
+        env:
+          SOURCE: ${{ inputs.selection-source }}
+        run: |
+          case "$SOURCE" in drafts|manual) ;; *) echo '::error::Invalid selection source'; exit 1;; esac
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
@@ -146,6 +151,7 @@ jobs:
             if (e.SELECTOR !== 'all' && e.SELECTOR !== p.directory && e.SELECTOR !== p.name) continue;
             const manifest = JSON.parse(readFileSync(p.directory + '/package.json', 'utf8'));
             if (manifest.name !== p.name || manifest.private) throw Error('Package identity changed: ' + p.name);
+            if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(manifest.version)) throw Error('Invalid manifest version: ' + p.name);
             const tag = p.name + '@' + manifest.version;
             const drafts = releases.filter(r => r.draft && r.tag_name.startsWith(p.name + '@'));
             const matches = releases.filter(r => r.tag_name === tag);
