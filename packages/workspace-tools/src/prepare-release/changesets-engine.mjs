@@ -182,6 +182,40 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
       packages,
       tool: { type: "npm" },
     };
+    // Changesets discovers internal edges against the planning versions.
+    // A range already advanced to the current workspace version may exclude
+    // the published baseline. Admit only that exact baseline in the scratch
+    // graph so the edge is retained without widening future release ranges.
+    // The original ranges are used when applying the plan to manifests.
+    const planningVersions = new Map(
+      packages.map(({ packageJson }) => [packageJson.name, packageJson.version]),
+    );
+    for (const { packageJson } of packages) {
+      for (const field of [
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies",
+      ]) {
+        if (!packageJson[field]) continue;
+        const ranges = { ...packageJson[field] };
+        for (const [name, range] of Object.entries(ranges)) {
+          const baseline = planningVersions.get(name);
+          const current = originals.get(name)?.manifest.version;
+          if (
+            baseline &&
+            current &&
+            semver.lt(baseline, current) &&
+            semver.validRange(range) &&
+            semver.satisfies(current, range) &&
+            !semver.satisfies(baseline, range)
+          ) {
+            ranges[name] = range + " || " + baseline;
+          }
+        }
+        packageJson[field] = ranges;
+      }
+    }
     const plan = assembleReleasePlan(requests, workspace, config, undefined);
     const releases = plan.releases
       .filter((r) => r.type !== "none")
