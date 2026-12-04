@@ -10,6 +10,14 @@ on:
         description: Optional exact release ID to verify
         type: string
         default: ""
+      backfill-package-pattern:
+        description: Full npm package name pattern for metadata-only recovery
+        type: string
+        default: ""
+      backfill-targets:
+        description: JSON publication targets required for recovery
+        type: string
+        default: "[]"
     secrets:
       npm-token:
         required: false
@@ -59,4 +67,6 @@ jobs:
           CHROME_REFRESH_TOKEN: ${{ secrets.chrome-refresh-token }}
           DRY_RUN: ${{ inputs.dry-run }}
           RELEASE_ID: ${{ inputs.release-id }}
+          BACKFILL_PACKAGE_PATTERN: ${{ inputs.backfill-package-pattern }}
+          BACKFILL_TARGETS: ${{ inputs.backfill-targets }}
         run: node scripts/finalize-staged-releases.mjs
