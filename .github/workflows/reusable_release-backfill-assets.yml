@@ -19,14 +19,18 @@ on:
         description: Optional target variant
         type: string
         default: ""
+      recovery-source:
+        description: Original Actions artifact or public npm registry tarball
+        type: string
+        default: actions
       original-run-id:
-        description: Successful workflow run that produced the original archive at the release commit
+        description: Successful workflow run that produced the original archive at the release commit (actions source)
         type: string
-        required: true
+        default: ""
       original-artifact-name:
-        description: Name of the retained original GitHub Actions artifact
+        description: Name of the retained original GitHub Actions artifact (actions source)
         type: string
-        required: true
+        default: ""
       expected-sha256:
         description: Independently recorded SHA-256 digest of the original archive (64 hex characters)
         type: string
@@ -70,6 +74,7 @@ jobs:
       VARIANT: ${{ inputs.artifact-variant }}
       DIRECTORY: ${{ inputs.package-directory }}
       TAG: ${{ inputs.release-tag }}
+      RECOVERY_SOURCE: ${{ inputs.recovery-source }}
       ORIGINAL_RUN: ${{ inputs.original-run-id }}
       ORIGINAL_ARTIFACT: ${{ inputs.original-artifact-name }}
       EXPECTED_SHA: ${{ inputs.expected-sha256 }}
@@ -100,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Expected an independently recorded SHA-256 digest"; exit 1; }
-          [[ "$ORIGINAL_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Invalid original run ID"; exit 1; }
+          case "$RECOVERY_SOURCE" in actions) ;; npm) [ "$TYPE" = npm ] || { echo "::error::npm recovery requires an npm artifact"; exit 1; };; *) echo "::error::Unsupported recovery source"; exit 1;; esac
           case "$DIRECTORY" in /*|..|../*|*/../*|*/..) exit 1;; esac
           commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
           test "$(git rev-parse HEAD)" = "$commit"
@@ -116,7 +121,8 @@ jobs:
           release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0]')"
           id="$(jq -er .id <<< "$release")"
           plan="$(node --input-type=module -e 'import {planPublishedAssetBackfill} from "./.github/artifact-runtime/scripts/release-artifact.mjs"; console.log(JSON.stringify(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3])));' "$release" "$filename" "sha256:$EXPECTED_SHA")"
-          if [ "$(jq -r .action <<< "$plan")" = attach ]; then
+          if [ "$(jq -r .action <<< "$plan")" = attach ] && [ "$RECOVERY_SOURCE" = actions ]; then
+            [[ "$ORIGINAL_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Invalid original run ID"; exit 1; }
             run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN")"
             jq -e --arg commit "$commit" '.conclusion == "success" and .head_sha == $commit' <<< "$run" >/dev/null
             test -n "$ORIGINAL_ARTIFACT"
@@ -131,12 +137,31 @@ jobs:
             echo "asset-id=$(jq -r '.assetId // empty' <<< "$plan")"
           } >> "$GITHUB_OUTPUT"
       - name: Recover original retained archive
-        if: ${{ steps.plan.outputs.action == 'attach' }}
+        if: ${{ steps.plan.outputs.action == 'attach' && inputs.recovery-source == 'actions' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/original-release-asset"
           gh run download "$ORIGINAL_RUN" --repo "$GITHUB_REPOSITORY" --name "$ORIGINAL_ARTIFACT" --dir "$RUNNER_TEMP/original-release-asset"
+      - name: Recover original public npm tarball
+        if: ${{ steps.plan.outputs.action == 'attach' && inputs.recovery-source == 'npm' }}
+        env:
+          NAME: ${{ steps.plan.outputs.name }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          FILENAME: ${{ steps.plan.outputs.filename }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original-release-asset"
+          # Use a clean npm configuration and only the public npm registry.
+          cd "$RUNNER_TEMP/original-release-asset"
+          export NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_GLOBALCONFIG=/dev/null
+          unset NODE_AUTH_TOKEN NPM_TOKEN
+          npm view "$NAME@$VERSION" dist --json --registry=https://registry.npmjs.org --prefer-online > "$RUNNER_TEMP/original-npm-dist.json"
+          url="$(jq -er .tarball "$RUNNER_TEMP/original-npm-dist.json")"
+          node --input-type=module -e 'const u=new URL(process.argv[1]); if(u.origin !== "https://registry.npmjs.org" || u.username || u.password || u.search || u.hash) throw Error("Unexpected registry archive URL");' "$url"
+          curl --fail --silent --show-error --proto '=https' --connect-timeout 15 --max-time 120 "$url" -o "$FILENAME"
+          node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const dist=JSON.parse(readFileSync(process.argv[1])); const data=readFileSync(process.argv[2]); if(dist.integrity ? dist.integrity !== "sha512-"+createHash("sha512").update(data).digest("base64") : !dist.shasum || dist.shasum !== createHash("sha1").update(data).digest("hex")) throw Error("Registry integrity mismatch");' "$RUNNER_TEMP/original-npm-dist.json" "$FILENAME"
       - name: Verify and attach original asset without replacement
         id: attach
         env:
