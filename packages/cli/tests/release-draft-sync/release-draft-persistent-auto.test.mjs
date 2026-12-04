@@ -39,11 +39,12 @@ function select(version, releases) {
     const commit = git("rev-parse", "HEAD");
     releases = releases.map((r) => {
       if (!r.staged) return r;
-      git("tag", r.tag_name);
+      const tag = r.canonicalTag ?? r.tag_name;
+      git("tag", tag);
       const info = {
         schemaVersion: 1,
-        tag: r.tag_name,
-        version: r.tag_name.split("@").at(-1),
+        tag,
+        version: tag.split("@").at(-1),
         commit,
       };
       return {
@@ -124,4 +125,12 @@ test("a newer published version supersedes an older staged release", () => {
     release("0.3.1"),
   ]);
   expect(result).toEqual({ status: 0, output: "version=0.3.1" });
+});
+
+test("opaque staged draft identities prevent reusing an already staged version", () => {
+  const staged = { ...release("0.2.0"), tag_name: "opaque-draft-id", canonicalTag: "@example/pkg@0.2.0", staged: true };
+  const result = select("0.2.0", [release("0.1.0", false), staged, release("0.2.0")]);
+  expect(result.status).toBe(0);
+  expect(result.output).toMatch(/baseline-tag=@example\/pkg@0\.2\.0/);
+  expect(result.output).toMatch(/version=0\.2\.1$/);
 });
