@@ -104,7 +104,7 @@ export async function finalizeRelease(release, api, query, dryRun) {
   );
   if (assets.length !== 1)
     throw Error("Expected exactly one canonical release archive");
-  if (release.tag_name !== info.tag && await api.tagExists(release.tag_name))
+  if (release.tag_name !== info.tag && (await api.tagExists(release.tag_name)))
     throw Error("Draft refers to a different existing Git tag");
   const archive = await api.archive(assets[0], info);
   const checks = await Promise.all(
