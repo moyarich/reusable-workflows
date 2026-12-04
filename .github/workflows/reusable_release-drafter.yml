@@ -773,19 +773,37 @@ jobs:
           const e = process.env;
           if (!existsSync(e.CHANGELOG_PATH)) process.exit(0);
           const lines = readFileSync(e.CHANGELOG_PATH, "utf8").split(/\r?\n/);
-          const heading = line => /^##\s+/.test(line);
-          const version = line => line.match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/)?.[1];
-          const start = lines.findIndex(line => version(line) === e.VERSION);
-          if (start < 0) process.exit(0);
-          const end = lines.findIndex((line, i) => i > start && heading(line));
-          const notes = lines.slice(start + 1, end < 0 ? undefined : end)
+          // Ignore headings inside fenced code and reject duplicate release sections.
+          let fence = null;
+          const headings = [];
+          for (const [i, line] of lines.entries()) {
+            const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+            if (fence) {
+              if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = null;
+              continue;
+            }
+            if (marker) { fence = marker[1]; continue; }
+            if (/^ {0,3}##\s+/.test(line))
+              headings.push({ i, version: line.trim().match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/)?.[1] });
+          }
+          const matches = headings.filter(h => h.version === e.VERSION);
+          if (matches.length > 1) throw Error("Duplicate changelog release section: " + e.VERSION);
+          if (!matches.length) process.exit(0);
+          const start = matches[0].i;
+          const end = headings.find(h => h.i > start)?.i ?? lines.length;
+          const notes = lines.slice(start + 1, end)
             .filter(line => !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim()))
             .join("\n").trim();
           if (!notes) process.exit(0);
           const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-          const metadata = readFileSync(e.BODY_FILE, "utf8").split("\n").filter(line => /^<!-- release-draft-sync:/.test(line) && /(?:target|seed-sha|source)=/.test(line)).map(line => line.replace(/seed-sha=[^ ]+/, "seed-sha=" + head).replace(/source=[^ ]+/, "source=changelog"));
-          const body = [notes, ...metadata].join("\n\n") + "\n";
-          if (e.DRY_RUN !== "true" && e.EXISTING_ID && readFileSync(e.EXISTING_BODY_FILE, "utf8").trimEnd() !== body.trimEnd()) {
+          const metadata = [
+            "<!-- release-draft-sync:target=" + e.TARGET_KEY + " -->",
+            "<!-- release-draft-sync:seed-sha=" + head + " source=changelog -->"
+          ];
+          const body = [...metadata, notes].join("\n\n") + "\n";
+          const visible = value => value.replace(/<!--\s*release-draft-sync:[\s\S]*?-->/g, "").split(/\r?\n/).map(line => line.trimEnd()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+          const previous = readFileSync(e.EXISTING_BODY_FILE, "utf8");
+          if (e.DRY_RUN !== "true" && e.EXISTING_ID && visible(previous) && visible(previous) !== visible(body)) {
             const dir = join(e.RUNNER_TEMP, "previous-release-notes");
             mkdirSync(dir, { recursive: true });
             copyFileSync(e.EXISTING_BODY_FILE, join(dir, "release-notes.md"));
@@ -807,7 +825,7 @@ jobs:
               .replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "-");
             const version = e.VERSION.replace(/[^A-Za-z0-9._-]+/g, "-");
             const attempt = e.GITHUB_RUN_ATTEMPT === "1" ? "" : "-attempt-" + e.GITHUB_RUN_ATTEMPT;
-            const name = "previous-release-notes-" + label + "-" + version + attempt;
+            const name = "previous-release-notes-" + label.slice(0, 120) + "-" + version.slice(0, 60) + "-release-" + e.EXISTING_ID + attempt;
             appendFileSync(e.GITHUB_OUTPUT, "backup-name=" + name + "\n");
           }
           writeFileSync(e.BODY_FILE, body);
@@ -991,6 +1009,25 @@ jobs:
           path: ${{ runner.temp }}/previous-release-notes/
           retention-days: 90
           if-no-files-found: error
+
+      - name: Revalidate existing draft after archive upload
+        if: ${{ steps.prepare-write.outputs.eligible == 'true' && !inputs.dry-run }}
+        env:
+          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
+          EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
+          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
+          EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')" == "$EXPECTED_HEAD" ]] || { echo "::error::Target branch advanced; rerun drafting"; exit 1; }
+          matches="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name | startswith($tag))]')"
+          if [[ -n "$EXISTING_ID" ]]; then
+            jq -e --arg id "$EXISTING_ID" --arg tag "$RELEASE_TAG" 'length == 1 and .[0].draft == true and .[0].tag_name == $tag and (.[0].id | tostring) == $id' <<< "$matches" >/dev/null
+            [[ "$(jq -r '.[0].body // ""' <<< "$matches")" == "$(cat "$EXISTING_BODY_FILE")" ]] || { echo "::error::Draft changed during backup; rerun drafting"; exit 1; }
+          else
+            jq -e 'length == 0' <<< "$matches" >/dev/null
+          fi
 
       - name: Create or update draft with native Release Drafter
         id: write-native
