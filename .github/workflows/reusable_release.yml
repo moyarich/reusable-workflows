@@ -62,6 +62,10 @@ on:
         description: Changelog containing the version section
         required: true
         type: string
+      existing-draft-id:
+        description: Require and preserve this existing release draft
+        type: string
+        default: ""
       release-notes:
         description: Optional release notes override, useful for previews before the changelog is committed
         required: false
@@ -149,6 +153,7 @@ jobs:
           RELEASE_NAME: ${{ inputs.release-name }}
           CHANGELOG_FILE: ${{ inputs.changelog-file }}
           RELEASE_NOTES: ${{ inputs.release-notes }}
+          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           MAJOR_TAG: ${{ inputs.major-tag }}
         shell: bash
         run: |
@@ -162,7 +167,7 @@ jobs:
           test -n "$RELEASE_TAG" || { echo "::error::release-tag is required."; exit 1; }
           test -n "$RELEASE_NAME" || { echo "::error::release-name is required."; exit 1; }
 
-          if [ -z "$RELEASE_NOTES" ] && [ ! -f "$CHANGELOG_FILE" ]; then
+          if [ -z "$EXISTING_DRAFT_ID" ] && [ -z "$RELEASE_NOTES" ] && [ ! -f "$CHANGELOG_FILE" ]; then
             echo "::error::Changelog not found: $CHANGELOG_FILE"
             exit 1
           fi
@@ -175,6 +180,7 @@ jobs:
       - name: Resolve release content
         id: notes
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           CHANGELOG_FILE: ${{ inputs.changelog-file }}
           RELEASE_NOTES: ${{ inputs.release-notes }}
@@ -204,7 +210,10 @@ jobs:
             RELEASE_CONTENT="$CHANGELOG_SECTION"
           fi
 
-          if [ -z "$RELEASE_CONTENT" ]; then
+          if [ -n "$EXISTING_DRAFT_ID" ]; then
+            RELEASE_CONTENT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" --jq '.body // ""')"
+          fi
+          if [ -z "$RELEASE_CONTENT" ] && [ -z "$EXISTING_DRAFT_ID" ]; then
             echo "::error::$CHANGELOG_FILE has no release section for $VERSION and no release-notes override was supplied."
             exit 1
           fi
@@ -225,6 +234,7 @@ jobs:
       - name: Inspect release state
         id: state
         env:
+          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release-tag }}
           DRY_RUN: ${{ inputs.dry-run }}
@@ -249,6 +259,10 @@ jobs:
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
               jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty'
           )"
+
+          if [ -n "$EXISTING_DRAFT_ID" ]; then
+            jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$RELEASE" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
+          fi
 
           {
             echo "tag-exists=$([ -n "$TAG_COMMIT" ] && echo true || echo false)"
@@ -311,6 +325,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release-tag }}
           RELEASE_NAME: ${{ inputs.release-name }}
           NOTES_FILE: ${{ steps.notes.outputs.file }}
+          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -320,7 +335,16 @@ jobs:
               jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty'
           )"
 
-          if [ -n "$EXISTING" ]; then
+          if [ -n "$EXISTING_DRAFT_ID" ]; then
+            jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$EXISTING" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
+            RELEASE_ID="$EXISTING_DRAFT_ID"
+            if [ "${{ inputs.draft }}" = false ]; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
+            fi
+            UPDATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+            RELEASE_URL="$(jq -r .html_url <<< "$UPDATED")"
+            STATUS="$(jq -r 'if .draft then "draft" else "published" end' <<< "$UPDATED")"
+          elif [ -n "$EXISTING" ]; then
             RELEASE_ID="$(jq -r '.id' <<< "$EXISTING")"
             if [ "$(jq -r '.draft' <<< "$EXISTING")" != "true" ] && [ "${{ inputs.draft }}" = "true" ]; then
               # Never revert a published release to an unpublished draft.

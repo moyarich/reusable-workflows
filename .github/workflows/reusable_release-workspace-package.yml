@@ -11,6 +11,10 @@ on:
         type: string
         required: false
         default: all
+      selection-source:
+        description: Select existing package drafts or resolve versions manually
+        type: string
+        default: drafts
       version-mode:
         type: string
         required: false
@@ -66,6 +70,7 @@ jobs:
   select-packages:
     name: Select requested packages
     needs: discover-packages
+    if: ${{ inputs.selection-source == 'manual' }}
     permissions:
       contents: read
     uses: moyarich/reusable-workflows/.github/workflows/reusable_release-select-packages.yml@main
@@ -81,17 +86,19 @@ jobs:
 
   select:
     name: Resolve and prepare versions with Workspace Tools
-    needs: select-packages
+    needs: [discover-packages, select-packages]
+    if: ${{ always() && needs.discover-packages.result == 'success' && (inputs.selection-source == 'drafts' || needs.select-packages.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     outputs:
-      matrix: ${{ steps.versions.outputs.matrix }}
-      count: ${{ steps.versions.outputs.count }}
+      matrix: ${{ steps.drafts.outputs.matrix || steps.versions.outputs.matrix }}
+      count: ${{ steps.drafts.outputs.count || steps.versions.outputs.count }}
+      target-sha: ${{ steps.drafts.outputs.target-sha || steps.versions.outputs.target-sha }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: ${{ inputs.commit-version-changes && !inputs.dry-run }}
@@ -112,7 +119,45 @@ jobs:
         uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-source }}
+      - name: Select existing package drafts
+        id: drafts
+        if: ${{ inputs.selection-source == 'drafts' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCOVERED: ${{ needs.discover-packages.outputs.packages }}
+          SELECTOR: ${{ inputs.package }}
+          COMMIT: ${{ inputs.commit-version-changes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" == false ]] || { echo '::error::Draft selection does not prepare or commit versions.'; exit 1; }
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/package-releases.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const e = process.env;
+          const packages = JSON.parse(e.DISCOVERED).included;
+          const releases = JSON.parse(readFileSync(e.RUNNER_TEMP + '/package-releases.json', 'utf8')).flat();
+          const selected = [];
+          for (const p of packages) {
+            if (e.SELECTOR !== 'all' && e.SELECTOR !== p.directory && e.SELECTOR !== p.name) continue;
+            const manifest = JSON.parse(readFileSync(p.directory + '/package.json', 'utf8'));
+            if (manifest.name !== p.name || manifest.private) throw Error('Package identity changed: ' + p.name);
+            const tag = p.name + '@' + manifest.version;
+            const drafts = releases.filter(r => r.draft && r.tag_name.startsWith(p.name + '@'));
+            const matches = releases.filter(r => r.tag_name === tag);
+            if (!drafts.length) continue;
+            if (drafts.length !== 1 || matches.length !== 1 || !matches[0].draft) throw Error('Ambiguous or stale draft for ' + p.name + '; expected ' + tag);
+            const release = matches[0];
+            selected.push({ name: p.name, directory: p.directory, version: manifest.version, major: Number(manifest.version.split('.')[0]), releaseId: String(release.id), releaseTag: tag });
+          }
+          if (!selected.length && e.SELECTOR !== 'all') throw Error('No matching draft for ' + e.SELECTOR);
+          const sha = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim();
+          appendFileSync(e.GITHUB_OUTPUT, 'matrix=' + JSON.stringify({include:selected}) + '\ncount=' + selected.length + '\ntarget-sha=' + sha + '\n');
+          NODE
+
       - name: Prepare versions, manifests and lockfile
+        if: ${{ inputs.selection-source == 'manual' }}
         id: versions
         shell: bash
         env:
@@ -147,6 +192,7 @@ jobs:
             git commit -m "release: prepare selected workspace versions"
             git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
           fi
+          echo "target-sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           {
             echo "## Release preparation"
             jq -r '.packages[] | "- " + .name + ": " + .currentVersion + " → " + .version' "$RUNNER_TEMP/prepared.json"
@@ -165,7 +211,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ needs.select.outputs.target-sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -204,10 +250,11 @@ jobs:
     uses: moyarich/reusable-workflows/.github/workflows/reusable_release.yml@main
     with:
       version: ${{ matrix.version }}
-      release-tag: ${{ format('{0}@{1}', matrix.name, matrix.version) }}
+      release-tag: ${{ matrix.releaseTag || format('{0}@{1}', matrix.name, matrix.version) }}
       release-name: ${{ format('{0} v{1}', matrix.name, matrix.version) }}
       changelog-file: ${{ matrix.directory == '.' && 'CHANGELOG.md' || format('{0}/CHANGELOG.md', matrix.directory) }}
-      target-ref: ${{ github.ref_name }}
+      target-ref: ${{ needs.select.outputs.target-sha }}
+      existing-draft-id: ${{ matrix.releaseId || '' }}
       create-tag: true
       major-tag: ${{ format('{0}@v{1}', matrix.name, matrix.major) }}
       update-major-tag: ${{ inputs.update-major-tag }}
