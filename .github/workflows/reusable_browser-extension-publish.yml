@@ -176,8 +176,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
           sparse-checkout: |
-            scripts/release-artifact.mjs
-            scripts/find-canonical-release.mjs
+            actions/release-runtime
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve canonical browser release
@@ -209,9 +208,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/scripts/release-artifact.mjs"
+          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release-runtime/release-artifact.mjs"
           filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/scripts/find-canonical-release.mjs "$TAG")"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release-runtime/find-canonical-release.mjs "$TAG")"
           asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
           digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
           mkdir -p "$RUNNER_TEMP/canonical-extension"
@@ -274,7 +273,7 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-          sparse-checkout: scripts
+          sparse-checkout: actions/release-runtime
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -294,7 +293,7 @@ jobs:
           FIREFOX_ADDON: ${{ inputs.firefox-addon-id }}
         run: |
           export TARGETS="$(jq -c --arg publisher "$CHROME_PUBLISHER" --arg extension "$CHROME_EXTENSION" --arg addon "$FIREFOX_ADDON" 'map(if . == "chrome" then {alias:.,url:"https://chromewebstore.googleapis.com",query:{type:.,publisherId:$publisher,extensionId:$extension}} else {alias:.,url:"https://addons.mozilla.org",query:{type:.,addonId:$addon}} end)' <<< "$REQUIRED_TARGETS")"
-          node scripts/finalize-staged-releases.mjs mark
+          node actions/release-runtime/finalize-staged-releases.mjs mark
   finalize:
     needs: [package, record-publication]
     if: ${{ needs.record-publication.result == 'success' }}

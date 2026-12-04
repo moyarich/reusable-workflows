@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
+  cpSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -50,7 +51,16 @@ function prepare(releases, existingId = "", notes = body) {
       ],
       { cwd: root },
     );
-    mkdirSync(join(root, ".github"));
+    const runtime = join(
+      root,
+      ".github/reusable-workflows-runtime/actions/release-runtime",
+    );
+    mkdirSync(runtime, { recursive: true });
+    cpSync(
+      new URL("../../../../actions/release-runtime/", import.meta.url),
+      runtime,
+      { recursive: true },
+    );
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
     writeFileSync(join(root, "body.md"), notes);

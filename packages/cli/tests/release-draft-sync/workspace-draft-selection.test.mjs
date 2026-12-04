@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mkdtempSync,
   mkdirSync,
-  copyFileSync,
+  cpSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -34,14 +34,17 @@ const draft = {
 function select(releases, selector = "all") {
   const cwd = mkdtempSync(join(tmpdir(), "draft-release-selection-"));
   try {
-    const runtime = join(cwd, ".github/reusable-workflows-runtime/scripts");
+    const runtime = join(
+      cwd,
+      ".github/reusable-workflows-runtime/actions/release-runtime",
+    );
     mkdirSync(runtime, { recursive: true });
-    copyFileSync(
-      new URL(
-        "../../../../scripts/find-canonical-release.mjs",
-        import.meta.url,
-      ),
-      join(runtime, "find-canonical-release.mjs"),
+    cpSync(
+      new URL("../../../../actions/release-runtime/", import.meta.url),
+      runtime,
+      {
+        recursive: true,
+      },
     );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(

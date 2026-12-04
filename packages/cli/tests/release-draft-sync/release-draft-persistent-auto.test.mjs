@@ -1,5 +1,12 @@
 import { test, expect } from "vitest";
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  cpSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -23,6 +30,16 @@ const release = (version, draft = true, target = "main") => ({
 function select(version, releases) {
   const root = mkdtempSync(join(tmpdir(), "persistent-draft-"));
   try {
+    const runtime = join(
+      root,
+      ".github/reusable-workflows-runtime/actions/release-runtime",
+    );
+    mkdirSync(runtime, { recursive: true });
+    cpSync(
+      new URL("../../../../actions/release-runtime/", import.meta.url),
+      runtime,
+      { recursive: true },
+    );
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init");

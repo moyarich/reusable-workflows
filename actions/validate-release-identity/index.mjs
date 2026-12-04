@@ -39,12 +39,16 @@ function parseLegacy(body) {
 	} : null;
 }
 var parsers = { v2: parseV2 };
-/** Parse the canonical or legacy identity marker from release notes. */
-function parseReleaseMarker(body = "") {
+function readVersionedMarker(body) {
 	const matches = [...body.matchAll(versionedMarker)];
 	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
-	if (matches.length === 1) {
-		const [, version, content] = matches[0];
+	return matches.length ? [matches[0][1], matches[0][2]] : null;
+}
+/** Parse the canonical or legacy identity marker from release notes. */
+function parseReleaseMarker(body = "") {
+	const marker = readVersionedMarker(body);
+	if (marker) {
+		const [version, content] = marker;
 		const parser = parsers[version];
 		if (!parser) throw new Error("Unsupported release identity marker version: " + version);
 		return parser(content);

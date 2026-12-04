@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { vsixUrl } from "../../../../scripts/recover-vsix.mjs";
+import { vsixUrl } from "../../src/release-publication/recover-vsix.ts";
 test("marketplace recovery pins publisher, extension, version and platform", () => {
   const url = vsixUrl("marketplace", "moya.extension", "1.2.3", "linux-x64");
   expect(url.origin).toBe("https://marketplace.visualstudio.com");

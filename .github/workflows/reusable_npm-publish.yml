@@ -226,10 +226,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: moyarich/reusable-workflows
-          ref: main
+          ref: ${{ job.workflow_sha }}
           path: .github/reusable-registry-config
           persist-credentials: false
-          sparse-checkout: .github/reusable-configurations/package-registries.yml
+          sparse-checkout: |
+            .github/reusable-configurations/package-registries.yml
+            actions/release-runtime
           sparse-checkout-cone-mode: false
 
       - name: Resolve registry configuration
@@ -239,62 +241,7 @@ jobs:
           CONFIG_FILE: ${{ inputs.registries-file }}
           SELECTION: ${{ inputs.registry }}
           URL_OVERRIDE: ${{ inputs.registry-url }}
-        run: |
-          set -euo pipefail
-          ruby -ryaml -rjson -ruri <<'RUBY'
-          fallback = '.github/reusable-registry-config/.github/reusable-configurations/package-registries.yml'
-          requested = ENV.fetch('CONFIG_FILE', '').strip
-          base_document = YAML.safe_load_file(fallback)
-          defaults = base_document.fetch('registries')
-          abort 'Default registries must be a mapping' unless defaults.is_a?(Hash)
-          abort "Caller registries-file not found: #{requested}" if !requested.empty? && !File.file?(requested)
-          override_document = requested.empty? ? {} : YAML.safe_load_file(requested)
-          overrides = override_document.fetch('registries', {})
-          abort 'Caller registries must be a mapping' unless overrides.is_a?(Hash)
-          aliases = defaults.merge(overrides) do |name, base, override|
-            abort "Invalid registry entry: #{name}" unless base.is_a?(Hash) && override.is_a?(Hash)
-            base.merge(override)
-          end
-          aliases.each do |name, entry|
-            abort "Invalid registry: #{name}" unless entry.is_a?(Hash)
-            abort "Invalid registry name: #{name}" unless name.to_s.match?(/^[a-zA-Z][a-zA-Z0-9_-]*$/) && name != 'all'
-          end
-          selection = ENV.fetch('SELECTION')
-          url_override = ENV.fetch('URL_OVERRIDE', '')
-          selected = selection == 'all' ? aliases.select { |_, entry| entry['enabled'] != false } : aliases.select { |name, _| name == selection }
-          abort "Unknown registry selection: #{selection}" if selected.empty?
-          abort 'URL override requires a single registry' unless url_override.empty? || selected.size == 1
-          aliases.each do |name, entry|
-            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry.fetch('enabled', true)) && [true, false].include?(entry.fetch('required', true))
-          end
-          enabled = aliases.select { |_, entry| entry['enabled'] != false }
-          abort 'Registry URL override requires repository registry configuration for multi-destination releases' if !url_override.empty? && enabled.size > 1
-          all_targets = enabled.map do |name, entry|
-            abort "Disabled registry: #{name}" if entry['enabled'] == false
-            url = url_override.empty? ? entry.fetch('url', '').to_s : url_override
-            uri = URI.parse(url)
-            abort "Invalid HTTPS registry URL for #{name}" unless uri.is_a?(URI::HTTPS) && uri.host && uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
-            abort "Invalid publish mode for #{name}" unless %w[staged direct].include?(entry.fetch('publish-mode', 'direct'))
-            backend = entry.fetch('backend', 'custom')
-            abort "Invalid backend for #{name}" unless backend.is_a?(String) && backend.match?(/^[a-z][a-z0-9_-]*$/)
-            {'alias' => name, 'registry' => backend, 'url' => url, 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
-          end
-          targets = all_targets.select { |target| selected.key?(target['alias']) }
-          required_targets = all_targets.select { |target| aliases.fetch(target['alias']).fetch('required', true) }
-          abort 'Selected registry is disabled' if targets.empty?
-          File.open(ENV.fetch('GITHUB_ENV'), 'a') do |file|
-            file.puts "REGISTRIES_JSON=#{JSON.generate(targets)}"
-            file.puts "INSTALL_REGISTRY_URL=#{override_document.fetch('install-registry', base_document.fetch('install-registry', ''))}"
-            file.puts "INSTALL_REGISTRY_SCOPE=#{override_document.fetch('install-scope', base_document.fetch('install-scope', ''))}"
-            file.puts "EFFECTIVE_REGISTRY=#{targets.size == 1 ? targets.first['registry'] : 'all'}"
-            file.puts "EFFECTIVE_REGISTRY_URL=#{targets.size == 1 ? targets.first['url'] : ''}"
-          end
-          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
-            out.puts "targets-json=#{JSON.generate(targets)}"
-            out.puts "required-targets-json=#{JSON.generate(required_targets)}"
-          end
-          puts "Registry config: #{!requested.empty? && File.file?(requested) ? requested : fallback}; selected: #{targets.map { |target| target['alias'] }.join(', ')}"
-          RUBY
+        run: node .github/reusable-registry-config/actions/release-runtime/registry-policy.mjs .github/reusable-registry-config/.github/reusable-configurations/package-registries.yml
 
       - uses: actions/setup-node@v7 # v7
         with:
@@ -315,12 +262,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: moyarich/reusable-workflows
-          ref: main
+          ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime
           persist-credentials: false
           sparse-checkout: |
             actions
-            scripts/find-canonical-release.mjs
+            actions/release-runtime
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -540,7 +487,7 @@ jobs:
 
           RELEASE="$(
             gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-              node .github/reusable-workflows-runtime/scripts/find-canonical-release.mjs "$RELEASE_TAG"
+              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           VALID=true
@@ -638,9 +585,8 @@ jobs:
             exit 1
           fi
 
-          SAFE_NAME="${PACKAGE_NAME#@}"
-          SAFE_NAME="${SAFE_NAME//\//-}"
-          EXPECTED_NAME="$SAFE_NAME-$PACKAGE_VERSION.tgz"
+          contract=".github/reusable-workflows-runtime/actions/release-runtime/release-artifact.mjs"
+          EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
           RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
           ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[] | select(.name == $name)]' <<< "$RELEASE")"
           if [ "$(jq length <<< "$ASSETS")" -gt 1 ]; then
@@ -651,8 +597,7 @@ jobs:
             EXPECTED_DIGEST="$(jq -er '.[0].digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$ASSETS")"
             ARTIFACT_PATH="$ARTIFACT_DIRECTORY/$EXPECTED_NAME"
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$ARTIFACT_PATH"
-            [ "sha256:$(sha256sum "$ARTIFACT_PATH" | cut -d ' ' -f1)" = "$EXPECTED_DIGEST" ] || { echo "::error::Canonical archive digest mismatch"; exit 1; }
-            tar -xOzf "$ARTIFACT_PATH" package/package.json | jq -e --arg name "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" '.name == $name and .version == $version' >/dev/null
+            node "$contract" verify npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "" "$ARTIFACT_PATH" "$EXPECTED_DIGEST" >/dev/null
             {
               echo "source=release-asset"
               echo "path=$ARTIFACT_PATH"
@@ -689,6 +634,15 @@ jobs:
       matrix:
         target: ${{ fromJSON(needs.publish-package.outputs.targets-json) }}
     steps:
+      - name: Checkout version-matched release runtime
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/release-runtime
+          persist-credentials: false
+          sparse-checkout: actions/release-runtime
+          sparse-checkout-cone-mode: false
       - name: Download canonical package artifact
         uses: actions/download-artifact@v8
         with:
@@ -740,12 +694,10 @@ jobs:
           }
           # Never republish an existing version; npm and GitHub Packages
           # treat versions as immutable. Report a warning and skip this target.
-          tar -tzf "${files[0]}" >/dev/null
-          package_json="$(tar -xOzf "${files[0]}" package/package.json)"
-          pkg_name="$(jq -er '.name' <<< "$package_json")"
-          pkg_version="$(jq -er '.version' <<< "$package_json")"
-          if [ "$pkg_name" != "$EXPECTED_PACKAGE_NAME" ] || [ "$pkg_version" != "$EXPECTED_PACKAGE_VERSION" ]; then
-            echo "::error::Canonical artifact identity mismatch: expected $EXPECTED_PACKAGE_NAME@$EXPECTED_PACKAGE_VERSION but received $pkg_name@$pkg_version. Refusing to publish or stage another package."
+          pkg_name="$EXPECTED_PACKAGE_NAME"
+          pkg_version="$EXPECTED_PACKAGE_VERSION"
+          if ! registry_state="$(node .github/release-runtime/actions/release-runtime/check-npm-publication.mjs "$pkg_name" "$pkg_version" "${files[0]}")"; then
+            echo "::error::Cannot verify the canonical artifact or inspect $pkg_name@$pkg_version on $REGISTRY_ALIAS."
             exit 1
           fi
           # Use the target registry for scoped packages as well as unscoped ones.
@@ -753,28 +705,20 @@ jobs:
           if [[ "$pkg_name" == @*/* ]]; then
             printf '%s:registry=%s\n' "${pkg_name%%/*}" "$REGISTRY_URL" >> "$npmrc"
           fi
-          local_shasum="$(shasum -a 1 "${files[0]}" | awk '{print $1}')"
-          if npm view "$pkg_name@$pkg_version" dist.shasum --registry="$REGISTRY_URL" --userconfig="$npmrc" --json > "$RUNNER_TEMP/npm-registry-version.json" 2>"$RUNNER_TEMP/npm-registry-version.err"; then
-            published_shasum="$(jq -r 'if type == "string" then . else empty end' "$RUNNER_TEMP/npm-registry-version.json")"
+          if [ "$registry_state" != missing ]; then
             reason="version $pkg_version already published"
-            if [ -z "$published_shasum" ]; then
-              reason="$reason (registry checksum unavailable; existing artifact not verified)"
-            elif [ "$published_shasum" != "$local_shasum" ]; then
-              reason="$reason (checksum differs from canonical tarball; existing artifact left unchanged)"
-            else
-              reason="$reason (identical canonical tarball)"
-            fi
+            case "$registry_state" in
+              unverified) reason="$reason (registry checksum unavailable; existing artifact not verified)" ;;
+              different) reason="$reason (checksum differs from canonical tarball; existing artifact left unchanged)" ;;
+              identical) reason="$reason (identical canonical tarball)" ;;
+              *) echo "::error::Unexpected registry check result"; exit 1 ;;
+            esac
             echo "::warning title=Already published: $pkg_name@$pkg_version ($REGISTRY_ALIAS)::$reason; skipping registry publication."
             echo "⚠️ **$REGISTRY_ALIAS:** $pkg_name@$pkg_version skipped — $reason." >> "$GITHUB_STEP_SUMMARY"
             echo "status=skipped" >> "$GITHUB_OUTPUT"
             echo "reason=$reason" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! grep -Eq 'E404|404 Not Found' "$RUNNER_TEMP/npm-registry-version.err"; then
-            echo "::error::Cannot inspect $pkg_name@$pkg_version on $REGISTRY_ALIAS; refusing to publish without confirming version availability."
-            exit 1
-          fi
-
           # npm's trusted publishing requires a matching publisher configuration
           # on npmjs.com and Actions OIDC. Tokens remain supported for other registries.
           npm_oidc=false
@@ -803,7 +747,7 @@ jobs:
               args=(stage publish "${files[0]}" --registry="$REGISTRY_URL" --userconfig="$npmrc" --access=public)
               if [ -n "$DIST_TAG" ]; then args+=(--tag="$DIST_TAG"); fi
               # npm's stage endpoint can report an existing immutable version
-              # even when npm view dist.shasum gave E404. Treat ONLY that
+              # even when the registry lookup reported it missing. Treat ONLY that
               # explicit E409 response as a no-op; preserve genuine failures.
               stage_log="$(mktemp)"
               if npm "${args[@]}" >"$stage_log" 2>&1; then
@@ -927,9 +871,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           sparse-checkout: |
-            scripts/finalize-staged-releases.mjs
-            scripts/release-artifact.mjs
-            scripts/verify-extension-publication.mjs
+            actions/release-runtime
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
@@ -944,7 +886,7 @@ jobs:
           RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
           PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
           PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
-        run: node scripts/finalize-staged-releases.mjs mark
+        run: node actions/release-runtime/finalize-staged-releases.mjs mark
 
   finalize-github-release:
     name: "job: Verify required registries and finalize GitHub Release"

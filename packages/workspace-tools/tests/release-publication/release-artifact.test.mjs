@@ -2,7 +2,7 @@ import { test, expect } from "vitest";
 import {
   artifactName,
   verifyArtifact,
-} from "../../../../scripts/release-artifact.mjs";
+} from "../../src/release-publication/release-artifact.ts";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

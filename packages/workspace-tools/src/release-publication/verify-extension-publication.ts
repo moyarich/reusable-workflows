@@ -1,9 +1,23 @@
+import type { Publication, PublicationTarget } from "./publication.ts";
+
+interface MarketplaceResult {
+  extensions?: {
+    publisher?: { publisherName: string };
+    extensionName: string;
+    versions?: { version: string; targetPlatform?: string }[];
+  }[];
+}
+
 // Public store verification. A submission or review is not publication.
-export async function verifyExtensionPublication(info, target, options = {}) {
+export async function verifyExtensionPublication(
+  info: Publication,
+  target: PublicationTarget,
+  options: { fetch?: typeof globalThis.fetch; env?: NodeJS.ProcessEnv } = {},
+) {
   const request = options.fetch ?? globalThis.fetch;
   const version = info.version;
   const enc = encodeURIComponent;
-  async function json(url, init = {}) {
+  async function json(url: string, init: RequestInit = {}) {
     const response = await request(url, {
       ...init,
       redirect: "error",
@@ -59,7 +73,7 @@ export async function verifyExtensionPublication(info, target, options = {}) {
       },
     );
     return Boolean(
-      data?.results?.some((result) =>
+      data?.results?.some((result: MarketplaceResult) =>
         result.extensions?.some(
           (extension) =>
             (
@@ -77,7 +91,7 @@ export async function verifyExtensionPublication(info, target, options = {}) {
     );
   }
   if (type === "firefox") {
-    const id = target.query.addonId;
+    const id = target.query?.addonId;
     if (!id || typeof id !== "string") throw Error("Missing Firefox add-on ID");
     const data = await json(
       "https://addons.mozilla.org/api/v5/addons/addon/" +
@@ -89,8 +103,8 @@ export async function verifyExtensionPublication(info, target, options = {}) {
     return Boolean(data?.version === version && data.file?.status === "public");
   }
   if (type === "chrome") {
-    const { publisherId, extensionId } = target.query;
-    if (!publisherId || !/^[a-p]{32}$/.test(extensionId ?? ""))
+    const { publisherId, extensionId } = target.query ?? {};
+    if (!publisherId || !extensionId || !/^[a-p]{32}$/.test(extensionId))
       throw Error("Invalid Chrome store identity");
     const env = options.env ?? process.env;
     if (
@@ -122,7 +136,7 @@ export async function verifyExtensionPublication(info, target, options = {}) {
     );
     return Boolean(
       data?.publishedItemRevisionStatus?.distributionChannels?.some(
-        (channel) =>
+        (channel: { crxVersion: string; deployPercentage: number }) =>
           channel.crxVersion === version && channel.deployPercentage > 0,
       ),
     );

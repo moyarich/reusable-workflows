@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { planPublishedAssetBackfill } from "../../../../scripts/release-artifact.mjs";
+import { planPublishedAssetBackfill } from "../../src/release-publication/release-artifact.ts";
 
 const filename = "example-1.0.0.tgz";
 const digest = "sha256:" + "a".repeat(64);

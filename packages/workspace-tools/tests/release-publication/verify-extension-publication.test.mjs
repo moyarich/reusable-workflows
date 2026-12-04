@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { verifyExtensionPublication } from "../../../../scripts/verify-extension-publication.mjs";
+import { verifyExtensionPublication } from "../../src/release-publication/verify-extension-publication.ts";
 const response = (data, status = 200) => ({
   ok: status >= 200 && status < 300,
   status,
