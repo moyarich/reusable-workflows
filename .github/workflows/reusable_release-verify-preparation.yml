@@ -18,7 +18,7 @@ on:
 permissions: {}
 jobs:
   verify:
-    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'release/prepare-') && github.event.pull_request.base.ref == inputs.expected-base) || (github.event_name == 'workflow_dispatch' && inputs.pr-number != '') }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'release/prepare-') && github.event.pull_request.base.ref == inputs.expected-base) || ((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && inputs.pr-number != '') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          if [[ "${{ github.event_name }}" != "pull_request" ]]; then
             [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Invalid PR number'; exit 1; }
             gh api "repos/$GH_REPO/pulls/$PR_NUMBER" > "$RUNNER_TEMP/approved-pr.json"
           else
@@ -53,6 +53,9 @@ jobs:
             .head.repo.full_name == $repo and (.head.ref | startswith("release/prepare-")) and
             (.merge_commit_sha | type == "string" and test("^[a-f0-9]{40}$"))
           ' "$RUNNER_TEMP/approved-pr.json" > /dev/null || { echo '::error::PR is not an approved merged release preparation'; exit 1; }
+          if [[ "${{ github.event_name }}" == push ]]; then
+            [[ "$(jq -r '.merge_commit_sha' "$RUNNER_TEMP/approved-pr.json")" == "$GITHUB_SHA" ]] || { echo '::error::Approved PR does not match pushed commit'; exit 1; }
+          fi
           echo "merge-sha=$(jq -r '.merge_commit_sha' "$RUNNER_TEMP/approved-pr.json")" >> "$GITHUB_OUTPUT"
           echo "pr-file=$RUNNER_TEMP/approved-pr.json" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7

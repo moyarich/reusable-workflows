@@ -66,7 +66,7 @@ jobs:
 
   draft:
     name: "Draft · ${{ matrix.name }}@${{ matrix.version }}"
-    needs: plan
+    needs: [plan, verify]
     if: ${{ needs.plan.result == 'success' }}
     strategy:
       fail-fast: false
@@ -84,7 +84,9 @@ jobs:
       tag-prefix: ${{ format('{0}@', matrix.name) }}
       package-name: ${{ matrix.name }}
       package-directory: ${{ matrix.directory }}
-      target-key: ${{ matrix.name }}
+      target-key: ${{ matrix.directory }}
+      approved-changelog: true
+      approved-sha: ${{ needs.verify.outputs.merge-sha }}
       release-name: ${{ format('{0} v{1}', matrix.name, matrix.version) }}
       changelog-path: ${{ format('{0}/CHANGELOG.md', matrix.directory) }}
       dry-run: ${{ inputs.dry-run }}
