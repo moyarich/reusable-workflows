@@ -43,8 +43,7 @@ export function validatePublication(info, release) {
       info.tag,
     ) ||
     !Array.isArray(info.targets) ||
-    !info.targets.length ||
-    !info.targets.some((t) => t.publishGithubRelease === true)
+    !info.targets.length
   )
     throw Error("Invalid release publication metadata");
   const aliases = new Set();

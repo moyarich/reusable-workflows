@@ -265,9 +265,12 @@ jobs:
           selected = selection == 'all' ? aliases.select { |_, entry| entry['enabled'] != false } : aliases.select { |name, _| name == selection }
           abort "Unknown registry selection: #{selection}" if selected.empty?
           abort 'URL override requires a single registry' unless url_override.empty? || selected.size == 1
-          required = aliases.select { |_, entry| entry['enabled'] != false }
-          abort 'Registry URL override requires repository registry configuration for multi-destination releases' if !url_override.empty? && required.size > 1
-          all_targets = required.map do |name, entry|
+          aliases.each do |name, entry|
+            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry.fetch('enabled', true)) && [true, false].include?(entry.fetch('required', true))
+          end
+          enabled = aliases.select { |_, entry| entry['enabled'] != false }
+          abort 'Registry URL override requires repository registry configuration for multi-destination releases' if !url_override.empty? && enabled.size > 1
+          all_targets = enabled.map do |name, entry|
             abort "Disabled registry: #{name}" if entry['enabled'] == false
             url = url_override.empty? ? entry.fetch('url', '').to_s : url_override
             uri = URI.parse(url)
@@ -278,6 +281,7 @@ jobs:
             {'alias' => name, 'registry' => backend, 'url' => url, 'publishGithubRelease' => entry.fetch('publish-github-release', false), 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
           end
           targets = all_targets.select { |target| selected.key?(target['alias']) }
+          required_targets = all_targets.select { |target| aliases.fetch(target['alias']).fetch('required', true) }
           abort 'Selected registry is disabled' if targets.empty?
           File.open(ENV.fetch('GITHUB_ENV'), 'a') do |file|
             file.puts "REGISTRIES_JSON=#{JSON.generate(targets)}"
@@ -285,11 +289,11 @@ jobs:
             file.puts "INSTALL_REGISTRY_SCOPE=#{override_document.fetch('install-scope', base_document.fetch('install-scope', ''))}"
             file.puts "EFFECTIVE_REGISTRY=#{targets.size == 1 ? targets.first['registry'] : 'all'}"
             file.puts "EFFECTIVE_REGISTRY_URL=#{targets.size == 1 ? targets.first['url'] : ''}"
-            file.puts "PUBLISH_GITHUB_RELEASE=#{all_targets.any? { |target| target['publishGithubRelease'] }}"
+            file.puts "PUBLISH_GITHUB_RELEASE=#{!required_targets.empty?}"
           end
           File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
             out.puts "targets-json=#{JSON.generate(targets)}"
-            out.puts "required-targets-json=#{JSON.generate(all_targets)}"
+            out.puts "required-targets-json=#{JSON.generate(required_targets)}"
           end
           puts "Registry config: #{!requested.empty? && File.file?(requested) ? requested : fallback}; selected: #{targets.map { |target| target['alias'] }.join(', ')}"
           RUBY

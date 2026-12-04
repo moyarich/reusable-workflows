@@ -2,6 +2,7 @@
 # Install-only defaults. Publication must override scoped routing per target.
 install-registry: https://npm.pkg.github.com
 install-scope: '@moyarich'
+artifact-type: npm
 registries:
   npm:
     url: https://registry.npmjs.org
@@ -9,6 +10,7 @@ registries:
     token-source: npm-token
     publish-mode: staged
     enabled: true
+    required: true
     publish-github-release: false
     query:
       type: npm
@@ -18,6 +20,7 @@ registries:
     token-source: github-token
     publish-mode: direct
     enabled: true
+    required: true
     publish-github-release: true
     query:
       type: npm

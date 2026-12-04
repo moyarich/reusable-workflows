@@ -1,17 +1,26 @@
 # Default VS Code extension registry definitions. Caller YAML extends by alias.
 # Credentials are provided through caller workflow secrets; never store tokens here.
+artifact-type: vscode
 registries:
   openvsx:
     url: https://open-vsx.org
     enabled: true
+    required: true
+    publish-mode: direct
     backend: ovsx
+    query:
+      type: openvsx
     token-source: OVSX_PAT
     token-env: OVSX_PAT
     publish-command: 'npx --yes ovsx publish "$VSIX_FILE"'
   marketplace:
     url: https://marketplace.visualstudio.com
     enabled: true
+    required: true
+    publish-mode: direct
     backend: vsce
+    query:
+      type: marketplace
     token-source: VSCE_PAT
     token-env: VSCE_PAT
     publish-command: 'npx --yes @vscode/vsce publish --packagePath "$VSIX_FILE"'
