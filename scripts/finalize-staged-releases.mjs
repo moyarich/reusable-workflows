@@ -32,12 +32,6 @@ export function writePublication(body, info) {
     " -->\n"
   );
 }
-function matchesDraftTag(release, tag) {
-  return (
-    release.tag_name === tag ||
-    (release.draft === true && /^untagged-[a-f0-9]+$/.test(release.tag_name))
-  );
-}
 export function validatePublication(info, release) {
   const type = info.artifactType ?? "npm";
   artifactName({
@@ -48,7 +42,7 @@ export function validatePublication(info, release) {
   });
   if (
     info.schemaVersion !== 1 ||
-    !matchesDraftTag(release, info.tag) ||
+    (release.draft !== true && release.tag_name !== info.tag) ||
     !/^[a-f0-9]{40}$/.test(info.commit) ||
     !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/.test(info.package) ||
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
@@ -110,16 +104,21 @@ export async function finalizeRelease(release, api, query, dryRun) {
   );
   if (assets.length !== 1)
     throw Error("Expected exactly one canonical release archive");
+  if (release.tag_name !== info.tag && await api.tagExists(release.tag_name))
+    throw Error("Draft refers to a different existing Git tag");
   const archive = await api.archive(assets[0], info);
   const checks = await Promise.all(
     info.targets.map((t) => query(info, t, archive)),
   );
   if (!checks.every(Boolean)) return "awaiting registry publication";
   const current = await api.release(release.id);
-  if (!current.draft) return "already published";
+  if (!current.draft) {
+    if (current.id !== release.id || current.tag_name !== info.tag)
+      throw Error("Published release identity changed");
+    return "already published";
+  }
   if (
     current.id !== release.id ||
-    !matchesDraftTag(current, info.tag) ||
     current.tag_name !== release.tag_name ||
     current.name !== release.name ||
     JSON.stringify(readPublication(current.body)) !== JSON.stringify(info) ||
@@ -165,6 +164,16 @@ async function main() {
     release: (id) => get("repos/" + repo + "/releases/" + id),
     commit: (tag) =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
+    tagExists: (tag) => {
+      if (!tag) return false;
+      try {
+        get("repos/" + repo + "/git/ref/tags/" + encodeURIComponent(tag));
+        return true;
+      } catch (error) {
+        if (/HTTP 404/.test(String(error.stderr))) return false;
+        throw error;
+      }
+    },
     publish: (id, tag) => {
       const result = JSON.parse(
         gh(
@@ -222,7 +231,7 @@ async function main() {
   };
   if (process.argv[2] === "mark") {
     const release = api.release(e.RELEASE_ID);
-    if (!release.draft || !matchesDraftTag(release, e.RELEASE_TAG))
+    if (!release.draft || String(release.id) !== e.RELEASE_ID)
       throw Error("Release identity changed");
     const info = validatePublication(
       {
@@ -240,6 +249,8 @@ async function main() {
     );
     if (api.commit(info.tag) !== info.commit)
       throw Error("Canonical tag changed");
+    if (release.tag_name !== info.tag && api.tagExists(release.tag_name))
+      throw Error("Draft refers to a different existing Git tag");
     const expectedAsset = artifactName({
       type: info.artifactType ?? "npm",
       name: info.package,
