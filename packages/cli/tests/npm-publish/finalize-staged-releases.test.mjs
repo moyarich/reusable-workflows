@@ -20,7 +20,6 @@ const info = {
       alias: "github",
       url: "https://npm.pkg.github.com",
       tokenSource: "github-token",
-      publishGithubRelease: true,
     },
   ],
 };

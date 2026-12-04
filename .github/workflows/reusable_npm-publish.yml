@@ -168,7 +168,6 @@ jobs:
       required-targets-json: ${{ steps.registries.outputs.required-targets-json }}
       release-id: ${{ steps.release-state.outputs.id }}
       release-is-draft: ${{ steps.release-state.outputs.draft }}
-      publish-github-release: ${{ env.PUBLISH_GITHUB_RELEASE }}
       release-tag: ${{ steps.plan.outputs.release-tag }}
       release-name: ${{ steps.plan.outputs.release-name }}
       package-name: ${{ steps.plan.outputs.name }}
@@ -278,7 +277,7 @@ jobs:
             abort "Invalid publish mode for #{name}" unless %w[staged direct].include?(entry.fetch('publish-mode', 'direct'))
             backend = entry.fetch('backend', 'custom')
             abort "Invalid backend for #{name}" unless backend.is_a?(String) && backend.match?(/^[a-z][a-z0-9_-]*$/)
-            {'alias' => name, 'registry' => backend, 'url' => url, 'publishGithubRelease' => entry.fetch('publish-github-release', false), 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
+            {'alias' => name, 'registry' => backend, 'url' => url, 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
           end
           targets = all_targets.select { |target| selected.key?(target['alias']) }
           required_targets = all_targets.select { |target| aliases.fetch(target['alias']).fetch('required', true) }
@@ -289,7 +288,6 @@ jobs:
             file.puts "INSTALL_REGISTRY_SCOPE=#{override_document.fetch('install-scope', base_document.fetch('install-scope', ''))}"
             file.puts "EFFECTIVE_REGISTRY=#{targets.size == 1 ? targets.first['registry'] : 'all'}"
             file.puts "EFFECTIVE_REGISTRY_URL=#{targets.size == 1 ? targets.first['url'] : ''}"
-            file.puts "PUBLISH_GITHUB_RELEASE=#{!required_targets.empty?}"
           end
           File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
             out.puts "targets-json=#{JSON.generate(targets)}"
@@ -920,7 +918,7 @@ jobs:
   mark-staged-release:
     name: "job: Record pending publication on release"
     needs: [publish-package, aggregate]
-    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.can-publish == 'true' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
+    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.can-publish == 'true' && needs.publish-package.outputs.required-targets-json != '[]' && needs.publish-package.outputs.release-is-draft == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
