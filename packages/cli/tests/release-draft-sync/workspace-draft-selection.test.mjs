@@ -125,11 +125,19 @@ describe("existing package draft selection", () => {
     expect(select([draft], "packages/core").matrix.include).toEqual([]);
   });
   it("ignores future drafts until their manifest version is prepared", () => {
-    expect(select([{ ...draft, tag_name: "@example/ui@0.3.0" }]).matrix.include).toEqual([]);
-    expect(select([draft, { ...draft, id: 43, tag_name: "@example/ui@0.3.0" }]).matrix.include).toHaveLength(1);
+    expect(
+      select([{ ...draft, tag_name: "@example/ui@0.3.0" }]).matrix.include,
+    ).toEqual([]);
+    expect(
+      select([draft, { ...draft, id: 43, tag_name: "@example/ui@0.3.0" }])
+        .matrix.include,
+    ).toHaveLength(1);
   });
   it("skips staged drafts even when the manifest still matches", () => {
-    expect(select([{ ...draft, body: "<!-- release-publication:v1 metadata -->" }]).matrix.include).toEqual([]);
+    expect(
+      select([{ ...draft, body: "<!-- release-publication:v1 metadata -->" }])
+        .matrix.include,
+    ).toEqual([]);
   });
   it("rejects duplicate or different-branch drafts", () => {
     for (const releases of [
