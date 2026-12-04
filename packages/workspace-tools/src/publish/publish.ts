@@ -1,3 +1,4 @@
+import { queryNpmField } from "../release-publication/npm-registry.ts";
 import {
   existsSync,
   mkdirSync,
@@ -333,69 +334,17 @@ export function packageRegistryState(
   registry: Registry,
 ) {
   const config = registryConfig(registry);
-  const directory = mkdtempSync(join(tmpdir(), "workspace-publish-registry-"));
-  const npmrc = join(directory, "npmrc");
-
-  const configLines = [`registry=${config.url}`];
-
-  if (config.token) {
-    configLines.push(`//${config.host}/:_authToken=\${NODE_AUTH_TOKEN}`);
-  }
-
-  writeFileSync(npmrc, configLines.concat("").join("\n"));
-
-  const args = [
-    "view",
-    `${pkg.manifest.name}@${pkg.manifest.version}`,
-    "version",
-    "--registry",
-    config.url,
-    "--json",
-  ];
-
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    NPM_CONFIG_USERCONFIG: npmrc,
-    npm_config_userconfig: npmrc,
-  };
-
-  if (config.token) {
-    env.NODE_AUTH_TOKEN = config.token;
-  } else {
-    delete env.NODE_AUTH_TOKEN;
-  }
-
+  const { name, version } = pkg.manifest;
   try {
-    execFileSync("npm", args, {
-      env,
-      stdio: "pipe",
-    });
-
-    return "published";
+    return queryNpmField({ name, version }, config, "version")
+      ? "published"
+      : "missing";
   } catch (error) {
-    const commandError = error as Error & {
-      stdout?: string | Buffer;
-      stderr?: string | Buffer;
-    };
-    const output = [
-      commandError.stdout ?? "",
-      commandError.stderr ?? "",
-      commandError.message,
-    ].join("\n");
-
-    if (/E404|404 Not Found|is not in this registry/i.test(output)) {
-      return "missing";
-    }
-
+    const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Could not check ${pkg.manifest.name}@${pkg.manifest.version} on ${registry}: ${commandError.message}`,
+      `Could not check ${name}@${version} on ${registry}: ${message}`,
       { cause: error },
     );
-  } finally {
-    rmSync(directory, {
-      recursive: true,
-      force: true,
-    });
   }
 }
 

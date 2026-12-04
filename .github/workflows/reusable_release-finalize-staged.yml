@@ -15,9 +15,9 @@ on:
         type: string
         default: ""
       backfill-targets:
-        description: JSON publication targets required for recovery
+        description: JSON publication targets for recovery. Empty uses the shared registry defaults.
         type: string
-        default: "[]"
+        default: ""
     secrets:
       npm-token:
         required: false
@@ -49,15 +49,15 @@ jobs:
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           sparse-checkout: |
-            scripts/finalize-staged-releases.mjs
-            scripts/release-artifact.mjs
-            scripts/verify-extension-publication.mjs
+            actions/release-runtime
+            .github/reusable-configurations/package-registries.yml
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
           package-manager-cache: false
       - name: Verify pending publications and finalize existing releases
+        uses: ./actions/release-runtime
         env:
           GH_TOKEN: ${{ github.token }}
           NPM_TOKEN: ${{ secrets.npm-token }}
@@ -68,5 +68,5 @@ jobs:
           DRY_RUN: ${{ inputs.dry-run }}
           RELEASE_ID: ${{ inputs.release-id }}
           BACKFILL_PACKAGE_PATTERN: ${{ inputs.backfill-package-pattern }}
+          REGISTRY_DEFAULTS: .github/reusable-configurations/package-registries.yml
           BACKFILL_TARGETS: ${{ inputs.backfill-targets }}
-        run: node scripts/finalize-staged-releases.mjs

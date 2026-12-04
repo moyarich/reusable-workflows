@@ -347,25 +347,19 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
           node --input-type=module <<'NODE'
+          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release-runtime/finalize-staged-releases.mjs";
           import { readFileSync, appendFileSync } from "node:fs";
           import { join } from "node:path";
           const e = process.env;
           const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
           const prefix = e.TAG_PREFIX;
-          const publication = r => {
-            const matches = [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)];
-            if (matches.length > 1) throw Error("Duplicate publication metadata: " + r.tag_name);
-            return matches.length ? JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8")) : null;
-          };
+          const publication = r => readPublication(r.body);
           const canonicalTag = r => (r.draft && publication(r)?.tag) || r.tag_name;
           const versionOf = r => canonicalTag(r).startsWith(prefix) ? canonicalTag(r).slice(prefix.length) : "";
           const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
           const staged = r => {
-            if (!r.draft) return false;
-            const matches = [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)];
-            if (!matches.length) return false;
-            if (matches.length !== 1) throw Error("Duplicate publication metadata: " + r.tag_name);
-            const info = JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
+            const info = r.draft && publication(r);
+            if (!info) return false;
             if (info.schemaVersion !== 1 || info.tag !== canonicalTag(r) || info.version !== versionOf(r) || !/^[a-f0-9]{40}$/.test(info.commit))
               throw Error("Invalid publication metadata: " + r.tag_name);
             return true;
@@ -397,7 +391,7 @@ jobs:
           const candidates = scoped.filter(r => r.draft && !staged(r) &&
             (!baseline || compare(versionOf(r), versionOf(baseline)) > 0));
           if (stagedBaseline) {
-            const info = JSON.parse(Buffer.from([...baseline.body.matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)][0][1], "base64").toString("utf8"));
+            const info = publication(baseline);
             const {execFileSync} = await import("node:child_process");
             const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
             if (git("rev-list","-n","1","refs/tags/" + canonicalTag(baseline)) !== info.commit)
@@ -1028,6 +1022,7 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
           node --input-type=module <<'NODE'
+          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release-runtime/finalize-staged-releases.mjs";
           import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
           import { execFileSync } from "node:child_process";
           const e = process.env;
@@ -1037,7 +1032,7 @@ jobs:
           if (releases.some(r => !r.draft && r.tag_name === tag))
             throw Error("Published release already exists: " + tag);
           const matches = releases.filter(r => r.draft && r.tag_name.startsWith(tag));
-          if (releases.some(r => r.draft && [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)].some(m => JSON.parse(Buffer.from(m[1], "base64").toString("utf8")).tag === tag)))
+          if (releases.some(r => r.draft && readPublication(r.body)?.tag === tag))
             throw Error("Staged release already exists: " + tag);
           if (matches.some(r => r.tag_name !== tag) || matches.length > 1)
             throw Error("Ambiguous native draft selection for " + tag);

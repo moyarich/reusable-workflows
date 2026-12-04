@@ -8,5 +8,11 @@
     "outDir": "dist"
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/bin/**", "src/**/action-entry.ts", "dist", "node_modules"]
+  "exclude": [
+    "src/bin/**",
+    "src/release-finalize/**",
+    "src/**/action-entry.ts",
+    "dist",
+    "node_modules"
+  ]
 }

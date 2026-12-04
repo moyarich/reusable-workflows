@@ -73,3 +73,24 @@ The npm build also runs TypeScript with `tsconfig.modules.json`, producing
 JavaScript modules and matching declarations in `dist/`. Package exports
 expose the root API and module subpaths. This does not require `unplugin-dts` or a
 Vite library configuration. The combined executable remains in `dist/bin/`.
+
+## Release workflow runtime
+
+The release workflows check out `actions/release-runtime/` from their own
+workflow revision. Its composite action is authored in
+`packages/actions/actions/release-runtime/action.yml` and delegates to the
+generated runtime. Run `npm run build:actions` to regenerate it.
+
+`packages/workspace-tools/src/release-publication/` owns archive validation,
+publication metadata, registry policy, checksum comparison, and registry
+queries. `packages/cli/src/release-finalize/` owns GitHub release lookup,
+updates, and reporting. Draft selection also uses the persistent marker
+reader in `packages/cli/src/release-draft-sync/`.
+
+The package assets workflow attaches the canonical tarball. npm publication
+records pending metadata on the draft before staging the tarball. The
+scheduled finalizer checks that the version is visible in every required
+registry and that the registry bytes match the release archive. A staged
+submission remains pending until approval and registry visibility. A
+manual metadata backfill records verified metadata on the draft for a
+subsequent finalizer run.

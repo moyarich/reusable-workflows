@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             actions
-            scripts/find-canonical-release.mjs
+            actions/release-runtime
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         if: ${{ inputs.selection-source == 'manual' }}
@@ -146,7 +146,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
-          import { findCanonicalRelease } from './.github/reusable-workflows-runtime/scripts/find-canonical-release.mjs';
+          import { findCanonicalRelease } from './.github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs';
           const e = process.env;
           const packages = JSON.parse(e.DISCOVERED).included;
           if (!Array.isArray(packages)) throw Error('Invalid package inventory');
@@ -281,7 +281,7 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/release-runtime
-          sparse-checkout: scripts/find-canonical-release.mjs
+          sparse-checkout: actions/release-runtime
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve canonical release source
@@ -295,7 +295,7 @@ jobs:
             test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit"
           fi
           releases="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          release="$(node .github/release-runtime/scripts/find-canonical-release.mjs "$TAG" <<< "$releases")"
+          release="$(node .github/release-runtime/actions/release-runtime/find-canonical-release.mjs "$TAG" <<< "$releases")"
           id="$(jq -r '.id // empty' <<< "$release")"
           if [ "${{ inputs.dry-run }}" != true ]; then test -n "$id"; fi
           {
@@ -329,9 +329,8 @@ jobs:
             exit 1
           fi
 
-          SAFE_NAME="${PACKAGE_NAME#@}"
-          SAFE_NAME="${SAFE_NAME//\//-}"
-          EXPECTED_NAME="$SAFE_NAME-$PACKAGE_VERSION.tgz"
+          contract=".github/release-runtime/actions/release-runtime/release-artifact.mjs"
+          EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
           RELEASE="{}"
           if [ -n "$RELEASE_ID" ]; then RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"; fi
           ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[]? | select(.name == $name)]' <<< "$RELEASE")"
@@ -343,8 +342,7 @@ jobs:
             EXPECTED_DIGEST="$(jq -er '.[0].digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$ASSETS")"
             ARTIFACT_PATH="$ARTIFACT_DIRECTORY/$EXPECTED_NAME"
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$ARTIFACT_PATH"
-            [ "sha256:$(sha256sum "$ARTIFACT_PATH" | cut -d ' ' -f1)" = "$EXPECTED_DIGEST" ] || { echo "::error::Canonical archive digest mismatch"; exit 1; }
-            tar -xOzf "$ARTIFACT_PATH" package/package.json | jq -e --arg name "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" '.name == $name and .version == $version' >/dev/null
+            node "$contract" verify npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "" "$ARTIFACT_PATH" "$EXPECTED_DIGEST" >/dev/null
             {
               echo "source=release-asset"
               echo "path=$ARTIFACT_PATH"

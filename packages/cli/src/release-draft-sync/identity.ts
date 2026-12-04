@@ -55,13 +55,30 @@ const parsers: Record<string, MarkerParser> = {
   v2: parseV2,
 };
 
-/** Parse the canonical or legacy identity marker from release notes. */
-export function parseReleaseMarker(body: string = ""): ParsedMarker | null {
+function readVersionedMarker(body: string): [string, string] | null {
   const matches = [...body.matchAll(versionedMarker)];
   if (matches.length > 1)
     throw new Error("Multiple release identity markers found.");
-  if (matches.length === 1) {
-    const [, version, content] = matches[0];
+  return matches.length ? [matches[0][1], matches[0][2]] : null;
+}
+
+/** Resolve the tag from a persistent draft, including earlier tag-only markers. */
+export function readDraftTag(body: string): string | undefined {
+  const marker = readVersionedMarker(body);
+  if (marker?.[0] !== "v2") return;
+  const fields = marker[1]
+    .trim()
+    .split("\n")
+    .filter((line) => line.startsWith("tag="));
+  if (fields.length !== 1) throw new Error("Invalid release identity metadata");
+  return fields[0].slice(4);
+}
+
+/** Parse the canonical or legacy identity marker from release notes. */
+export function parseReleaseMarker(body: string = ""): ParsedMarker | null {
+  const marker = readVersionedMarker(body);
+  if (marker) {
+    const [version, content] = marker;
     const parser = parsers[version];
     if (!parser)
       throw new Error(

@@ -1,11 +1,14 @@
+import { findCanonicalRelease } from "../../src/release-finalize/find-canonical-release.ts";
+import { artifactName } from "../../../workspace-tools/src/release-publication/release-artifact.ts";
 import { test, expect } from "vitest";
 import {
   backfillRelease,
   finalizeRelease,
   readPublication,
+  recordPendingPublication,
   writePublication,
   verifyRegistryDist,
-} from "../../../../scripts/finalize-staged-releases.mjs";
+} from "../../src/release-finalize/finalize-staged-releases.ts";
 const info = {
   schemaVersion: 1,
   tag: "@example/pkg@0.2.0",
@@ -305,4 +308,59 @@ test("backfill records both required registry targets only after verifying their
     }),
   ).toBe("skipped — publication metadata already present");
   expect(writes).toHaveLength(1);
+});
+
+test("the scheduled finalizer completes the draft after asynchronous npm approval", async () => {
+  const taggedDraft = { ...release, body: "Curated notes", assets: [] };
+  let draft = taggedDraft;
+  expect(findCanonicalRelease([draft], info.tag)).toBe(taggedDraft);
+  const filename = artifactName({
+    type: "npm",
+    name: info.package,
+    version: info.version,
+  });
+  draft = { ...draft, assets: [{ ...release.assets[0], name: filename }] };
+
+  const checksum = "a".repeat(40);
+  let availableOnNpm = false;
+  let publications = 0;
+  const api = {
+    commit: async () => info.commit,
+    tagExists: async () => true,
+    archive: async (asset) => {
+      expect(asset.name).toBe(filename);
+      return { sha1: checksum };
+    },
+    release: async () => draft,
+    updateBody: async (id, body) => {
+      expect(id).toBe(draft.id);
+      draft = { ...draft, body };
+      return draft;
+    },
+    publish: async (id, tag) => {
+      expect(id).toBe(draft.id);
+      expect(tag).toBe(info.tag);
+      publications++;
+      draft = { ...draft, draft: false };
+    },
+  };
+  const query = async (_, target) =>
+    target.alias === "github" || availableOnNpm ? { shasum: checksum } : false;
+
+  await recordPendingPublication(draft, info, api);
+  expect(draft.draft).toBe(true);
+  expect(readPublication(draft.body)).toEqual(info);
+  expect(await finalizeRelease(draft, api, query, false)).toBe(
+    "awaiting registry publication",
+  );
+  expect(publications).toBe(0);
+
+  availableOnNpm = true;
+  expect(await finalizeRelease(draft, api, query, true)).toBe(
+    "ready (preview)",
+  );
+  expect(draft.draft).toBe(true);
+  expect(await finalizeRelease(draft, api, query, false)).toBe("published");
+  expect(publications).toBe(1);
+  expect(await finalizeRelease(draft, api, query, false)).toBe("skipped");
 });

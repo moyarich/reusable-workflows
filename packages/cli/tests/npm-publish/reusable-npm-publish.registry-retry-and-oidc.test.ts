@@ -57,25 +57,22 @@ describe("npm registry publishing is safe to retry", () => {
     expect(step).toContain(
       "EXPECTED_PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}",
     );
-    expect(step).toContain('"$pkg_name" != "$EXPECTED_PACKAGE_NAME"');
-    expect(step).toContain('"$pkg_version" != "$EXPECTED_PACKAGE_VERSION"');
-    expect(step).toContain("Canonical artifact identity mismatch");
-    expect(step.indexOf("Canonical artifact identity mismatch")).toBeLessThan(
-      step.indexOf('npm view "$pkg_name@$pkg_version" dist.shasum'),
+    expect(step).toContain('pkg_name="$EXPECTED_PACKAGE_NAME"');
+    expect(step).toContain('pkg_version="$EXPECTED_PACKAGE_VERSION"');
+    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+      step.indexOf("args=(stage publish"),
     );
   });
 
   it("warns and skips versions that already exist without attempting to publish them again", () => {
-    expect(step).toContain('local_shasum="$(shasum -a 1');
-    expect(step).toContain('npm view "$pkg_name@$pkg_version" dist.shasum');
-    expect(step).toContain('"$published_shasum" != "$local_shasum"');
+    expect(step).toContain('if [ "$registry_state" != missing ]; then');
     expect(step).toContain("existing artifact left unchanged");
     expect(step).toContain("::warning title=Already published:");
     expect(step).toContain('echo "status=skipped" >> "$GITHUB_OUTPUT"');
     expect(step).toContain("skipping registry publication");
-    expect(
-      step.indexOf('npm view "$pkg_name@$pkg_version" dist.shasum'),
-    ).toBeLessThan(step.indexOf('args=(publish "${files[0]}"'));
+    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+      step.indexOf('args=(publish "${files[0]}"'),
+    );
   });
 
   it("treats skipped existing versions as completed without hiding genuine registry failures", () => {

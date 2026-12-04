@@ -2,13 +2,42 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
+export function archiveChecksums(bytes: Buffer) {
+  return {
+    sha1: createHash("sha1").update(bytes).digest("hex"),
+    integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64"),
+  };
+}
+
+export interface ArtifactIdentity {
+  type: ArtifactType;
+  name: string;
+  version: string;
+  variant?: string;
+}
+
+export interface ReleaseAsset {
+  id: number;
+  name: string;
+  digest?: string | null;
+  size?: number;
+  state: string;
+}
+
 export const artifactTypes = Object.freeze({
   npm: ".tgz",
   vscode: ".vsix",
   browser: ".zip",
 });
 
-export function artifactName({ type, name, version, variant = "" }) {
+export type ArtifactType = keyof typeof artifactTypes;
+
+export function artifactName({
+  type,
+  name,
+  version,
+  variant = "",
+}: ArtifactIdentity) {
   if (!Object.hasOwn(artifactTypes, type))
     throw Error("Unsupported artifact type");
   if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/i.test(name))
@@ -26,7 +55,11 @@ export function artifactName({ type, name, version, variant = "" }) {
   );
 }
 
-export function planPublishedAssetBackfill(release, filename, digest) {
+export function planPublishedAssetBackfill(
+  release: { draft: boolean; assets?: ReleaseAsset[]; immutable?: boolean },
+  filename: string,
+  digest: string,
+) {
   if (!/^sha256:[a-f0-9]{64}$/.test(digest))
     throw Error("An independently recorded SHA-256 digest is required");
   if (release.draft !== false)
@@ -46,7 +79,11 @@ export function planPublishedAssetBackfill(release, filename, digest) {
   return { action: "attach" };
 }
 
-export function verifyArtifact(file, identity, digest) {
+export function verifyArtifact(
+  file: string,
+  identity: ArtifactIdentity,
+  digest?: string,
+) {
   const actual =
     "sha256:" + createHash("sha256").update(readFileSync(file)).digest("hex");
   if (digest && actual !== digest)
@@ -80,7 +117,7 @@ export function verifyArtifact(file, identity, digest) {
 }
 
 /** Compare the companion ZIP to the registry-verified npm package without extracting files. */
-export function verifyNpmZip(tarball, zip) {
+export function verifyNpmZip(tarball: string, zip: string) {
   try {
     execFileSync(
       "python3",
@@ -114,18 +151,4 @@ with tarfile.open(sys.argv[1], "r:gz") as tar, zipfile.ZipFile(sys.argv[2]) as a
       { cause: error },
     );
   }
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === new URL("file:" + process.argv[1]).href
-) {
-  const [command, type, name, version, variant, file, digest] =
-    process.argv.slice(2);
-  const identity = { type, name, version, variant };
-  if (command === "name") console.log(artifactName(identity));
-  else if (command === "verify") {
-    artifactName(identity);
-    console.log(verifyArtifact(file, identity, digest));
-  } else throw Error("Unknown artifact command");
 }

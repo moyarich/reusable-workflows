@@ -1,0 +1,19 @@
+name: Staged release runtime
+description: Run the package-owned GitHub release finalizer or record pending publication metadata.
+inputs:
+  operation:
+    description: Run finalize or mark. Registry and release settings are supplied by the workflow environment.
+    default: finalize
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RELEASE_OPERATION: ${{ inputs.operation }}
+        RELEASE_RUNTIME: ${{ github.action_path }}
+      run: |
+        case "$RELEASE_OPERATION" in
+          finalize) node "$RELEASE_RUNTIME/finalize-staged-releases.mjs" ;;
+          mark) node "$RELEASE_RUNTIME/finalize-staged-releases.mjs" mark ;;
+          *) echo "::error::Unknown staged release operation"; exit 1 ;;
+        esac
