@@ -409,14 +409,27 @@ async function main() {
     appendFileSync(e.GITHUB_STEP_SUMMARY, line + "\n");
   };
   summary("## Staged release finalization");
-  summary("\nMode: " + (e.DRY_RUN === "false" ? "Publish verified releases" : "Preview only") + "\n");
+  summary(
+    "\nMode: " +
+      (e.DRY_RUN === "false" ? "Publish verified releases" : "Preview only") +
+      "\n",
+  );
   for (const release of drafts) {
     try {
       const info = readPublication(release.body);
       if (!info) {
         skipped++;
-        const duplicate = releases.some(r => !r.draft && r.tag_name === release.tag_name);
-        summary("- Release #" + release.id + ": skipped — " + (duplicate ? "version already published (duplicate draft)" : "no publication metadata"));
+        const duplicate = releases.some(
+          (r) => !r.draft && r.tag_name === release.tag_name,
+        );
+        summary(
+          "- Release #" +
+            release.id +
+            ": skipped — " +
+            (duplicate
+              ? "version already published (duplicate draft)"
+              : "no publication metadata"),
+        );
         continue;
       }
       eligible++;
@@ -451,12 +464,23 @@ async function main() {
       );
     }
   }
-  summary("\nDrafts inspected: " + drafts.length + "; staged releases: " + eligible + "; skipped: " + skipped + ".");
-  if (!eligible && !failed) summary("No staged releases require registry verification.");
+  summary(
+    "\nDrafts inspected: " +
+      drafts.length +
+      "; staged releases: " +
+      eligible +
+      "; skipped: " +
+      skipped +
+      ".",
+  );
+  if (!eligible && !failed)
+    summary("No staged releases require registry verification.");
   if (e.RELEASE_ID && !drafts.length) {
-    const selected = releases.find(r => String(r.id) === e.RELEASE_ID);
-    if (!selected) { summary("Requested release ID not found."); failed = true; }
-    else summary("Requested release is already published.");
+    const selected = releases.find((r) => String(r.id) === e.RELEASE_ID);
+    if (!selected) {
+      summary("Requested release ID not found.");
+      failed = true;
+    } else summary("Requested release is already published.");
   }
   if (failed) process.exitCode = 1;
 }
