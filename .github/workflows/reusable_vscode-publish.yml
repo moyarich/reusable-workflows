@@ -93,7 +93,7 @@ on:
       vsix-name:
         value: ${{ jobs.extension.outputs.vsix-name }}
       release-asset-status:
-        value: ${{ jobs.extension.result == 'success' && 'reused' || 'unavailable' }}
+        value: ${{ jobs.extension.outputs.publish-status == 'validated' && 'reused' || 'unavailable' }}
   workflow_dispatch:
     inputs:
       package-directory:

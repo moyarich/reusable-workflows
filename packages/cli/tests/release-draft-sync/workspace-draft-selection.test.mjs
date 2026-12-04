@@ -116,16 +116,23 @@ describe("existing package draft selection", () => {
         major: 0,
         releaseId: "42",
         releaseTag: "@example/ui@0.2.0",
+        targetSha: expect.stringMatching(/^[a-f0-9]{40}$/),
       },
     ]);
   });
   it("does not invent releases when there are no matching drafts", () => {
     expect(select([]).matrix.include).toEqual([]);
-    expect(select([draft], "packages/core").result.status).not.toBe(0);
+    expect(select([draft], "packages/core").matrix.include).toEqual([]);
   });
-  it("rejects stale, duplicate, or different-branch drafts", () => {
+  it("ignores future drafts until their manifest version is prepared", () => {
+    expect(select([{ ...draft, tag_name: "@example/ui@0.3.0" }]).matrix.include).toEqual([]);
+    expect(select([draft, { ...draft, id: 43, tag_name: "@example/ui@0.3.0" }]).matrix.include).toHaveLength(1);
+  });
+  it("skips staged drafts even when the manifest still matches", () => {
+    expect(select([{ ...draft, body: "<!-- release-publication:v1 metadata -->" }]).matrix.include).toEqual([]);
+  });
+  it("rejects duplicate or different-branch drafts", () => {
     for (const releases of [
-      [{ ...draft, tag_name: "@example/ui@0.3.0" }],
       [draft, { ...draft, id: 43 }],
       [{ ...draft, target_commitish: "other" }],
     ]) {
