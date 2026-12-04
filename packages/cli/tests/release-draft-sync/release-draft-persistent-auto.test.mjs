@@ -23,15 +23,33 @@ const release = (version, draft = true, target = "main") => ({
 function select(version, releases) {
   const root = mkdtempSync(join(tmpdir(), "persistent-draft-"));
   try {
-    const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+    const git = (...args) =>
+      execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init");
-    git("-c", "user.name=CI", "-c", "user.email=ci@example.com", "commit", "--allow-empty", "-m", "release");
+    git(
+      "-c",
+      "user.name=CI",
+      "-c",
+      "user.email=ci@example.com",
+      "commit",
+      "--allow-empty",
+      "-m",
+      "release",
+    );
     const commit = git("rev-parse", "HEAD");
-    releases = releases.map(r => {
+    releases = releases.map((r) => {
       if (!r.staged) return r;
       git("tag", r.tag_name);
-      const info = { schemaVersion: 1, tag: r.tag_name, version: r.tag_name.split("@").at(-1), commit };
-      return { ...r, body: `<!-- release-publication:v1 ${Buffer.from(JSON.stringify(info)).toString("base64")} -->` };
+      const info = {
+        schemaVersion: 1,
+        tag: r.tag_name,
+        version: r.tag_name.split("@").at(-1),
+        commit,
+      };
+      return {
+        ...r,
+        body: `<!-- release-publication:v1 ${Buffer.from(JSON.stringify(info)).toString("base64")} -->`,
+      };
     });
     writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
