@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   mkdtempSync,
   mkdirSync,
+  copyFileSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -33,6 +34,12 @@ const draft = {
 function select(releases, selector = "all") {
   const cwd = mkdtempSync(join(tmpdir(), "draft-release-selection-"));
   try {
+    const runtime = join(cwd, ".github/reusable-workflows-runtime/scripts");
+    mkdirSync(runtime, { recursive: true });
+    copyFileSync(
+      new URL("../../../../scripts/find-canonical-release.mjs", import.meta.url),
+      join(runtime, "find-canonical-release.mjs"),
+    );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(
       "git",
@@ -119,6 +126,18 @@ describe("existing package draft selection", () => {
         targetSha: expect.stringMatching(/^[a-f0-9]{40}$/),
       },
     ]);
+  });
+  it("selects a draft by canonical identity metadata instead of its temporary tag", () => {
+    const actual = select([
+      {
+        ...draft,
+        tag_name: "opaque-draft-identity",
+        body: "<!-- release-draft-sync:v2\ntag=@example/ui@0.2.0\n-->",
+      },
+    ]);
+    expect(actual.result.status, actual.result.stderr).toBe(0);
+    expect(actual.matrix.include).toHaveLength(1);
+    expect(actual.matrix.include[0].releaseId).toBe("42");
   });
   it("does not invent releases when there are no matching drafts", () => {
     expect(select([]).matrix.include).toEqual([]);
