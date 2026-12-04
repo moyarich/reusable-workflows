@@ -345,9 +345,9 @@ jobs:
           if [ -n "$EXISTING_DRAFT_ID" ]; then
             jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$EXISTING" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
             RELEASE_ID="$EXISTING_DRAFT_ID"
-            if [ "${{ inputs.draft }}" = false ]; then
-              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false >/dev/null
-            fi
+            # Explicitly associate the selected draft with the canonical tag.
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+              -f tag_name="$RELEASE_TAG" -F draft=${{ inputs.draft }} >/dev/null
             UPDATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
             RELEASE_URL="$(jq -r .html_url <<< "$UPDATED")"
             STATUS="$(jq -r 'if .draft then "draft" else "published" end' <<< "$UPDATED")"
@@ -408,6 +408,12 @@ jobs:
               STATUS="published"
             fi
           fi
+
+          VERIFIED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+          jq -e --arg tag "$RELEASE_TAG" --arg id "$RELEASE_ID" '.tag_name == $tag and (.id | tostring) == $id' <<< "$VERIFIED" >/dev/null || {
+            echo "::error::GitHub release is not associated with the canonical tag $RELEASE_TAG"
+            exit 1
+          }
 
           {
             echo "id=$RELEASE_ID"
