@@ -1,5 +1,6 @@
 import { test, expect } from "vitest";
 import {
+  backfillRelease,
   finalizeRelease,
   readPublication,
   writePublication,
@@ -235,4 +236,73 @@ test("reports live registry queries and archive verification before performing t
   expect(events).toContain(
     "Dry run: all required checks passed; no release changes made",
   );
+});
+
+test("backfill records both required registry targets only after verifying their checksums", async () => {
+  const draft = { ...release, body: "Curated notes" };
+  const sha1 = "a".repeat(40);
+  const writes = [];
+  const options = {
+    release: draft,
+    releases: [draft],
+    packagePattern: /^@example\/pkg$/,
+    targets: info.targets,
+    dryRun: false,
+    api: {
+      commit: async () => info.commit,
+      tagExists: async () => true,
+      archive: async (asset, identity, companions) => {
+        expect(asset).toBe(draft.assets[0]);
+        expect(identity).toEqual(info);
+        expect(companions).toEqual(draft.assets);
+        return { sha1 };
+      },
+      listReleases: async () => [draft],
+      updateBody: async (id, body) => {
+        expect(id).toBe(draft.id);
+        writes.push(body);
+        return { ...draft, body };
+      },
+    },
+  };
+  const published = async () => ({ shasum: sha1 });
+  expect(
+    await backfillRelease({ ...options, query: published, dryRun: true }),
+  ).toBe("verified (preview)");
+  expect(
+    await backfillRelease({
+      ...options,
+      query: async (_, target) => target.alias === "npm" && published(),
+    }),
+  ).toBe("blocked — version absent from required registries: github");
+  await expect(
+    backfillRelease({
+      ...options,
+      query: async (_, target) => ({
+        shasum: target.alias === "npm" ? sha1 : "wrong",
+      }),
+    }),
+  ).rejects.toThrow(
+    "Published artifact differs or checksum unavailable: github",
+  );
+  await expect(
+    backfillRelease({
+      ...options,
+      query: published,
+      releases: [draft, { ...draft, id: 9, draft: false }],
+    }),
+  ).rejects.toThrow("Canonical tag already has a published GitHub release");
+  expect(writes).toEqual([]);
+  expect(await backfillRelease({ ...options, query: published })).toBe(
+    "updated — publication metadata recorded",
+  );
+  expect(writes).toEqual([writePublication(draft.body, info)]);
+  expect(
+    await backfillRelease({
+      ...options,
+      release: { ...draft, body: writes[0] },
+      query: published,
+    }),
+  ).toBe("skipped — publication metadata already present");
+  expect(writes).toHaveLength(1);
 });

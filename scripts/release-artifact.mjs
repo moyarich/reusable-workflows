@@ -79,6 +79,43 @@ export function verifyArtifact(file, identity, digest) {
   return actual;
 }
 
+/** Compare the companion ZIP to the registry-verified npm package without extracting files. */
+export function verifyNpmZip(tarball, zip) {
+  try {
+    execFileSync(
+      "python3",
+      [
+        "-c",
+        `
+import sys
+import tarfile
+import zipfile
+
+with tarfile.open(sys.argv[1], "r:gz") as tar, zipfile.ZipFile(sys.argv[2]) as archive:
+    members = [entry for entry in tar if not entry.isdir()]
+    zipped = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
+    if any(not entry.isfile() or not entry.name.startswith("package/") for entry in members):
+        sys.exit(1)
+    names = [entry.name.removeprefix("package/") for entry in members]
+    if len(set(names)) != len(names) or sorted(names) != sorted(zipped):
+        sys.exit(1)
+    for entry, name in zip(members, names):
+        if tar.extractfile(entry).read() != archive.read(name):
+            sys.exit(1)
+`,
+        tarball,
+        zip,
+      ],
+      { stdio: "pipe" },
+    );
+  } catch (error) {
+    throw Error(
+      "Companion ZIP contents could not be matched to the npm tarball",
+      { cause: error },
+    );
+  }
+}
+
 if (
   process.argv[1] &&
   import.meta.url === new URL("file:" + process.argv[1]).href
