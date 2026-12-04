@@ -10,10 +10,12 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { artifactName, verifyArtifact } from "./release-artifact.mjs";
+import { verifyExtensionPublication } from "./verify-extension-publication.mjs";
 
 const marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
 export function readPublication(body = "") {
-  const matches = [...body.matchAll(marker)];
+  const matches = [...(body ?? "").matchAll(marker)];
   if (matches.length > 1) throw Error("Duplicate publication metadata");
   if (!matches.length) return null;
   return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
@@ -31,6 +33,8 @@ export function writePublication(body, info) {
   );
 }
 export function validatePublication(info, release) {
+  const type = info.artifactType ?? "npm";
+  artifactName({type,name:info.package,version:info.version,variant:info.variant});
   if (
     info.schemaVersion !== 1 ||
     info.tag !== release.tag_name ||
@@ -39,9 +43,7 @@ export function validatePublication(info, release) {
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
       info.version,
     ) ||
-    ![info.package + "@" + info.version, "v" + info.version].includes(
-      info.tag,
-    ) ||
+    !(type === "npm" ? [info.package + "@" + info.version, "v" + info.version].includes(info.tag) : info.tag === "v" + info.version || info.tag.endsWith("@" + info.version)) ||
     !Array.isArray(info.targets) ||
     !info.targets.length
   )
@@ -57,14 +59,14 @@ export function validatePublication(info, release) {
       url.hash ||
       !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(t.alias) ||
       aliases.has(t.alias) ||
-      !["npm-token", "github-token", "custom-registry-token"].includes(
-        t.tokenSource,
-      ) ||
-      (t.query?.type ?? "npm") !== "npm" ||
-      (t.tokenSource === "github-token" &&
-        url.origin !== "https://npm.pkg.github.com") ||
-      (t.tokenSource === "npm-token" &&
-        url.origin !== "https://registry.npmjs.org")
+      (type === "npm" && (
+        !["npm-token", "github-token", "custom-registry-token"].includes(t.tokenSource) ||
+        (t.query?.type ?? "npm") !== "npm" ||
+        (t.tokenSource === "github-token" && url.origin !== "https://npm.pkg.github.com") ||
+        (t.tokenSource === "npm-token" && url.origin !== "https://registry.npmjs.org")
+      )) ||
+      (type === "vscode" && !["openvsx","marketplace"].includes(t.query?.type)) ||
+      (type === "browser" && !["chrome","firefox"].includes(t.query?.type))
     )
       throw Error("Invalid publication registry configuration");
     aliases.add(t.alias);
@@ -77,16 +79,12 @@ export async function finalizeRelease(release, api, query, dryRun) {
   validatePublication(info, release);
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
-  const assetName =
-    info.package.replace(/^@/, "").replace("/", "-") +
-    "-" +
-    info.version +
-    ".tgz";
+  const assetName = artifactName({type:info.artifactType ?? "npm",name:info.package,version:info.version,variant:info.variant});
   const assets = release.assets.filter(
     (a) => a.name === assetName && a.state === "uploaded",
   );
   if (assets.length !== 1)
-    throw Error("Expected exactly one canonical npm archive");
+    throw Error("Expected exactly one canonical release archive");
   const archive = await api.archive(assets[0], info);
   const checks = await Promise.all(
     info.targets.map((t) => query(info, t, archive)),
@@ -152,13 +150,7 @@ async function main() {
           "sha256:" + createHash("sha256").update(bytes).digest("hex");
         if (asset.digest !== digest)
           throw Error("Release archive digest mismatch");
-        const manifest = JSON.parse(
-          execFileSync("tar", ["-xOzf", file, "package/package.json"], {
-            encoding: "utf8",
-          }),
-        );
-        if (manifest.name !== info.package || manifest.version !== info.version)
-          throw Error("Archive identity mismatch");
+        verifyArtifact(file,{type:info.artifactType ?? "npm",name:info.package,version:info.version,variant:info.variant},asset.digest);
         return {
           sha1: createHash("sha1").update(bytes).digest("hex"),
           integrity:
@@ -181,6 +173,7 @@ async function main() {
         package: e.PACKAGE_NAME,
         version: e.PACKAGE_VERSION,
         targets: JSON.parse(e.TARGETS),
+        ...(e.ARTIFACT_TYPE && e.ARTIFACT_TYPE !== "npm" ? {artifactType:e.ARTIFACT_TYPE,variant:e.ARTIFACT_VARIANT ?? ""} : {}),
       },
       release,
     );
@@ -198,7 +191,9 @@ async function main() {
       );
     return;
   }
-  const query = (info, t, archive) => {
+  const query = async (info, t, archive) => {
+    if ((info.artifactType ?? "npm") !== "npm") return verifyExtensionPublication(info,t);
+    if (t.tokenSource === "custom-registry-token" && e.CUSTOM_REGISTRY_TOKEN) throw Error("Custom registry credentials require a trusted registry allowlist");
     const directory = mkdtempSync(join(tmpdir(), "staged-registry-"));
     try {
       const url = new URL(t.url);

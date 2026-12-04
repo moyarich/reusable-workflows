@@ -99,6 +99,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.identity.outputs.version }}
+      name: ${{ steps.identity.outputs.name }}
+      commit: ${{ steps.identity.outputs.commit }}
+      tag: ${{ steps.identity.outputs.tag }}
+      release-id: ${{ steps.archive.outputs.release-id }}
+      release-draft: ${{ steps.archive.outputs.release-draft }}
+      required-json: ${{ steps.registries.outputs.required-json }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -188,6 +194,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - name: Download canonical browser archive
         id: archive
         env:
@@ -211,6 +218,8 @@ jobs:
           node "$contract" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "$digest"
           echo "glob=$file" >> "$GITHUB_OUTPUT"
           echo "name=$filename" >> "$GITHUB_OUTPUT"
+          echo "release-id=$(jq -r .id <<< "$release")" >> "$GITHUB_OUTPUT"
+          echo "release-draft=$(jq -r .draft <<< "$release")" >> "$GITHUB_OUTPUT"
           cp "$file" extension.zip
       - uses: actions/upload-artifact@v7
         with:
@@ -251,3 +260,50 @@ jobs:
           name: firefox-signed-extension
           path: firefox-signed/
           if-no-files-found: warn
+  record-publication:
+    needs: package
+    if: ${{ !inputs.dry-run && needs.package.result == 'success' && needs.package.outputs.release-draft == 'true' && needs.package.outputs.required-json != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Record required browser store destinations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.package.outputs.release-id }}
+          RELEASE_TAG: ${{ needs.package.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.package.outputs.commit }}
+          PACKAGE_NAME: ${{ needs.package.outputs.name }}
+          PACKAGE_VERSION: ${{ needs.package.outputs.version }}
+          ARTIFACT_TYPE: browser
+          ARTIFACT_VARIANT: ${{ inputs.artifact-variant }}
+          REQUIRED_TARGETS: ${{ needs.package.outputs.required-json }}
+          CHROME_PUBLISHER: ${{ inputs.chrome-publisher-id }}
+          CHROME_EXTENSION: ${{ inputs.chrome-extension-id }}
+          FIREFOX_ADDON: ${{ inputs.firefox-addon-id }}
+        run: |
+          export TARGETS="$(jq -c --arg publisher "$CHROME_PUBLISHER" --arg extension "$CHROME_EXTENSION" --arg addon "$FIREFOX_ADDON" 'map(if . == "chrome" then {alias:.,url:"https://chromewebstore.googleapis.com",query:{type:.,publisherId:$publisher,extensionId:$extension}} else {alias:.,url:"https://addons.mozilla.org",query:{type:.,addonId:$addon}} end)' <<< "$REQUIRED_TARGETS")"
+          node scripts/finalize-staged-releases.mjs mark
+  finalize:
+    needs: [package, record-publication]
+    if: ${{ needs.record-publication.result == 'success' }}
+    permissions:
+      contents: write
+      packages: read
+    uses: $/.github/workflows/reusable_release-finalize-staged.yml
+    with:
+      dry-run: false
+      release-id: ${{ needs.package.outputs.release-id }}
+    secrets:
+      chrome-client-id: ${{ secrets.chrome-client-id }}
+      chrome-client-secret: ${{ secrets.chrome-client-secret }}
+      chrome-refresh-token: ${{ secrets.chrome-refresh-token }}

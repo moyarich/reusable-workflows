@@ -928,7 +928,10 @@ jobs:
           repository: moyarich/reusable-workflows
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-          sparse-checkout: scripts/finalize-staged-releases.mjs
+          sparse-checkout: |
+            scripts/finalize-staged-releases.mjs
+            scripts/release-artifact.mjs
+            scripts/verify-extension-publication.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
