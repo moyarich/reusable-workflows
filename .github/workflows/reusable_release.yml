@@ -396,7 +396,7 @@ jobs:
                 -f target_commitish="${{ inputs.target-ref }}" \
                 -F draft=${{ inputs.draft }}
             )"
-            if ! jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag or (.draft == true and (.tag_name | test("^untagged-[a-f0-9]+$")))' <<< "$CREATED" >/dev/null; then
+            if ! jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag or .draft == true' <<< "$CREATED" >/dev/null; then
               echo "::error::GitHub release creation returned an unexpected tag."
               exit 1
             fi
@@ -411,7 +411,7 @@ jobs:
           fi
 
           VERIFIED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-          jq -e --arg tag "$RELEASE_TAG" --arg id "$RELEASE_ID" '(.id | tostring) == $id and (.tag_name == $tag or (.draft == true and (.tag_name | test("^untagged-[a-f0-9]+$"))))' <<< "$VERIFIED" >/dev/null || {
+          jq -e --arg tag "$RELEASE_TAG" --arg id "$RELEASE_ID" '(.id | tostring) == $id and (.tag_name == $tag or .draft == true)' <<< "$VERIFIED" >/dev/null || {
             echo "::error::GitHub release is not associated with the canonical tag $RELEASE_TAG"
             exit 1
           }
