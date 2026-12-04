@@ -33,8 +33,10 @@ export function writePublication(body, info) {
   );
 }
 function matchesDraftTag(release, tag) {
-  return release.tag_name === tag ||
-    (release.draft === true && /^untagged-[a-f0-9]+$/.test(release.tag_name));
+  return (
+    release.tag_name === tag ||
+    (release.draft === true && /^untagged-[a-f0-9]+$/.test(release.tag_name))
+  );
 }
 export function validatePublication(info, release) {
   const type = info.artifactType ?? "npm";
@@ -217,9 +219,17 @@ async function main() {
     );
     if (api.commit(info.tag) !== info.commit)
       throw Error("Canonical tag changed");
-    const expectedAsset = artifactName({ type: info.artifactType ?? "npm", name: info.package, version: info.version, variant: info.variant });
-    const assets = release.assets.filter((a) => a.name === expectedAsset && a.state === "uploaded");
-    if (assets.length !== 1) throw Error("Expected exactly one canonical release archive");
+    const expectedAsset = artifactName({
+      type: info.artifactType ?? "npm",
+      name: info.package,
+      version: info.version,
+      variant: info.variant,
+    });
+    const assets = release.assets.filter(
+      (a) => a.name === expectedAsset && a.state === "uploaded",
+    );
+    if (assets.length !== 1)
+      throw Error("Expected exactly one canonical release archive");
     await api.archive(assets[0], info);
     const body = writePublication(release.body ?? "", info);
     if (body !== release.body)
