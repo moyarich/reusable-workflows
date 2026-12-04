@@ -331,16 +331,117 @@ jobs:
             echo "effective-version=$EFFECTIVE_VERSION"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Preserve existing automatic draft identity
+        id: persistent
+        env:
+          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          STATE: ${{ inputs.changesets-state }}
+          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" != auto || -n "$INPUT_VERSION" || -n "$RELEASE_TAG_INPUT" || -n "$STATE" ]]; then
+            exit 0
+          fi
+          RELEASES_FILE="$RUNNER_TEMP/persistent-draft-releases.json"
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
+          export RELEASES_FILE
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from "node:fs";
+          import { join } from "node:path";
+          const e = process.env;
+          const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
+          const prefix = e.TAG_PREFIX;
+          const versionOf = r => r.tag_name.startsWith(prefix) ? r.tag_name.slice(prefix.length) : "";
+          const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
+          const staged = r => {
+            if (!r.draft) return false;
+            const matches = [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)];
+            if (!matches.length) return false;
+            if (matches.length !== 1) throw Error("Duplicate publication metadata: " + r.tag_name);
+            const info = JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
+            if (info.schemaVersion !== 1 || info.tag !== r.tag_name || info.version !== versionOf(r) || !/^[a-f0-9]{40}$/.test(info.commit))
+              throw Error("Invalid publication metadata: " + r.tag_name);
+            return true;
+          };
+          const scoped = releases.filter(r => valid(versionOf(r)));
+          const completed = scoped.filter(r => !r.draft || staged(r));
+          const compare = (a, b) => {
+            const parse = v => v.split("+")[0].split(/-(.*)/s);
+            const [ac, ap] = parse(a), [bc, bp] = parse(b);
+            const av = ac.split(".").map(BigInt), bv = bc.split(".").map(BigInt);
+            for (let i=0; i<3; i++) if (av[i] !== bv[i]) return av[i] > bv[i] ? 1 : -1;
+            if (ap === bp) return 0;
+            if (!ap || !bp) return ap ? -1 : 1;
+            const ax=ap.split("."), bx=bp.split(".");
+            for(let i=0;i<Math.max(ax.length,bx.length);i++){
+              if(ax[i]===bx[i]) continue;
+              if(ax[i]===undefined) return -1;
+              if(bx[i]===undefined) return 1;
+              const an=/^\d+$/.test(ax[i]), bn=/^\d+$/.test(bx[i]);
+              if(an && bn) return BigInt(ax[i])>BigInt(bx[i])?1:-1;
+              if(an!==bn) return an?-1:1;
+              return ax[i]>bx[i]?1:-1;
+            }
+            return 0;
+          };
+          completed.sort((a,b) => compare(versionOf(b),versionOf(a)));
+          const baseline = completed[0];
+          const stagedBaseline = baseline && staged(baseline);
+          const candidates = scoped.filter(r => r.draft && !staged(r) &&
+            (!baseline || compare(versionOf(r), versionOf(baseline)) > 0));
+          if (stagedBaseline) {
+            const info = JSON.parse(Buffer.from([...baseline.body.matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)][0][1], "base64").toString("utf8"));
+            const {execFileSync} = await import("node:child_process");
+            const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
+            if (git("rev-list","-n","1",baseline.tag_name) !== info.commit)
+              throw Error("Staged baseline tag changed");
+            git("merge-base","--is-ancestor",info.commit,"HEAD");
+            appendFileSync(e.GITHUB_OUTPUT, "baseline-tag=" + baseline.tag_name + "\n" + "baseline-sha=" + info.commit + "\n");
+          }
+          let manifest = "";
+          try {
+            manifest = JSON.parse(readFileSync(join(e.TARGET_PATH || ".", "package.json"), "utf8")).version;
+          } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+          }
+          const exact = candidates.filter(r => versionOf(r) === manifest);
+          if (exact.length > 1 || (!exact.length && candidates.length > 1))
+            throw Error("Multiple unpublished drafts for " + prefix + "; reconcile them before automatic drafting");
+          const selected = exact[0] || candidates[0];
+          if (selected) {
+            if (selected.target_commitish !== e.TARGET_BRANCH)
+              throw Error("Existing draft targets another branch: " + selected.tag_name);
+            appendFileSync(e.GITHUB_OUTPUT, "version=" + versionOf(selected) + "\n");
+          } else if (stagedBaseline) {
+            const previous = versionOf(baseline);
+            if (!/^\d+\.\d+\.\d+$/.test(previous)) throw Error("Staged prerelease requires explicit next version");
+            const v = previous.split(".").map(Number);
+            const bump = e.BUMP || "patch";
+            if (bump === "major") { v[0]++; v[1]=v[2]=0; }
+            else if (bump === "minor") { v[1]++; v[2]=0; }
+            else if (bump === "patch") v[2]++;
+            else throw Error("Unsupported automatic staged baseline bump: " + bump);
+            const next = v.join(".");
+            appendFileSync(e.GITHUB_OUTPUT, "version=" + (manifest && valid(manifest) && compare(manifest,next)>0 ? manifest : next) + "\n");
+          }
+          NODE
+
       - name: Select shared release planning
         id: planner
         env:
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
+          PERSISTENT_VERSION: ${{ steps.persistent.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           enabled=false
+          if [[ -n "$PERSISTENT_VERSION" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && "$MODE" =~ ^(auto|bump)$ && "$BUMP" =~ ^(patch|minor|major)$ ]]; then
             if [[ -n "$PACKAGE_NAME" || ( -n "$TARGET_PATH" && -f "$TARGET_PATH/package.json" ) ]]; then
               enabled=true
@@ -412,6 +513,7 @@ jobs:
         id: resolve-version
         env:
           PLANNED_VERSION: ${{ steps.shared-plan.outputs.version }}
+          PERSISTENT_VERSION: ${{ steps.persistent.outputs.version }}
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump }}
           EXACT: ${{ steps.typed.outputs.exact-version || inputs.exact-version }}
@@ -433,7 +535,9 @@ jobs:
             return { major:+m[1], minor:+m[2], patch:+m[3], pre:m[4] || '' };
           };
           let version = e.EXPLICIT;
-          if (e.PLANNED_VERSION) {
+          if (e.PERSISTENT_VERSION) {
+            version = e.PERSISTENT_VERSION;
+          } else if (e.PLANNED_VERSION) {
             version = e.PLANNED_VERSION;
           } else if (e.MODE === 'exact') {
             if (!e.EXACT) throw Error('exact-version is required for exact mode');
@@ -585,6 +689,7 @@ jobs:
           config-name: file:release-drafter-generated.yml
           commitish: ${{ inputs.target-branch }}
           dry-run: true
+          from: ${{ steps.persistent.outputs.baseline-sha }}
           version: ${{ steps.resolve-version.outputs.version || steps.history.outputs.effective-version }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -623,6 +728,10 @@ jobs:
           SEED_SHA=""
 
           if [ -n "$EXISTING" ]; then
+            if jq -e '.body // "" | contains("<!-- release-publication:v1 ")' <<< "$EXISTING" >/dev/null; then
+              echo "::error::Cannot modify a staged release; select the next release version."
+              exit 1
+            fi
             EXISTING_ID="$(jq -r '.id' <<< "$EXISTING")"
             EXISTING_URL="$(jq -r '.html_url' <<< "$EXISTING")"
             EXISTING_TAG="$(jq -r '.tag_name' <<< "$EXISTING")"
@@ -842,7 +951,7 @@ jobs:
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
-          PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
+          PREVIOUS_TAG: ${{ steps.persistent.outputs.baseline-tag || steps.history.outputs.previous-tag }}
           NATIVE_BODY: ${{ steps.native.outputs.body }}
         shell: bash
         run: |
