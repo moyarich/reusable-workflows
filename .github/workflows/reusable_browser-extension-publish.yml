@@ -32,6 +32,10 @@ on:
         description: chrome, firefox, or all
         type: string
         default: all
+      registries-file:
+        description: Optional caller browser registry configuration YAML
+        type: string
+        default: ""
       chrome-publisher-id:
         description: Chrome Web Store publisher ID for API V2
         type: string
@@ -66,6 +70,9 @@ on:
         value: ${{ jobs.package.outputs.version }}
   workflow_dispatch:
     inputs:
+      registries-file:
+        type: string
+        default: ""
       registry:
         description: Destination
         type: choice
@@ -108,6 +115,46 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/browser-publisher
           persist-credentials: false
+      - name: Resolve browser registry configuration
+        id: registries
+        env:
+          REGISTRIES_FILE: ${{ inputs.registries-file }}
+          SELECTION: ${{ inputs.registry || 'all' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -ryaml -rjson <<'RUBY'
+          defaults = YAML.safe_load_file('.github/browser-publisher/.github/reusable-configurations/browser-registries.yml').fetch('registries')
+          path = ENV.fetch('REGISTRIES_FILE', '')
+          abort 'Invalid registries-file path' if path.start_with?('/') || path.split('/').include?('..')
+          overrides = path.empty? ? {} : YAML.safe_load_file(path).fetch('registries')
+          abort 'Registry overrides must be a mapping' unless overrides.is_a?(Hash)
+          abort 'Unknown browser registry alias' unless (overrides.keys - defaults.keys).empty?
+          configured = defaults.merge(overrides) do |name, base, extra|
+            abort "Invalid registry override: #{name}" unless extra.is_a?(Hash)
+            abort "Only enabled and required can be overridden for #{name}" unless (extra.keys - %w[enabled required]).empty?
+            base.merge(extra)
+          end
+          configured.each do |name, entry|
+            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry['enabled']) && [true, false].include?(entry['required'])
+          end
+          enabled = configured.select { |_, entry| entry['enabled'] }
+          selection = ENV.fetch('SELECTION')
+          abort "Unknown or disabled registry: #{selection}" unless selection == 'all' || enabled.key?(selection)
+          selected = selection == 'all' ? enabled.keys : [selection]
+          abort 'No enabled browser registries selected' if selected.empty?
+          required = enabled.select { |_, entry| entry['required'] }.keys
+          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
+            out.puts "chrome=#{selected.include?('chrome')}"
+            out.puts "firefox=#{selected.include?('firefox')}"
+            out.puts "required-json=#{JSON.generate(required)}"
+            out.puts "selected=#{selected.length == 2 ? 'all' : selected.first}"
+          end
+          File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') do |out|
+            out.puts "Selected browser registries: #{selected.join(', ')}"
+            out.puts "Required for release completion: #{required.join(', ')}"
+          end
+          RUBY
       - name: Build typed publisher CLI
         run: |
           npm --prefix .github/browser-publisher ci --include=optional
@@ -171,18 +218,18 @@ jobs:
           path: extension.zip
           if-no-files-found: error
       - name: Extract canonical Firefox submission
-        if: ${{ inputs.registry == 'firefox' || inputs.registry == 'all' }}
+        if: ${{ steps.registries.outputs.firefox == 'true' }}
         run: |
           mkdir -p "$RUNNER_TEMP/canonical-firefox"
           unzip -q extension.zip -d "$RUNNER_TEMP/canonical-firefox"
       - name: Validate canonical browser manifest
-        if: ${{ inputs.registry == 'firefox' || inputs.registry == 'all' }}
+        if: ${{ steps.registries.outputs.firefox == 'true' }}
         env:
           FIREFOX_ID: ${{ inputs.firefox-addon-id }}
-          REGISTRY: ${{ inputs.registry }}
+          REGISTRY: ${{ steps.registries.outputs.selected }}
         run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs validate --build-directory "$RUNNER_TEMP/canonical-firefox" --registry "$REGISTRY" --firefox-addon-id "$FIREFOX_ID"
       - name: Publish Chrome Web Store
-        if: ${{ !inputs.dry-run && (inputs.registry == 'chrome' || inputs.registry == 'all') }}
+        if: ${{ !inputs.dry-run && (steps.registries.outputs.chrome == 'true') }}
         env:
           PUBLISHER_ID: ${{ inputs.chrome-publisher-id }}
           EXTENSION_ID: ${{ inputs.chrome-extension-id }}
@@ -191,14 +238,14 @@ jobs:
           CHROME_REFRESH_TOKEN: ${{ secrets.chrome-refresh-token }}
         run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs publish-chrome --archive extension.zip --publisher-id "$PUBLISHER_ID" --extension-id "$EXTENSION_ID"
       - name: Submit Firefox Add-ons listing
-        if: ${{ !inputs.dry-run && (inputs.registry == 'firefox' || inputs.registry == 'all') }}
+        if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
         env:
           BUILD_DIR: ${{ runner.temp }}/canonical-firefox
           FIREFOX_API_KEY: ${{ secrets.firefox-api-key }}
           FIREFOX_API_SECRET: ${{ secrets.firefox-api-secret }}
         run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs publish-firefox --build-directory "$BUILD_DIR" --output-directory firefox-signed
       - name: Upload Firefox signed artifacts
-        if: ${{ !inputs.dry-run && (inputs.registry == 'firefox' || inputs.registry == 'all') }}
+        if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
         uses: actions/upload-artifact@v7
         with:
           name: firefox-signed-extension

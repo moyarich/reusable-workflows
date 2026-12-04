@@ -1,0 +1,27 @@
+# Browser extension destinations. Caller registries-file overrides by alias.
+# Credentials are workflow secret references, never literal tokens.
+artifact-type: browser
+registries:
+  chrome:
+    url: https://chromewebstore.googleapis.com
+    backend: chrome
+    enabled: true
+    required: true
+    publish-mode: reviewed
+    token-source:
+      client-id: chrome-client-id
+      client-secret: chrome-client-secret
+      refresh-token: chrome-refresh-token
+    query:
+      type: chrome
+  firefox:
+    url: https://addons.mozilla.org
+    backend: firefox
+    enabled: true
+    required: true
+    publish-mode: reviewed
+    token-source:
+      api-key: firefox-api-key
+      api-secret: firefox-api-secret
+    query:
+      type: firefox
