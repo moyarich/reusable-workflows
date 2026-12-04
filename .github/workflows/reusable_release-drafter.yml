@@ -331,16 +331,63 @@ jobs:
             echo "effective-version=$EFFECTIVE_VERSION"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Preserve existing automatic draft identity
+        id: persistent
+        env:
+          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          STATE: ${{ inputs.changesets-state }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" != auto || -n "$INPUT_VERSION" || -n "$RELEASE_TAG_INPUT" || -n "$STATE" ]]; then
+            exit 0
+          fi
+          RELEASES_FILE="$RUNNER_TEMP/persistent-draft-releases.json"
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
+          export RELEASES_FILE
+          node --input-type=module <<'NODE'
+          import { readFileSync, appendFileSync } from "node:fs";
+          import { join } from "node:path";
+          const e = process.env;
+          const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
+          const prefix = e.TAG_PREFIX;
+          const versionOf = r => r.tag_name.startsWith(prefix) ? r.tag_name.slice(prefix.length) : "";
+          const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
+          const drafts = releases.filter(r => r.draft && valid(versionOf(r)));
+          const published = new Set(releases.filter(r => !r.draft).map(r => r.tag_name));
+          const candidates = drafts.filter(r => !published.has(r.tag_name));
+          let manifest = "";
+          try {
+            manifest = JSON.parse(readFileSync(join(e.TARGET_PATH || ".", "package.json"), "utf8")).version;
+          } catch (error) {
+            if (error.code !== "ENOENT") throw error;
+          }
+          const exact = candidates.filter(r => versionOf(r) === manifest);
+          if (exact.length > 1 || (!exact.length && candidates.length > 1))
+            throw Error("Multiple unpublished drafts for " + prefix + "; reconcile them before automatic drafting");
+          const selected = exact[0] || candidates[0];
+          if (selected) {
+            if (selected.target_commitish !== e.TARGET_BRANCH)
+              throw Error("Existing draft targets another branch: " + selected.tag_name);
+            appendFileSync(e.GITHUB_OUTPUT, "version=" + versionOf(selected) + "\n");
+          }
+          NODE
+
       - name: Select shared release planning
         id: planner
         env:
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
+          PERSISTENT_VERSION: ${{ steps.persistent.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
           enabled=false
+          if [[ -n "$PERSISTENT_VERSION" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && "$MODE" =~ ^(auto|bump)$ && "$BUMP" =~ ^(patch|minor|major)$ ]]; then
             if [[ -n "$PACKAGE_NAME" || ( -n "$TARGET_PATH" && -f "$TARGET_PATH/package.json" ) ]]; then
               enabled=true
@@ -412,6 +459,7 @@ jobs:
         id: resolve-version
         env:
           PLANNED_VERSION: ${{ steps.shared-plan.outputs.version }}
+          PERSISTENT_VERSION: ${{ steps.persistent.outputs.version }}
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump }}
           EXACT: ${{ steps.typed.outputs.exact-version || inputs.exact-version }}
@@ -433,7 +481,9 @@ jobs:
             return { major:+m[1], minor:+m[2], patch:+m[3], pre:m[4] || '' };
           };
           let version = e.EXPLICIT;
-          if (e.PLANNED_VERSION) {
+          if (e.PERSISTENT_VERSION) {
+            version = e.PERSISTENT_VERSION;
+          } else if (e.PLANNED_VERSION) {
             version = e.PLANNED_VERSION;
           } else if (e.MODE === 'exact') {
             if (!e.EXACT) throw Error('exact-version is required for exact mode');
