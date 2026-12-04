@@ -127,7 +127,7 @@ describe("npm registry publishing is safe to retry", () => {
     expect(workflow).toContain("fullyPublished:all(");
     expect(workflow).toContain('echo "fully-published=$(jq');
     expect(workflow).toContain(
-      "needs.aggregate.outputs.fully-published == 'true'",
+      "needs.mark-staged-release.result == 'success'",
     );
   });
 

@@ -6,6 +6,10 @@ on:
       dry-run:
         type: boolean
         default: true
+      release-id:
+        description: Optional exact release ID to verify
+        type: string
+        default: ""
     secrets:
       npm-token:
         required: false
@@ -42,4 +46,5 @@ jobs:
           NPM_TOKEN: ${{ secrets.npm-token }}
           CUSTOM_REGISTRY_TOKEN: ${{ secrets.custom-registry-token }}
           DRY_RUN: ${{ inputs.dry-run }}
+          RELEASE_ID: ${{ inputs.release-id }}
         run: node scripts/finalize-staged-releases.mjs

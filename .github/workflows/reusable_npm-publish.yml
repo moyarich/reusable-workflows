@@ -165,6 +165,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       targets-json: ${{ steps.registries.outputs.targets-json }}
+      required-targets-json: ${{ steps.registries.outputs.required-targets-json }}
       release-id: ${{ steps.release-state.outputs.id }}
       release-is-draft: ${{ steps.release-state.outputs.draft }}
       publish-github-release: ${{ env.PUBLISH_GITHUB_RELEASE }}
@@ -264,7 +265,9 @@ jobs:
           selected = selection == 'all' ? aliases.select { |_, entry| entry['enabled'] != false } : aliases.select { |name, _| name == selection }
           abort "Unknown registry selection: #{selection}" if selected.empty?
           abort 'URL override requires a single registry' unless url_override.empty? || selected.size == 1
-          targets = selected.map do |name, entry|
+          required = aliases.select { |_, entry| entry['enabled'] != false }
+          abort 'Registry URL override requires repository registry configuration for multi-destination releases' if !url_override.empty? && required.size > 1
+          all_targets = required.map do |name, entry|
             abort "Disabled registry: #{name}" if entry['enabled'] == false
             url = url_override.empty? ? entry.fetch('url', '').to_s : url_override
             uri = URI.parse(url)
@@ -274,15 +277,20 @@ jobs:
             abort "Invalid backend for #{name}" unless backend.is_a?(String) && backend.match?(/^[a-z][a-z0-9_-]*$/)
             {'alias' => name, 'registry' => backend, 'url' => url, 'publishGithubRelease' => entry.fetch('publish-github-release', false), 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
           end
+          targets = all_targets.select { |target| selected.key?(target['alias']) }
+          abort 'Selected registry is disabled' if targets.empty?
           File.open(ENV.fetch('GITHUB_ENV'), 'a') do |file|
             file.puts "REGISTRIES_JSON=#{JSON.generate(targets)}"
             file.puts "INSTALL_REGISTRY_URL=#{override_document.fetch('install-registry', base_document.fetch('install-registry', ''))}"
             file.puts "INSTALL_REGISTRY_SCOPE=#{override_document.fetch('install-scope', base_document.fetch('install-scope', ''))}"
             file.puts "EFFECTIVE_REGISTRY=#{targets.size == 1 ? targets.first['registry'] : 'all'}"
             file.puts "EFFECTIVE_REGISTRY_URL=#{targets.size == 1 ? targets.first['url'] : ''}"
-            file.puts "PUBLISH_GITHUB_RELEASE=#{targets.any? { |target| target['publishGithubRelease'] }}"
+            file.puts "PUBLISH_GITHUB_RELEASE=#{all_targets.any? { |target| target['publishGithubRelease'] }}"
           end
-          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |out| out.puts "targets-json=#{JSON.generate(targets)}" }
+          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
+            out.puts "targets-json=#{JSON.generate(targets)}"
+            out.puts "required-targets-json=#{JSON.generate(all_targets)}"
+          end
           puts "Registry config: #{!requested.empty? && File.file?(requested) ? requested : fallback}; selected: #{targets.map { |target| target['alias'] }.join(', ')}"
           RUBY
 
@@ -616,6 +624,8 @@ jobs:
           PACKAGE_NAME: ${{ steps.plan.outputs.name }}
           PACKAGE_SELECTOR: ${{ inputs.package-directory }}
           RELEASE_COMMIT: ${{ steps.plan.outputs.release-commit }}
+          RELEASE_ID: ${{ steps.release-state.outputs.id }}
+          PACKAGE_VERSION: ${{ steps.plan.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -626,6 +636,34 @@ jobs:
           if [ -z "$RELEASE_COMMIT" ]; then
             echo "::error::Cannot resolve the canonical Git tag commit for ${{ steps.plan.outputs.release-tag }}."
             exit 1
+          fi
+
+          SAFE_NAME="${PACKAGE_NAME#@}"
+          SAFE_NAME="${SAFE_NAME//\//-}"
+          EXPECTED_NAME="$SAFE_NAME-$PACKAGE_VERSION.tgz"
+          RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+          ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[] | select(.name == $name)]' <<< "$RELEASE")"
+          if [ "$(jq length <<< "$ASSETS")" -gt 1 ]; then
+            echo "::error::Ambiguous canonical release archive"; exit 1
+          fi
+          if [ "$(jq length <<< "$ASSETS")" -eq 1 ]; then
+            ASSET_ID="$(jq -er '.[0] | select(.state == "uploaded") | .id' <<< "$ASSETS")"
+            EXPECTED_DIGEST="$(jq -er '.[0].digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$ASSETS")"
+            ARTIFACT_PATH="$ARTIFACT_DIRECTORY/$EXPECTED_NAME"
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$ARTIFACT_PATH"
+            [ "sha256:$(sha256sum "$ARTIFACT_PATH" | cut -d ' ' -f1)" = "$EXPECTED_DIGEST" ] || { echo "::error::Canonical archive digest mismatch"; exit 1; }
+            tar -xOzf "$ARTIFACT_PATH" package/package.json | jq -e --arg name "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" '.name == $name and .version == $version' >/dev/null
+            {
+              echo "source=release-asset"
+              echo "path=$ARTIFACT_PATH"
+              echo "filename=$EXPECTED_NAME"
+              echo "sha1=$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"
+            } >> "$GITHUB_OUTPUT"
+            echo "Reused canonical release archive: $EXPECTED_NAME" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if jq -e '(.body // "" | contains("<!-- release-publication:v1 ")) or .immutable' <<< "$RELEASE" >/dev/null; then
+            echo "::error::Existing publication has no canonical release archive; refusing to rebuild"; exit 1
           fi
 
           WORKTREE="$RUNNER_TEMP/npm-release-source"
@@ -738,9 +776,10 @@ jobs:
             printf '| Artifact | `%s` |\n' "$(basename "$ARTIFACT_PATH")"
             printf '| SHA-1 | `%s` |\n' "$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"
             echo
-            echo "> Registry publication is authoritative from the canonical Git tag commit. Release assets are updated when the matching GitHub Release is mutable; immutable releases are left unchanged."
+            echo "> The canonical release archive is created once and reused for subsequent registry publication."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Validate packaged CLI entry points
+        if: ${{ steps.canonical-artifact.outputs.source != 'release-asset' }}
         env:
           CANONICAL_ARTIFACT_PATH: ${{ steps.canonical-artifact.outputs.path }}
         shell: bash
@@ -827,7 +866,7 @@ jobs:
 
       - name: Attach package assets to GitHub Release
         id: release-assets
-        if: ${{ !inputs.dry-run && steps.release-state.outputs.valid == 'true' }}
+        if: ${{ !inputs.dry-run && steps.release-state.outputs.valid == 'true' && steps.canonical-artifact.outputs.source != 'release-asset' }}
         env:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ steps.plan.outputs.release-tag }}
@@ -866,7 +905,7 @@ jobs:
             zip -qr "$ZIP_PATH" .
           )
 
-          gh release upload "$RELEASE_TAG" "$TARBALL" "$ZIP_PATH" --clobber --repo "$GH_REPO"
+          gh release upload "$RELEASE_TAG" "$TARBALL" "$ZIP_PATH" --repo "$GH_REPO"
 
           {
             echo "status=attached"
@@ -1125,7 +1164,7 @@ jobs:
   mark-staged-release:
     name: "job: Record pending publication on release"
     needs: [publish-package, aggregate]
-    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.publish-status == 'staged' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
+    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.can-publish == 'true' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -1133,7 +1172,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: moyarich/reusable-workflows
-          ref: main
+          ref: ${{ job.workflow_sha }}
           persist-credentials: false
           sparse-checkout: scripts/finalize-staged-releases.mjs
           sparse-checkout-cone-mode: false
@@ -1144,7 +1183,7 @@ jobs:
       - name: Record required publication destinations
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGETS: ${{ needs.publish-package.outputs.targets-json }}
+          TARGETS: ${{ needs.publish-package.outputs.required-targets-json }}
           RELEASE_ID: ${{ needs.publish-package.outputs.release-id }}
           RELEASE_TAG: ${{ needs.publish-package.outputs.release-tag }}
           RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
@@ -1153,24 +1192,16 @@ jobs:
         run: node scripts/finalize-staged-releases.mjs mark
 
   finalize-github-release:
-    name: "job: Finalize GitHub Release after npm registries"
-    needs: [publish-package, aggregate]
-    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.fully-published == 'true' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
-    runs-on: ubuntu-latest
+    name: "job: Verify required registries and finalize GitHub Release"
+    needs: [publish-package, aggregate, mark-staged-release]
+    if: ${{ !inputs.dry-run && needs.mark-staged-release.result == 'success' }}
     permissions:
       contents: write
-    steps:
-      - name: Publish existing release draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_ID: ${{ needs.publish-package.outputs.release-id }}
-          RELEASE_TAG: ${{ needs.publish-package.outputs.release-tag }}
-          RELEASE_NAME: ${{ needs.publish-package.outputs.release-name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [ -n "$RELEASE_ID" ] || { echo "::error::No GitHub Release ID"; exit 1; }
-          release="$(gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -f tag_name="$RELEASE_TAG" -f name="$RELEASE_NAME" -F draft=false)"
-          jq -e '.draft == false' <<< "$release" >/dev/null
-          echo "GitHub Release published: $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+      packages: read
+    uses: $/.github/workflows/reusable_release-finalize-staged.yml
+    with:
+      dry-run: false
+      release-id: ${{ needs.publish-package.outputs.release-id }}
+    secrets:
+      npm-token: ${{ secrets.npm-token }}
+      custom-registry-token: ${{ secrets.custom-registry-token }}

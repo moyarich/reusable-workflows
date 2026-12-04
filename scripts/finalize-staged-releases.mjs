@@ -278,7 +278,7 @@ async function main() {
     ),
   ).flat();
   let failed = false;
-  for (const release of releases.filter((r) => r.draft)) {
+  for (const release of releases.filter((r) => r.draft && (!e.RELEASE_ID || String(r.id) === e.RELEASE_ID))) {
     try {
       const status = await finalizeRelease(
         release,
