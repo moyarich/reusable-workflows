@@ -20,7 +20,7 @@ on:
         type: string
         default: ""
       recovery-source:
-        description: Original Actions artifact or public npm registry tarball
+        description: Original archive source (actions, npm, github, openvsx, marketplace)
         type: string
         default: actions
       original-run-id:
@@ -63,6 +63,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      packages: read
     concurrency:
       group: published-asset-backfill-${{ github.repository }}-${{ inputs.release-tag }}
       cancel-in-progress: false
@@ -94,7 +95,9 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
-          sparse-checkout: scripts/release-artifact.mjs
+          sparse-checkout: |
+            scripts/release-artifact.mjs
+            scripts/recover-vsix.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve published release and backfill policy
@@ -105,7 +108,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]] || { echo "::error::Expected an independently recorded SHA-256 digest"; exit 1; }
-          case "$RECOVERY_SOURCE" in actions) ;; npm) [ "$TYPE" = npm ] || { echo "::error::npm recovery requires an npm artifact"; exit 1; };; *) echo "::error::Unsupported recovery source"; exit 1;; esac
+          case "$RECOVERY_SOURCE" in
+            actions) ;;
+            npm|github) [ "$TYPE" = npm ] || { echo "::error::Package registry recovery requires an npm artifact"; exit 1; };;
+            openvsx|marketplace) [ "$TYPE" = vscode ] || { echo "::error::Extension registry recovery requires a VSIX"; exit 1; };;
+            *) echo "::error::Unsupported recovery source"; exit 1;;
+          esac
           case "$DIRECTORY" in /*|..|../*|*/../*|*/..) exit 1;; esac
           commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
           test "$(git rev-parse HEAD)" = "$commit"
@@ -162,6 +170,38 @@ jobs:
           node --input-type=module -e 'const u=new URL(process.argv[1]); if(u.origin !== "https://registry.npmjs.org" || u.username || u.password || u.search || u.hash) throw Error("Unexpected registry archive URL");' "$url"
           curl --fail --silent --show-error --proto '=https' --connect-timeout 15 --max-time 120 "$url" -o "$FILENAME"
           node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const dist=JSON.parse(readFileSync(process.argv[1])); const data=readFileSync(process.argv[2]); if(dist.integrity ? dist.integrity !== "sha512-"+createHash("sha512").update(data).digest("base64") : !dist.shasum || dist.shasum !== createHash("sha1").update(data).digest("hex")) throw Error("Registry integrity mismatch");' "$RUNNER_TEMP/original-npm-dist.json" "$FILENAME"
+      - name: Recover original GitHub Packages tarball
+        if: ${{ steps.plan.outputs.action == 'attach' && inputs.recovery-source == 'github' }}
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.plan.outputs.name }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          FILENAME: ${{ steps.plan.outputs.filename }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original-release-asset"
+          cd "$RUNNER_TEMP/original-release-asset"
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/recovery-npmrc" NPM_CONFIG_GLOBALCONFIG=/dev/null
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          umask 077
+          printf 'registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
+          npm view "$NAME@$VERSION" dist --json --registry=https://npm.pkg.github.com --prefer-online > "$RUNNER_TEMP/original-npm-dist.json"
+          url="$(jq -er .tarball "$RUNNER_TEMP/original-npm-dist.json")"
+          node --input-type=module -e 'const u=new URL(process.argv[1]); if(u.origin !== "https://npm.pkg.github.com" || u.username || u.password || u.search || u.hash) throw Error("Unexpected registry archive URL");' "$url"
+          curl --fail --silent --show-error --proto '=https' --connect-timeout 15 --max-time 120 -H "Authorization: Bearer $NODE_AUTH_TOKEN" "$url" -o "$FILENAME"
+          node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const dist=JSON.parse(readFileSync(process.argv[1])); const data=readFileSync(process.argv[2]); if(dist.integrity ? dist.integrity !== "sha512-"+createHash("sha512").update(data).digest("base64") : !dist.shasum || dist.shasum !== createHash("sha1").update(data).digest("hex")) throw Error("Registry integrity mismatch");' "$RUNNER_TEMP/original-npm-dist.json" "$FILENAME"
+      - name: Recover published VSIX
+        if: ${{ steps.plan.outputs.action == 'attach' && (inputs.recovery-source == 'openvsx' || inputs.recovery-source == 'marketplace') }}
+        env:
+          NAME: ${{ steps.plan.outputs.name }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          FILENAME: ${{ steps.plan.outputs.filename }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/original-release-asset"
+          node .github/artifact-runtime/scripts/recover-vsix.mjs "$RECOVERY_SOURCE" "$NAME" "$VERSION" "$VARIANT" "$RUNNER_TEMP/original-release-asset/$FILENAME"
       - name: Verify and attach original asset without replacement
         id: attach
         env:
