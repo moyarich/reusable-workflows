@@ -34,7 +34,12 @@ export function writePublication(body, info) {
 }
 export function validatePublication(info, release) {
   const type = info.artifactType ?? "npm";
-  artifactName({type,name:info.package,version:info.version,variant:info.variant});
+  artifactName({
+    type,
+    name: info.package,
+    version: info.version,
+    variant: info.variant,
+  });
   if (
     info.schemaVersion !== 1 ||
     info.tag !== release.tag_name ||
@@ -43,7 +48,12 @@ export function validatePublication(info, release) {
     !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
       info.version,
     ) ||
-    !(type === "npm" ? [info.package + "@" + info.version, "v" + info.version].includes(info.tag) : info.tag === "v" + info.version || info.tag.endsWith("@" + info.version)) ||
+    !(type === "npm"
+      ? [info.package + "@" + info.version, "v" + info.version].includes(
+          info.tag,
+        )
+      : info.tag === "v" + info.version ||
+        info.tag.endsWith("@" + info.version)) ||
     !Array.isArray(info.targets) ||
     !info.targets.length
   )
@@ -59,14 +69,18 @@ export function validatePublication(info, release) {
       url.hash ||
       !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(t.alias) ||
       aliases.has(t.alias) ||
-      (type === "npm" && (
-        !["npm-token", "github-token", "custom-registry-token"].includes(t.tokenSource) ||
-        (t.query?.type ?? "npm") !== "npm" ||
-        (t.tokenSource === "github-token" && url.origin !== "https://npm.pkg.github.com") ||
-        (t.tokenSource === "npm-token" && url.origin !== "https://registry.npmjs.org")
-      )) ||
-      (type === "vscode" && !["openvsx","marketplace"].includes(t.query?.type)) ||
-      (type === "browser" && !["chrome","firefox"].includes(t.query?.type))
+      (type === "npm" &&
+        (!["npm-token", "github-token", "custom-registry-token"].includes(
+          t.tokenSource,
+        ) ||
+          (t.query?.type ?? "npm") !== "npm" ||
+          (t.tokenSource === "github-token" &&
+            url.origin !== "https://npm.pkg.github.com") ||
+          (t.tokenSource === "npm-token" &&
+            url.origin !== "https://registry.npmjs.org"))) ||
+      (type === "vscode" &&
+        !["openvsx", "marketplace"].includes(t.query?.type)) ||
+      (type === "browser" && !["chrome", "firefox"].includes(t.query?.type))
     )
       throw Error("Invalid publication registry configuration");
     aliases.add(t.alias);
@@ -79,7 +93,12 @@ export async function finalizeRelease(release, api, query, dryRun) {
   validatePublication(info, release);
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
-  const assetName = artifactName({type:info.artifactType ?? "npm",name:info.package,version:info.version,variant:info.variant});
+  const assetName = artifactName({
+    type: info.artifactType ?? "npm",
+    name: info.package,
+    version: info.version,
+    variant: info.variant,
+  });
   const assets = release.assets.filter(
     (a) => a.name === assetName && a.state === "uploaded",
   );
@@ -150,7 +169,16 @@ async function main() {
           "sha256:" + createHash("sha256").update(bytes).digest("hex");
         if (asset.digest !== digest)
           throw Error("Release archive digest mismatch");
-        verifyArtifact(file,{type:info.artifactType ?? "npm",name:info.package,version:info.version,variant:info.variant},asset.digest);
+        verifyArtifact(
+          file,
+          {
+            type: info.artifactType ?? "npm",
+            name: info.package,
+            version: info.version,
+            variant: info.variant,
+          },
+          asset.digest,
+        );
         return {
           sha1: createHash("sha1").update(bytes).digest("hex"),
           integrity:
@@ -173,7 +201,9 @@ async function main() {
         package: e.PACKAGE_NAME,
         version: e.PACKAGE_VERSION,
         targets: JSON.parse(e.TARGETS),
-        ...(e.ARTIFACT_TYPE && e.ARTIFACT_TYPE !== "npm" ? {artifactType:e.ARTIFACT_TYPE,variant:e.ARTIFACT_VARIANT ?? ""} : {}),
+        ...(e.ARTIFACT_TYPE && e.ARTIFACT_TYPE !== "npm"
+          ? { artifactType: e.ARTIFACT_TYPE, variant: e.ARTIFACT_VARIANT ?? "" }
+          : {}),
       },
       release,
     );
@@ -192,8 +222,12 @@ async function main() {
     return;
   }
   const query = async (info, t, archive) => {
-    if ((info.artifactType ?? "npm") !== "npm") return verifyExtensionPublication(info,t);
-    if (t.tokenSource === "custom-registry-token" && e.CUSTOM_REGISTRY_TOKEN) throw Error("Custom registry credentials require a trusted registry allowlist");
+    if ((info.artifactType ?? "npm") !== "npm")
+      return verifyExtensionPublication(info, t);
+    if (t.tokenSource === "custom-registry-token" && e.CUSTOM_REGISTRY_TOKEN)
+      throw Error(
+        "Custom registry credentials require a trusted registry allowlist",
+      );
     const directory = mkdtempSync(join(tmpdir(), "staged-registry-"));
     try {
       const url = new URL(t.url);
