@@ -205,17 +205,34 @@ test("reports live registry queries and archive verification before performing t
     commit: async () => info.commit,
     release: async () => release,
     archive: async () => {
-      expect(events.some(e => e.startsWith("Download and verify canonical archive"))).toBe(true);
+      expect(
+        events.some((e) =>
+          e.startsWith("Download and verify canonical archive"),
+        ),
+      ).toBe(true);
       return archive;
     },
-    publish: async () => { throw Error("Dry run must not publish"); },
+    publish: async () => {
+      throw Error("Dry run must not publish");
+    },
   };
-  const result = await finalizeRelease(release, api, async (_, target) => {
-    expect(events).toContain(target.alias + ": checking version availability (required)");
-    return { integrity: archive.integrity };
-  }, true, (target, status) => events.push(target.alias + ": " + status), message => events.push(message));
+  const result = await finalizeRelease(
+    release,
+    api,
+    async (_, target) => {
+      expect(events).toContain(
+        target.alias + ": checking version availability (required)",
+      );
+      return { integrity: archive.integrity };
+    },
+    true,
+    (target, status) => events.push(target.alias + ": " + status),
+    (message) => events.push(message),
+  );
   expect(result).toBe("ready (preview)");
   expect(events).toContain("npm: checksum verified");
   expect(events).toContain("github: checksum verified");
-  expect(events).toContain("Dry run: all required checks passed; no release changes made");
+  expect(events).toContain(
+    "Dry run: all required checks passed; no release changes made",
+  );
 });
