@@ -174,6 +174,7 @@ jobs:
       package-version: ${{ steps.plan.outputs.version }}
       artifact-key: ${{ steps.plan.outputs.artifact-key }}
       distribution-tag: ${{ steps.plan.outputs.distribution-tag }}
+      release-commit: ${{ steps.plan.outputs.release-commit }}
     env:
       GH_TOKEN: ${{ github.token }}
       TARGET_BRANCH: ${{ inputs.target-branch || github.ref_name }}
@@ -1116,10 +1117,44 @@ jobs:
           echo "## Registry publication results" >> "$GITHUB_STEP_SUMMARY"
           jq -r '.registries[] | "- \(.registryAlias): \(.status) — \(.reason // "")"' <<< "$result" >> "$GITHUB_STEP_SUMMARY"
           if [ "$(jq -r '.status' <<< "$result")" = staged ]; then
-            echo "::notice::npm publication is staged; GitHub Release remains a draft until approval and a new Publish workflow run."
+            echo "::notice::npm publication is staged; GitHub Release awaits npm approval."
             echo "### GitHub Release pending" >> "$GITHUB_STEP_SUMMARY"
-            echo "Approve the staged package on npm, then dispatch Publish again to verify the published version and finalize the release." >> "$GITHUB_STEP_SUMMARY"
+            echo "Approve the staged package on npm. The scheduled staged-release finalizer (if installed) verifies publication automatically; otherwise rerun Publish." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Record pending staged release
+        if: ${{ !inputs.dry-run && steps.collect.outputs.publish-status == 'staged' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
+        env:
+          TARGETS: ${{ needs.publish-package.outputs.targets-json }}
+          RESULTS: ${{ steps.collect.outputs.result-json }}
+          RELEASE_ID: ${{ needs.publish-package.outputs.release-id }}
+          RELEASE_TAG: ${{ needs.publish-package.outputs.release-tag }}
+          RELEASE_NAME: ${{ needs.publish-package.outputs.release-name }}
+          RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
+          PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
+          PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/staged-release"
+          jq -en --arg repo "$GITHUB_REPOSITORY" --arg run "$GITHUB_RUN_ID" \
+            --arg id "$RELEASE_ID" --arg tag "$RELEASE_TAG" --arg name "$RELEASE_NAME" \
+            --arg commit "$RELEASE_COMMIT" --arg package "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" \
+            --argjson targets "$TARGETS" --argjson results "$RESULTS" '
+            if ($id | test("^[0-9]+$")) and ($commit | test("^[0-9a-f]{40}$")) and
+               ($results.status == "staged") and
+               (($targets | map(.alias) | sort) == ($results.registries | map(.registryAlias) | sort))
+            then {schemaVersion:1, repository:$repo, runId:$run, releaseId:$id, tag:$tag, name:$name,
+                  commit:$commit, package:$package, version:$version, targets:$targets}
+            else error("Invalid staged publication receipt") end
+          ' > "$RUNNER_TEMP/staged-release/receipt.json"
+      - name: Upload pending staged release receipt
+        if: ${{ !inputs.dry-run && steps.collect.outputs.publish-status == 'staged' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: staged-release-receipt-${{ needs.publish-package.outputs.artifact-key }}
+          path: ${{ runner.temp }}/staged-release/receipt.json
+          retention-days: 90
+          if-no-files-found: error
 
   finalize-github-release:
     name: "job: Finalize GitHub Release after npm registries"

@@ -1,0 +1,51 @@
+name: "Reusable · Finalize staged releases"
+
+on:
+  workflow_call:
+    inputs:
+      dry-run:
+        type: boolean
+        default: true
+      publish-workflow:
+        description: Trusted publication caller filename
+        type: string
+        default: publish-npm.yml
+    secrets:
+      npm-token:
+        required: false
+      custom-registry-token:
+        required: false
+
+permissions: {}
+
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      packages: read
+    concurrency:
+      group: staged-release-finalizer-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/finalize-staged-releases.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Verify pending publications and finalize existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NPM_TOKEN: ${{ secrets.npm-token }}
+          CUSTOM_REGISTRY_TOKEN: ${{ secrets.custom-registry-token }}
+          PUBLISH_WORKFLOW: ${{ inputs.publish-workflow }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: node scripts/finalize-staged-releases.mjs
