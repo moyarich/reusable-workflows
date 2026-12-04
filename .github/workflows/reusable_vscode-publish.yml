@@ -281,7 +281,9 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
-          sparse-checkout: scripts/release-artifact.mjs
+          sparse-checkout: |
+            scripts/release-artifact.mjs
+            scripts/find-canonical-release.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Download canonical VSIX
@@ -305,7 +307,7 @@ jobs:
           git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION" '(.publisher+"."+ .name)==$name and .version==$version' >/dev/null
           contract="$GITHUB_WORKSPACE/.github/artifact-runtime/scripts/release-artifact.mjs"
           filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]|select(length==1)|.[0]')"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/scripts/find-canonical-release.mjs "$TAG")"
           asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
           digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
           mkdir -p "$RUNNER_TEMP/canonical-extension"
