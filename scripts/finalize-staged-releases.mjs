@@ -134,6 +134,25 @@ export async function finalizeRelease(release, api, query, dryRun) {
   await api.publish(release.id, info.tag);
   return "published";
 }
+/** Verify npm view dist metadata, which may be wrapped in a singleton array. */
+export function verifyRegistryDist(dist, archive, alias) {
+  if (Array.isArray(dist)) {
+    if (dist.length !== 1)
+      throw Error("Ambiguous registry response: " + alias);
+    dist = dist[0];
+  }
+  if (
+    !dist ||
+    typeof dist !== "object" ||
+    Array.isArray(dist) ||
+    (dist.integrity
+      ? typeof dist.integrity !== "string" || dist.integrity !== archive.integrity
+      : typeof dist.shasum !== "string" || !dist.shasum || dist.shasum !== archive.sha1)
+  )
+    throw Error("Published artifact differs or checksum unavailable: " + alias);
+  return true;
+}
+
 async function main() {
   const e = process.env,
     repo = e.GITHUB_REPOSITORY;
@@ -307,16 +326,7 @@ async function main() {
         if (/E404|404 Not Found/.test(String(error.stderr))) return false;
         throw Error("Registry query failed: " + t.alias);
       }
-      if (
-        !dist ||
-        (dist.integrity
-          ? dist.integrity !== archive.integrity
-          : dist.shasum !== archive.sha1)
-      )
-        throw Error(
-          "Published artifact differs or checksum unavailable: " + t.alias,
-        );
-      return true;
+      return verifyRegistryDist(dist, archive, t.alias);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
