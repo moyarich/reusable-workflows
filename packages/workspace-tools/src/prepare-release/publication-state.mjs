@@ -62,3 +62,20 @@ export function discoverPublishedVersions(root, packages, run = execFileSync) {
   }
   return published;
 }
+
+/** Select declared stable versions that are ahead of verified publication. */
+export function pendingDeclaredReleases(packages, published) {
+  return packages.filter(({ name, version }) => {
+    if (!Object.hasOwn(published, name))
+      throw new Error("Missing verified publication state for " + name);
+    const baseline = published[name];
+    if (
+      !semver.valid(version) ||
+      semver.prerelease(version) ||
+      (baseline !== null &&
+        (!semver.valid(baseline) || semver.prerelease(baseline)))
+    )
+      throw new Error("Unsupported stable publication state for " + name);
+    return baseline === null || semver.gt(version, baseline);
+  });
+}

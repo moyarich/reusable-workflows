@@ -276,17 +276,35 @@ jobs:
               CHANGELOG.md|*/CHANGELOG.md) git add -- "$file" ;;
             esac
           done < <(git ls-files --others --exclude-standard -z)
-          if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]]; then
-            echo "::notice title=No version changes::Preparation produced no staged file changes. No release preparation PR is required."
-            {
-              echo "## Result — no file changes to prepare"
-              echo
-              echo "Preparation produced no staged file changes. Enable \`create-pr-without-version-changes\` to open a review PR for README, changelog, or other release edits."
-              echo
-              echo "To publish an existing version, use the **Release package** workflow with \`version-mode: package-json\`, \`draft: false\`, and \`dry-run: false\` after reviewing its existing draft."
-              echo
-              echo "No new release, tag, or pull request was created by this preparation run."
-            } >> "$GITHUB_STEP_SUMMARY"
+          # Review eligibility is independent of the presence of a version diff.
+          # Stable Changesets plans already carry verified publication state.
+          # For package-json, verify the declared versions against the registry.
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync, existsSync } from "node:fs";
+          import { resolve } from "node:path";
+          import { discoverPublishedVersions, pendingDeclaredReleases } from "./.release-tools/packages/workspace-tools/src/prepare-release/publication-state.mjs";
+          const dir = process.env.RUNNER_TEMP + "/release-preparation";
+          const file = dir + "/manifest.json";
+          const manifest = JSON.parse(readFileSync(file, "utf8"));
+          const reportPath = dir + "/report.json";
+          let packages = manifest.packages;
+          if (process.env.MODE === "package-json" && packages.length) {
+            const published = discoverPublishedVersions(process.cwd(), packages.map(p => ({
+              manifest: JSON.parse(readFileSync(resolve(p.directory, "package.json"), "utf8"))
+            })));
+            packages = pendingDeclaredReleases(packages, published);
+            writeFileSync(dir + "/review-publication.json", JSON.stringify(published));
+          } else if (existsSync(reportPath)) {
+            const report = JSON.parse(readFileSync(reportPath, "utf8"));
+            const published = Object.fromEntries(report.packages.map(p => [p.name, p.publishedVersion]));
+            packages = pendingDeclaredReleases(packages, published);
+          }
+          writeFileSync(dir + "/review-selection.json", JSON.stringify(packages));
+          NODE
+          review_count="$(node -p 'JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/release-preparation/review-selection.json", "utf8")).length')"
+          if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]] && { [[ "$review_count" == 0 ]] || [[ "$MODE" != package-json && ! -f "$RUNNER_TEMP/release-preparation/report.json" ]]; }; then
+            echo "::notice title=No release changes::No eligible release review or staged file changes."
+            printf '\n### Result\n\nNo eligible release review or staged file changes. No pull request created.\n' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if git diff --cached --quiet; then
@@ -304,8 +322,9 @@ jobs:
           import { readFileSync, writeFileSync, existsSync } from "node:fs";
           const env = process.env;
           const dir = env.RUNNER_TEMP + "/release-preparation";
-          const { packages } = JSON.parse(readFileSync(dir + "/manifest.json", "utf8"));
+          const packages = JSON.parse(readFileSync(dir + "/review-selection.json", "utf8"));
           const report = existsSync(dir + "/report.json") ? JSON.parse(readFileSync(dir + "/report.json", "utf8")) : null;
+          const published = existsSync(dir + "/review-publication.json") ? JSON.parse(readFileSync(dir + "/review-publication.json", "utf8")) : {};
           const details = new Map((report?.packages ?? []).map(p => [p.name, p]));
           const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
           const enabled = env.CHANGELOG === "true" || env.CHANGELOG_FROM_GIT === "true" || env.CHANGELOG_OUTPUT !== "file" || Object.hasOwn(state, "changelogs");
@@ -335,7 +354,7 @@ jobs:
             "",
             packages.length ? table(["Package", "Published", "Current", "Prepared", "Selection"], packages.map(p => {
               const d = details.get(p.name);
-              return [p.name, d ? (d.publishedVersion === null ? "Unpublished" : d.publishedVersion) : "Not reported", p.currentVersion, p.version, d?.reason ?? "Not reported"];
+              return [p.name, d ? (d.publishedVersion === null ? "Unpublished" : d.publishedVersion) : published[p.name] ?? "Not reported", p.currentVersion, p.version, d?.reason ?? "Declared unpublished version"];
             })) : "No packages selected.",
             "",
             ...(report?.pending.length ? ["### Pending packages", "", table(["Package", "Disposition"], report.pending.map(name => [name, report.excludedPending.includes(name) ? "Excluded by reviewed state" : "Pending"])), ""] : []),
