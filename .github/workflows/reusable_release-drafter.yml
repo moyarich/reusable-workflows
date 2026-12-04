@@ -126,6 +126,14 @@ on:
         required: false
         default: .github/release-drafter-template.yml
         type: string
+      approved-changelog:
+        description: Prefer the exact reviewed changelog section over an existing draft
+        type: boolean
+        default: false
+      approved-sha:
+        description: Verified release preparation merge commit
+        type: string
+        default: ""
       seed-body-base64:
         description: Optional base64-encoded release body used to seed a newly recreated draft
         required: false
@@ -214,6 +222,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify approved checkout
+        if: ${{ inputs.approved-sha != '' }}
+        env:
+          APPROVED_SHA: ${{ inputs.approved-sha }}
+        run: test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
         with:
@@ -737,6 +750,34 @@ jobs:
           target-key: ${{ steps.history.outputs.target-key }}
           seed-sha: ${{ steps.reconcile-inputs.outputs.seed-sha }}
           target-path: ${{ inputs.package-directory }}
+
+      - name: Apply reviewed versioned changelog
+        if: ${{ inputs.approved-changelog }}
+        env:
+          VERSION: ${{ steps.identity.outputs.version }}
+          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
+          TARGET_KEY: ${{ steps.history.outputs.target-key }}
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { existsSync, readFileSync, writeFileSync } from "node:fs";
+          import { execFileSync } from "node:child_process";
+          const e = process.env;
+          if (!existsSync(e.CHANGELOG_PATH)) process.exit(0);
+          const lines = readFileSync(e.CHANGELOG_PATH, "utf8").split(/\r?\n/);
+          const heading = line => /^##\s+/.test(line);
+          const version = line => line.match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/)?.[1];
+          const start = lines.findIndex(line => version(line) === e.VERSION);
+          if (start < 0) process.exit(0);
+          const end = lines.findIndex((line, i) => i > start && heading(line));
+          const notes = lines.slice(start + 1, end < 0 ? undefined : end)
+            .filter(line => !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim()))
+            .join("\n").trim();
+          if (!notes) process.exit(0);
+          const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+          const metadata = readFileSync(e.BODY_FILE, "utf8").split("\n").filter(line => /^<!-- release-draft-sync:/.test(line) && /(?:target|seed-sha|source)=/.test(line)).map(line => line.replace(/seed-sha=[^ ]+/, "seed-sha=" + head).replace(/source=[^ ]+/, "source=changelog"));
+          writeFileSync(e.BODY_FILE, [notes, ...metadata].join("\n\n") + "\n");
+          NODE
 
       - name: Check release eligibility and prepare native write
         id: prepare-write
