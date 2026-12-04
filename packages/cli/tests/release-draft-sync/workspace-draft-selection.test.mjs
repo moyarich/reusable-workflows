@@ -37,7 +37,10 @@ function select(releases, selector = "all") {
     const runtime = join(cwd, ".github/reusable-workflows-runtime/scripts");
     mkdirSync(runtime, { recursive: true });
     copyFileSync(
-      new URL("../../../../scripts/find-canonical-release.mjs", import.meta.url),
+      new URL(
+        "../../../../scripts/find-canonical-release.mjs",
+        import.meta.url,
+      ),
       join(runtime, "find-canonical-release.mjs"),
     );
     execFileSync("git", ["init", "-q"], { cwd });
