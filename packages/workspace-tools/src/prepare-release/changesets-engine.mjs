@@ -188,7 +188,10 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
     // graph so the edge is retained without widening future release ranges.
     // The original ranges are used when applying the plan to manifests.
     const planningVersions = new Map(
-      packages.map(({ packageJson }) => [packageJson.name, packageJson.version]),
+      packages.map(({ packageJson }) => [
+        packageJson.name,
+        packageJson.version,
+      ]),
     );
     for (const { packageJson } of packages) {
       for (const field of [
