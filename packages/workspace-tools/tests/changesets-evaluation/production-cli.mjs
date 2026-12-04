@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pendingDeclaredReleases } from "../../src/prepare-release/publication-state.mjs";
 import { execFileSync } from "node:child_process";
 import {
   mkdtempSync,
@@ -11,6 +12,28 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+const declared = [
+  { name: "@fixture/core", version: "0.1.1" },
+  { name: "@fixture/ui", version: "0.2.0" },
+  { name: "@fixture/unchanged", version: "0.1.0" },
+  { name: "@fixture/older", version: "0.1.0" },
+  { name: "@fixture/first", version: "0.1.0" },
+];
+assert.deepEqual(
+  pendingDeclaredReleases(declared, {
+    "@fixture/core": "0.1.0",
+    "@fixture/ui": "0.1.0",
+    "@fixture/unchanged": "0.1.0",
+    "@fixture/older": "0.2.0",
+    "@fixture/first": null,
+  }),
+  [declared[0], declared[1], declared[4]],
+);
+assert.throws(
+  () => pendingDeclaredReleases(declared, {}),
+  /Missing verified publication state/,
+);
 
 const cli = fileURLToPath(
   new URL("../../dist/bin/workspace-prepare-release.mjs", import.meta.url),
