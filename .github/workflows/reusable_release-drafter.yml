@@ -768,7 +768,6 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync } from "node:fs";
-          import { createHash } from "node:crypto";
           import { join } from "node:path";
           import { execFileSync } from "node:child_process";
           const e = process.env;
@@ -803,8 +802,12 @@ jobs:
               workflowRunAttempt: e.GITHUB_RUN_ATTEMPT,
               archivedAt: new Date().toISOString()
             }, null, 2) + "\n");
-            const key = createHash("sha256").update(e.RELEASE_TAG).digest("hex").slice(0, 16);
-            const name = "previous-release-notes-" + key + "-" + e.GITHUB_RUN_ATTEMPT;
+            // Retain the package scope to distinguish identical names across registries.
+            const label = (e.PACKAGE_NAME || e.TARGET_KEY)
+              .replace(/^@/, "").replace(/[^A-Za-z0-9._-]+/g, "-");
+            const version = e.VERSION.replace(/[^A-Za-z0-9._-]+/g, "-");
+            const attempt = e.GITHUB_RUN_ATTEMPT === "1" ? "" : "-attempt-" + e.GITHUB_RUN_ATTEMPT;
+            const name = "previous-release-notes-" + label + "-" + version + attempt;
             appendFileSync(e.GITHUB_OUTPUT, "backup-name=" + name + "\n");
           }
           writeFileSync(e.BODY_FILE, body);
