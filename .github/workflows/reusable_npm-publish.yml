@@ -165,15 +165,16 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       targets-json: ${{ steps.registries.outputs.targets-json }}
+      required-targets-json: ${{ steps.registries.outputs.required-targets-json }}
       release-id: ${{ steps.release-state.outputs.id }}
       release-is-draft: ${{ steps.release-state.outputs.draft }}
-      publish-github-release: ${{ env.PUBLISH_GITHUB_RELEASE }}
       release-tag: ${{ steps.plan.outputs.release-tag }}
       release-name: ${{ steps.plan.outputs.release-name }}
       package-name: ${{ steps.plan.outputs.name }}
       package-version: ${{ steps.plan.outputs.version }}
       artifact-key: ${{ steps.plan.outputs.artifact-key }}
       distribution-tag: ${{ steps.plan.outputs.distribution-tag }}
+      release-commit: ${{ steps.plan.outputs.release-commit }}
     env:
       GH_TOKEN: ${{ github.token }}
       TARGET_BRANCH: ${{ inputs.target-branch || github.ref_name }}
@@ -263,7 +264,12 @@ jobs:
           selected = selection == 'all' ? aliases.select { |_, entry| entry['enabled'] != false } : aliases.select { |name, _| name == selection }
           abort "Unknown registry selection: #{selection}" if selected.empty?
           abort 'URL override requires a single registry' unless url_override.empty? || selected.size == 1
-          targets = selected.map do |name, entry|
+          aliases.each do |name, entry|
+            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry.fetch('enabled', true)) && [true, false].include?(entry.fetch('required', true))
+          end
+          enabled = aliases.select { |_, entry| entry['enabled'] != false }
+          abort 'Registry URL override requires repository registry configuration for multi-destination releases' if !url_override.empty? && enabled.size > 1
+          all_targets = enabled.map do |name, entry|
             abort "Disabled registry: #{name}" if entry['enabled'] == false
             url = url_override.empty? ? entry.fetch('url', '').to_s : url_override
             uri = URI.parse(url)
@@ -271,17 +277,22 @@ jobs:
             abort "Invalid publish mode for #{name}" unless %w[staged direct].include?(entry.fetch('publish-mode', 'direct'))
             backend = entry.fetch('backend', 'custom')
             abort "Invalid backend for #{name}" unless backend.is_a?(String) && backend.match?(/^[a-z][a-z0-9_-]*$/)
-            {'alias' => name, 'registry' => backend, 'url' => url, 'publishGithubRelease' => entry.fetch('publish-github-release', false), 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
+            {'alias' => name, 'registry' => backend, 'url' => url, 'query' => entry.fetch('query', {}), 'tokenSource' => entry.fetch('token-source', 'custom-registry-token')}
           end
+          targets = all_targets.select { |target| selected.key?(target['alias']) }
+          required_targets = all_targets.select { |target| aliases.fetch(target['alias']).fetch('required', true) }
+          abort 'Selected registry is disabled' if targets.empty?
           File.open(ENV.fetch('GITHUB_ENV'), 'a') do |file|
             file.puts "REGISTRIES_JSON=#{JSON.generate(targets)}"
             file.puts "INSTALL_REGISTRY_URL=#{override_document.fetch('install-registry', base_document.fetch('install-registry', ''))}"
             file.puts "INSTALL_REGISTRY_SCOPE=#{override_document.fetch('install-scope', base_document.fetch('install-scope', ''))}"
             file.puts "EFFECTIVE_REGISTRY=#{targets.size == 1 ? targets.first['registry'] : 'all'}"
             file.puts "EFFECTIVE_REGISTRY_URL=#{targets.size == 1 ? targets.first['url'] : ''}"
-            file.puts "PUBLISH_GITHUB_RELEASE=#{targets.any? { |target| target['publishGithubRelease'] }}"
           end
-          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |out| out.puts "targets-json=#{JSON.generate(targets)}" }
+          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
+            out.puts "targets-json=#{JSON.generate(targets)}"
+            out.puts "required-targets-json=#{JSON.generate(required_targets)}"
+          end
           puts "Registry config: #{!requested.empty? && File.file?(requested) ? requested : fallback}; selected: #{targets.map { |target| target['alias'] }.join(', ')}"
           RUBY
 
@@ -615,6 +626,8 @@ jobs:
           PACKAGE_NAME: ${{ steps.plan.outputs.name }}
           PACKAGE_SELECTOR: ${{ inputs.package-directory }}
           RELEASE_COMMIT: ${{ steps.plan.outputs.release-commit }}
+          RELEASE_ID: ${{ steps.release-state.outputs.id }}
+          PACKAGE_VERSION: ${{ steps.plan.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -627,251 +640,32 @@ jobs:
             exit 1
           fi
 
-          WORKTREE="$RUNNER_TEMP/npm-release-source"
-          rm -rf "$WORKTREE"
-          git worktree add --detach "$WORKTREE" "$RELEASE_COMMIT"
-
-          cleanup() {
-            git worktree remove --force "$WORKTREE" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
-
-          (
-            cd "$WORKTREE"
-            npm install --include=optional
-
-            if [ "$PACKAGE_SELECTOR" = "." ]; then
-              npm run typecheck --if-present
-              npm run test --if-present
-              npm run build --if-present
-              npm pack --pack-destination "$ARTIFACT_DIRECTORY"
-            else
-              # Build transitive local workspace dependencies before checking the selected
-              # package. This runs against the canonical release worktree, not the caller checkout.
-              PACKAGE_NAME="$PACKAGE_NAME" node <<'NODE' > "$RUNNER_TEMP/release-workspace-dependencies"
-              const fs = require('node:fs');
-              const path = require('node:path');
-              const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-              const workspaces = new Map();
-              for (const [directory, entry] of Object.entries(lock.packages ?? {})) {
-                if (!directory || directory.startsWith('node_modules/') || !entry.name) continue;
-                const manifestPath = path.join(directory, 'package.json');
-                if (!fs.existsSync(manifestPath)) continue;
-                const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-                if (manifest.name === entry.name) workspaces.set(entry.name, manifest);
-              }
-              const selected = process.env.PACKAGE_NAME;
-              if (!workspaces.has(selected)) {
-                console.error(`Selected workspace not found in lockfile: ${selected}`);
-                process.exit(1);
-              }
-              const visiting = new Set();
-              const visited = new Set();
-              const ordered = [];
-              function visit(name) {
-                if (visited.has(name)) return;
-                if (visiting.has(name)) throw new Error(`Workspace dependency cycle involving ${name}`);
-                visiting.add(name);
-                const manifest = workspaces.get(name);
-                for (const dependency of Object.keys({
-                  ...manifest.dependencies,
-                  ...manifest.devDependencies,
-                  ...manifest.optionalDependencies,
-                  ...manifest.peerDependencies,
-                }).sort()) {
-                  if (workspaces.has(dependency)) visit(dependency);
-                }
-                visiting.delete(name);
-                visited.add(name);
-                if (name !== selected) ordered.push(name);
-              }
-              visit(selected);
-              for (const name of ordered) process.stdout.write(name + '\n');
-          NODE
-              while IFS= read -r dependency; do
-                echo "::group::Build workspace dependency $dependency"
-                npm run build --workspace "$dependency" --if-present
-                echo "::endgroup::"
-              done < "$RUNNER_TEMP/release-workspace-dependencies"
-              npm run typecheck --workspace "$PACKAGE_NAME" --if-present
-              npm run test --workspace "$PACKAGE_NAME" --if-present
-              npm run build --workspace "$PACKAGE_NAME" --if-present
-              npm pack \
-                --workspace "$PACKAGE_NAME" \
-                --pack-destination "$ARTIFACT_DIRECTORY"
-            fi
-          )
-
-          # Lifecycle scripts may write to stdout during npm pack. Discover the
-          # tarball in the dedicated, freshly cleared artifact directory instead.
-          shopt -s nullglob
-          artifacts=("$ARTIFACT_DIRECTORY"/*.tgz)
-          if [ "${#artifacts[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one npm package artifact; found ${#artifacts[@]}."
-            exit 1
-          fi
-          ARTIFACT_PATH="${artifacts[0]}"
-          cleanup
-          trap - EXIT
-
-          if [ ! -f "$ARTIFACT_PATH" ]; then
-            echo "::error::Package artifact was not created."
-            exit 1
-          fi
-
-          {
-            echo "source=$ARTIFACT_SOURCE"
-            echo "path=$ARTIFACT_PATH"
-            echo "filename=$(basename "$ARTIFACT_PATH")"
-            echo "sha1=$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"
-          } >> "$GITHUB_OUTPUT"
-
-          {
-            echo "## npm package artifact"
-            echo
-            echo "| Field | Value |"
-            echo "| --- | --- |"
-            printf '| Source | **%s** |\n' "$ARTIFACT_SOURCE"
-            printf '| Release tag | `%s` |\n' "${{ steps.plan.outputs.release-tag }}"
-            printf '| Source commit | `%s` |\n' "$RELEASE_COMMIT"
-            printf '| Artifact | `%s` |\n' "$(basename "$ARTIFACT_PATH")"
-            printf '| SHA-1 | `%s` |\n' "$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"
-            echo
-            echo "> Registry publication is authoritative from the canonical Git tag commit. Release assets are updated when the matching GitHub Release is mutable; immutable releases are left unchanged."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Validate packaged CLI entry points
-        env:
-          CANONICAL_ARTIFACT_PATH: ${{ steps.canonical-artifact.outputs.path }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [ -z "$CANONICAL_ARTIFACT_PATH" ] || [ ! -f "$CANONICAL_ARTIFACT_PATH" ]; then
-            echo "::error::Canonical package artifact is unavailable for CLI validation."
-            exit 1
-          fi
-
-          PACKAGE_JSON="$RUNNER_TEMP/packed-package.json"
-          tar -xOf "$CANONICAL_ARTIFACT_PATH" package/package.json > "$PACKAGE_JSON"
-
-          BIN_ENTRIES="$(
-            jq -c '
-              if (.bin | type) == "object" then
-                .bin | to_entries
-              elif (.bin | type) == "string" then
-                [{key: .name, value: .bin}]
-              else
-                []
-              end
-            ' "$PACKAGE_JSON"
-          )"
-
-          if [ "$(jq 'length' <<< "$BIN_ENTRIES")" -eq 0 ]; then
-            echo "Packed package declares no CLI bin entries; CLI validation is not required."
-
-            {
-              echo "## Packaged CLI validation"
-              echo
-              echo '_Skipped: the packed package does not declare any `package.json#bin` entries._'
-              echo
-            } >> "$GITHUB_STEP_SUMMARY"
-
-            exit 0
-          fi
-
-          EXTRACT_DIR="$RUNNER_TEMP/npm-package-contents"
-          TEST_DIR="$RUNNER_TEMP/npm-package-consumer"
-          rm -rf "$EXTRACT_DIR" "$TEST_DIR"
-          mkdir -p "$EXTRACT_DIR" "$TEST_DIR"
-          tar -xzf "$CANONICAL_ARTIFACT_PATH" -C "$EXTRACT_DIR"
-
-          while IFS=$'\t' read -r BIN_NAME BIN_TARGET; do
-            if [ ! -f "$EXTRACT_DIR/package/$BIN_TARGET" ]; then
-              echo "::error::Packed CLI target is missing: $BIN_NAME -> $BIN_TARGET"
-              exit 1
-            fi
-          done < <(jq -r '.[] | [.key, .value] | @tsv' <<< "$BIN_ENTRIES")
-
-          (
-            cd "$TEST_DIR"
-            npm init --yes >/dev/null
-            npm install \
-              --ignore-scripts \
-              --no-audit \
-              --no-fund \
-              "$CANONICAL_ARTIFACT_PATH" >/dev/null
-
-            while IFS=$'\t' read -r BIN_NAME BIN_TARGET; do
-              BIN_PATH="$TEST_DIR/node_modules/.bin/$BIN_NAME"
-
-              if [ ! -x "$BIN_PATH" ]; then
-                echo "::error::npm did not create an executable CLI shim: $BIN_NAME"
-                exit 1
-              fi
-
-              echo "Validated $BIN_NAME -> $BIN_TARGET"
-            done < <(jq -r '.[] | [.key, .value] | @tsv' <<< "$BIN_ENTRIES")
-          )
-
-          {
-            echo "## Packaged CLI validation"
-            echo
-            echo 'Installed the canonical `.tgz` into an isolated consumer project and verified every declared `bin` target and npm-created executable shim.'
-            echo
-            while IFS=$'\t' read -r BIN_NAME BIN_TARGET; do
-              printf -- '- `%s` → `%s`\n' "$BIN_NAME" "$BIN_TARGET"
-            done < <(jq -r '.[] | [.key, .value] | @tsv' <<< "$BIN_ENTRIES")
-            echo
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Attach package assets to GitHub Release
-        id: release-assets
-        if: ${{ !inputs.dry-run && steps.release-state.outputs.valid == 'true' }}
-        env:
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.plan.outputs.release-tag }}
-          PACKAGE_NAME: ${{ steps.plan.outputs.name }}
-          PACKAGE_VERSION: ${{ steps.plan.outputs.version }}
-          CANONICAL_ARTIFACT_PATH: ${{ steps.canonical-artifact.outputs.path }}
-          RELEASE_IMMUTABLE: ${{ steps.release-state.outputs.immutable }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if [ "$RELEASE_IMMUTABLE" = "true" ]; then
-            echo "status=skipped-immutable" >> "$GITHUB_OUTPUT"
-            echo "GitHub Release is immutable; package assets cannot be added or replaced."
-            echo "Registry publication will continue from the canonical Git tag commit."
-            exit 0
-          fi
-
-          TARBALL="$CANONICAL_ARTIFACT_PATH"
-          if [ -z "$TARBALL" ] || [ ! -f "$TARBALL" ]; then
-            echo "::error::Canonical npm artifact is unavailable for GitHub Release assets."
-            exit 1
-          fi
-
           SAFE_NAME="${PACKAGE_NAME#@}"
           SAFE_NAME="${SAFE_NAME//\//-}"
-          ZIP_NAME="${SAFE_NAME}-${PACKAGE_VERSION}.zip"
-          ZIP_PATH="$RUNNER_TEMP/npm-package-artifacts/$ZIP_NAME"
-          EXTRACT_DIR="$RUNNER_TEMP/npm-release-package"
-
-          rm -rf "$EXTRACT_DIR"
-          mkdir -p "$EXTRACT_DIR"
-          tar -xzf "$TARBALL" -C "$EXTRACT_DIR"
-          (
-            cd "$EXTRACT_DIR/package"
-            zip -qr "$ZIP_PATH" .
-          )
-
-          gh release upload "$RELEASE_TAG" "$TARBALL" "$ZIP_PATH" --clobber --repo "$GH_REPO"
-
-          {
-            echo "status=attached"
-            echo "tarball=$(basename "$TARBALL")"
-            echo "zip=$ZIP_NAME"
-          } >> "$GITHUB_OUTPUT"
+          EXPECTED_NAME="$SAFE_NAME-$PACKAGE_VERSION.tgz"
+          RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+          ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[] | select(.name == $name)]' <<< "$RELEASE")"
+          if [ "$(jq length <<< "$ASSETS")" -gt 1 ]; then
+            echo "::error::Ambiguous canonical release archive"; exit 1
+          fi
+          if [ "$(jq length <<< "$ASSETS")" -eq 1 ]; then
+            ASSET_ID="$(jq -er '.[0] | select(.state == "uploaded") | .id' <<< "$ASSETS")"
+            EXPECTED_DIGEST="$(jq -er '.[0].digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$ASSETS")"
+            ARTIFACT_PATH="$ARTIFACT_DIRECTORY/$EXPECTED_NAME"
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$ARTIFACT_PATH"
+            [ "sha256:$(sha256sum "$ARTIFACT_PATH" | cut -d ' ' -f1)" = "$EXPECTED_DIGEST" ] || { echo "::error::Canonical archive digest mismatch"; exit 1; }
+            tar -xOzf "$ARTIFACT_PATH" package/package.json | jq -e --arg name "$PACKAGE_NAME" --arg version "$PACKAGE_VERSION" '.name == $name and .version == $version' >/dev/null
+            {
+              echo "source=release-asset"
+              echo "path=$ARTIFACT_PATH"
+              echo "filename=$EXPECTED_NAME"
+              echo "sha1=$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"
+            } >> "$GITHUB_OUTPUT"
+            echo "Reused canonical release archive: $EXPECTED_NAME" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Canonical release archive missing. Run Release / Package Assets first."
+          exit 1
 
       - name: Upload packed npm artifact
         id: packed-artifact
@@ -1116,30 +910,55 @@ jobs:
           echo "## Registry publication results" >> "$GITHUB_STEP_SUMMARY"
           jq -r '.registries[] | "- \(.registryAlias): \(.status) — \(.reason // "")"' <<< "$result" >> "$GITHUB_STEP_SUMMARY"
           if [ "$(jq -r '.status' <<< "$result")" = staged ]; then
-            echo "::notice::npm publication is staged; GitHub Release remains a draft until approval and a new Publish workflow run."
+            echo "::notice::npm publication is staged; GitHub Release awaits npm approval."
             echo "### GitHub Release pending" >> "$GITHUB_STEP_SUMMARY"
-            echo "Approve the staged package on npm, then dispatch Publish again to verify the published version and finalize the release." >> "$GITHUB_STEP_SUMMARY"
+            echo "Approve the staged package on npm. The scheduled staged-release finalizer (if installed) verifies publication automatically; otherwise rerun Publish." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  finalize-github-release:
-    name: "job: Finalize GitHub Release after npm registries"
+  mark-staged-release:
+    name: "job: Record pending publication on release"
     needs: [publish-package, aggregate]
-    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.fully-published == 'true' && needs.publish-package.outputs.publish-github-release == 'true' && needs.publish-package.outputs.release-is-draft == 'true' }}
+    if: ${{ !inputs.dry-run && needs.aggregate.result == 'success' && needs.aggregate.outputs.can-publish == 'true' && needs.publish-package.outputs.required-targets-json != '[]' && needs.publish-package.outputs.release-is-draft == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Publish existing release draft
+      - uses: actions/checkout@v7
+        with:
+          repository: moyarich/reusable-workflows
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/finalize-staged-releases.mjs
+            scripts/release-artifact.mjs
+            scripts/verify-extension-publication.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Record required publication destinations
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          TARGETS: ${{ needs.publish-package.outputs.required-targets-json }}
           RELEASE_ID: ${{ needs.publish-package.outputs.release-id }}
           RELEASE_TAG: ${{ needs.publish-package.outputs.release-tag }}
-          RELEASE_NAME: ${{ needs.publish-package.outputs.release-name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [ -n "$RELEASE_ID" ] || { echo "::error::No GitHub Release ID"; exit 1; }
-          release="$(gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -f tag_name="$RELEASE_TAG" -f name="$RELEASE_NAME" -F draft=false)"
-          jq -e '.draft == false' <<< "$release" >/dev/null
-          echo "GitHub Release published: $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
+          PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
+          PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
+        run: node scripts/finalize-staged-releases.mjs mark
+
+  finalize-github-release:
+    name: "job: Verify required registries and finalize GitHub Release"
+    needs: [publish-package, aggregate, mark-staged-release]
+    if: ${{ !inputs.dry-run && needs.mark-staged-release.result == 'success' }}
+    permissions:
+      contents: write
+      packages: read
+    uses: $/.github/workflows/reusable_release-finalize-staged.yml
+    with:
+      dry-run: false
+      release-id: ${{ needs.publish-package.outputs.release-id }}
+    secrets:
+      npm-token: ${{ secrets.npm-token }}
+      custom-registry-token: ${{ secrets.custom-registry-token }}

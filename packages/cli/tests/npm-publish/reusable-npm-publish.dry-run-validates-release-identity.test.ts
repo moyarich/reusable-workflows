@@ -51,11 +51,14 @@ describe("npm publish dry-run release identity validation", () => {
   it("only packs from the canonical release tag and never substitutes the current commit", () => {
     const artifact = step(
       "Resolve canonical package artifact",
-      "Validate packaged CLI entry points",
+      "Upload packed npm artifact",
     );
     expect(artifact).toContain('if [ -z "$RELEASE_COMMIT" ]; then');
     expect(artifact).toContain("exit 1");
     expect(artifact).not.toContain('RELEASE_COMMIT="$GITHUB_SHA"');
     expect(artifact).not.toContain("checkout-preview");
+    expect(artifact).toContain("Run Release / Package Assets first");
+    expect(artifact).not.toContain("npm pack ");
+    expect(artifact).not.toContain("git worktree add");
   });
 });

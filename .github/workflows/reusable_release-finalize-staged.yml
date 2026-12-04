@@ -1,0 +1,62 @@
+name: "Reusable · Finalize staged releases"
+
+on:
+  workflow_call:
+    inputs:
+      dry-run:
+        type: boolean
+        default: true
+      release-id:
+        description: Optional exact release ID to verify
+        type: string
+        default: ""
+    secrets:
+      npm-token:
+        required: false
+      custom-registry-token:
+        required: false
+      chrome-client-id:
+        required: false
+      chrome-client-secret:
+        required: false
+      chrome-refresh-token:
+        required: false
+
+permissions: {}
+
+jobs:
+  finalize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: read
+    concurrency:
+      group: staged-release-finalizer-${{ github.repository }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/finalize-staged-releases.mjs
+            scripts/release-artifact.mjs
+            scripts/verify-extension-publication.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Verify pending publications and finalize existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NPM_TOKEN: ${{ secrets.npm-token }}
+          CUSTOM_REGISTRY_TOKEN: ${{ secrets.custom-registry-token }}
+          CHROME_CLIENT_ID: ${{ secrets.chrome-client-id }}
+          CHROME_CLIENT_SECRET: ${{ secrets.chrome-client-secret }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.chrome-refresh-token }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          RELEASE_ID: ${{ inputs.release-id }}
+        run: node scripts/finalize-staged-releases.mjs

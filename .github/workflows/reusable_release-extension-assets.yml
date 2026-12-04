@@ -1,0 +1,178 @@
+name: "Reusable · Extension package assets"
+
+on:
+  workflow_call:
+    inputs:
+      artifact-type:
+        description: vscode or browser
+        type: string
+        required: true
+      package-directory:
+        type: string
+        default: "."
+      release-tag:
+        description: Existing canonical release tag
+        type: string
+        required: true
+      artifact-variant:
+        description: Optional target variant, such as chrome or firefox
+        type: string
+        default: ""
+      install-command:
+        type: string
+        default: npm ci --include=optional
+      build-command:
+        type: string
+        default: npm run build --if-present
+      package-command:
+        description: Optional command producing exactly one archive
+        type: string
+        default: ""
+      artifact-glob:
+        description: Path to output from custom packaging
+        type: string
+        default: ""
+      build-directory:
+        type: string
+        default: dist
+      node-version:
+        type: string
+        default: "24"
+      dry-run:
+        type: boolean
+        default: true
+    outputs:
+      asset-name:
+        value: ${{ jobs.package.outputs.asset-name }}
+      asset-digest:
+        value: ${{ jobs.package.outputs.asset-digest }}
+
+permissions: {}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    outputs:
+      asset-name: ${{ steps.asset.outputs.name }}
+      asset-digest: ${{ steps.asset.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
+      TYPE: ${{ inputs.artifact-type }}
+      VARIANT: ${{ inputs.artifact-variant }}
+      DIRECTORY: ${{ inputs.package-directory }}
+      TAG: ${{ inputs.release-tag }}
+      DRY_RUN: ${{ inputs.dry-run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release-tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node-version }}
+      - name: Checkout shared artifact contract
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/artifact-runtime
+          sparse-checkout: scripts/release-artifact.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Resolve and reuse canonical artifact
+        id: existing
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TYPE" in vscode|browser) ;; *) echo "::error::Unsupported extension artifact type"; exit 1;; esac
+          case "$DIRECTORY" in /*|..|../*|*/../*|*/..) exit 1;; esac
+          manifest="$DIRECTORY/package.json"
+          version="$(jq -er .version "$manifest")"
+          if [ "$TYPE" = vscode ]; then
+            name="$(jq -er '.publisher + "." + .name' "$manifest")"
+          else
+            name="$(jq -er .name "$manifest")"
+          fi
+          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/scripts/release-artifact.mjs"
+          filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][]|select(.tag_name==$tag)]|select(length==1)|.[0]')"
+          id="$(jq -er .id <<< "$release")"
+          mkdir -p "$RUNNER_TEMP/canonical-extension"
+          file="$RUNNER_TEMP/canonical-extension/$filename"
+          asset="$(jq -c --arg name "$filename" '[.assets[]|select(.name==$name)]|if length>1 then error("duplicate asset") else .[0]//empty end' <<< "$release")"
+          if [ -n "$asset" ]; then
+            digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
+            node "$contract" verify "$TYPE" "$name" "$version" "$VARIANT" "$file" "$digest"
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+          else
+            jq -e '.draft == true and (.immutable != true) and ((.body // "") | contains("<!-- release-publication:v1 ") | not)' <<< "$release" >/dev/null
+            echo "reuse=false" >> "$GITHUB_OUTPUT"
+          fi
+          {
+            echo "name=$name"
+            echo "version=$version"
+            echo "filename=$filename"
+            echo "file=$file"
+            echo "id=$id"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install extension dependencies
+        if: steps.existing.outputs.reuse == 'false'
+        env:
+          COMMAND: ${{ inputs.install-command }}
+        run: bash -euo pipefail -c "$COMMAND"
+      - name: Build extension
+        if: steps.existing.outputs.reuse == 'false'
+        env:
+          COMMAND: ${{ inputs.build-command }}
+        run: bash -euo pipefail -c "$COMMAND"
+      - name: Package extension
+        if: steps.existing.outputs.reuse == 'false'
+        env:
+          COMMAND: ${{ inputs.package-command }}
+          GLOB: ${{ inputs.artifact-glob }}
+          BUILD_DIR: ${{ inputs.build-directory }}
+          FILE: ${{ steps.existing.outputs.file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$COMMAND" ]; then bash -euo pipefail -c "$COMMAND"; fi
+          if [ -n "$GLOB" ]; then
+            shopt -s nullglob globstar
+            files=( $GLOB )
+            [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected exactly one extension archive"; exit 1; }
+            cp "${files[0]}" "$FILE"
+          elif [ "$TYPE" = vscode ]; then
+            (cd "$DIRECTORY" && npx --yes @vscode/vsce package --out "$FILE")
+          else
+            (cd "$BUILD_DIR" && zip -qr "$FILE" .)
+          fi
+      - name: Verify and attach canonical artifact
+        id: asset
+        env:
+          NAME: ${{ steps.existing.outputs.name }}
+          VERSION: ${{ steps.existing.outputs.version }}
+          FILE: ${{ steps.existing.outputs.file }}
+          REUSE: ${{ steps.existing.outputs.reuse }}
+          ID: ${{ steps.existing.outputs.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="$(node .github/artifact-runtime/scripts/release-artifact.mjs verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
+          if [ "$DRY_RUN" != true ] && [ "$REUSE" != true ]; then
+            release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
+            jq -e --arg tag "$TAG" '.tag_name==$tag and .draft==true and (.immutable!=true) and ((.body // "")|contains("<!-- release-publication:v1 ")|not)' <<< "$release" >/dev/null
+            gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY"
+          fi
+          echo "name=$(basename "$FILE")" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: canonical-extension-${{ steps.existing.outputs.filename }}
+          path: ${{ steps.existing.outputs.file }}
+          if-no-files-found: error

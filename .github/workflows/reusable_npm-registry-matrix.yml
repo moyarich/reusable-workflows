@@ -52,6 +52,9 @@ jobs:
             abort "Invalid registry settings: #{name}" unless base.is_a?(Hash) && extra.is_a?(Hash)
             base.merge(extra)
           end
+          registries.each do |name, entry|
+            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry.fetch('enabled', true)) && [true, false].include?(entry.fetch('required', true))
+          end
           requested = ENV.fetch('REGISTRY_SELECTION', 'github')
           targets = registries.filter_map do |name, entry|
             next unless requested == 'all' || requested == name
@@ -64,7 +67,7 @@ jobs:
             # Existing npm callers use explicit named reusable secrets; dynamic
             # lookup from inherited secrets uses GitHub repository secret names.
             abort "Invalid token source for #{name}" unless source.is_a?(String) && source.match?(/\A[A-Za-z_][A-Za-z0-9_-]*\z/)
-            {'alias' => name, 'url' => uri.to_s, 'backend' => entry.fetch('backend'), 'tokenSource' => source, 'publishGithubRelease' => entry.fetch('publish-github-release', false)}
+            {'alias' => name, 'url' => uri.to_s, 'backend' => entry.fetch('backend'), 'tokenSource' => source, 'required' => entry.fetch('required', true)}
           end
           abort "Registry not selected: #{requested}" if targets.empty?
           File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') { |f| f.puts "targets-json=#{JSON.generate(targets)}" }
