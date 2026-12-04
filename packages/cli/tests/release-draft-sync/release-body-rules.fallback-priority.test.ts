@@ -66,13 +66,12 @@ describe("release notes fallback priority", () => {
     expect(body).not.toContain("No changes.");
   });
 
-  it("5. uses minimal initial release notes when every source is unavailable", () => {
+  it("5. reports missing notes without inventing an entry", () => {
     const body = reconcileReleaseBody({
       ...base,
       generatedBody: "## Release notes\n\n- No changes.",
     });
-    expect(body).toContain("Initial release.");
-    expect(body).toContain("source=minimal");
+    expect(body).toContain("source=missing");
     expect(body).not.toContain("No changes.");
   });
 });

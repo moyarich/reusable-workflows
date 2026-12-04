@@ -127,13 +127,13 @@ jobs:
       dry-run: true
 
   verify-minimal:
-    name: Verify minimal release notes
+    name: Verify missing release notes
     needs: release-drafter-minimal
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Check minimal notes, identity and dry-run
+      - name: Check missing notes, identity and dry-run
         env:
           VERSION: ${{ needs.release-drafter-minimal.outputs.version }}
           TAG: ${{ needs.release-drafter-minimal.outputs.tag }}
@@ -147,8 +147,7 @@ jobs:
           test "$TAG" = "self-test-minimal-v0.1.0"
           test "$ACTION" = "previewed"
           test -z "$URL"
-          grep -Fq 'source=minimal' <<< "$BODY"
-          grep -Fxq 'Initial release.' <<< "$BODY"
+          grep -Fq 'source=missing' <<< "$BODY"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
             jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
 
@@ -251,8 +250,8 @@ jobs:
             echo "| Commit-history fallback and dry-run verification | $FALLBACK |"
             echo "| Identity, version and note-priority contracts | $CONTRACTS |"
             echo "| All five bundled action priority integrations | $PRIORITIES |"
-            echo "| Minimal fallback workflow (dry run) | $MINIMAL |"
-            echo "| Minimal fallback and dry-run verification | $MINIMAL_VERIFY |"
+            echo "| Missing notes workflow (dry run) | $MINIMAL |"
+            echo "| Missing notes and dry-run verification | $MINIMAL_VERIFY |"
             echo "| Shared Changesets planning | $SHARED |"
             echo "| Shared planned version and dry-run verification | $SHARED_VERIFY |"
           } >> "$GITHUB_STEP_SUMMARY"

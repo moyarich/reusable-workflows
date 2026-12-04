@@ -27,7 +27,7 @@ on:
         type: string
         default: ''
       changelog:
-        description: "Generate release notes from existing Unreleased, reviewed and dependency notes, without Git commit notes. Requires stable auto/bump mode."
+        description: "Generate release notes from existing Curated, draft, scoped history fallback and dependency notes, with automatic fallback to existing drafts and scoped history. Requires stable auto/bump mode."
         type: boolean
         default: false
       changelog-from-git:
@@ -93,6 +93,7 @@ jobs:
       - name: Prepare versions and release manifest
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           SELECTOR: ${{ inputs.package }}
           MODE: ${{ inputs.version-mode }}
           BUMP: ${{ inputs.version-bump }}
@@ -155,7 +156,7 @@ jobs:
           const env = process.env;
           const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
           const enabled = env.CHANGELOG === "true" || env.CHANGELOG_FROM_GIT === "true" || env.CHANGELOG_OUTPUT !== "file" || Object.hasOwn(state, "changelogs");
-          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Unreleased, reviewed and dependency notes";
+          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Curated, draft, scoped history fallback and dependency notes";
           const effectiveEngine = report ? "changesets" : "native";
           const cell = (value) => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/\x60/g, "&#96;").replace(/[\r\n]/g, " ");
           const table = (head, rows) => [
@@ -308,7 +309,7 @@ jobs:
           const details = new Map((report?.packages ?? []).map(p => [p.name, p]));
           const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
           const enabled = env.CHANGELOG === "true" || env.CHANGELOG_FROM_GIT === "true" || env.CHANGELOG_OUTPUT !== "file" || Object.hasOwn(state, "changelogs");
-          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Unreleased, reviewed and dependency notes";
+          const sources = !enabled ? "Disabled" : env.CHANGELOG_FROM_GIT === "true" ? "Unreleased, reviewed, dependency and Git notes" : "Curated, draft, scoped history fallback and dependency notes";
           const cell = value => String(value ?? "—").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\|/g, "&#124;").replace(/\x60/g, "&#96;").replace(/[\r\n]/g, " ");
           const table = (head, rows) => ["| " + head.join(" | ") + " |", "| " + head.map(() => "---").join(" | ") + " |", ...rows.map(row => "| " + row.map(cell).join(" | ") + " |")].join("\n");
           const files = execFileSync("git", ["diff", "--name-only", "-z", "HEAD^", "HEAD"], { encoding: "utf8" }).split("\0").filter(Boolean).sort();
