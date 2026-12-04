@@ -352,7 +352,13 @@ jobs:
           const e = process.env;
           const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
           const prefix = e.TAG_PREFIX;
-          const versionOf = r => r.tag_name.startsWith(prefix) ? r.tag_name.slice(prefix.length) : "";
+          const publication = r => {
+            const matches = [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)];
+            if (matches.length > 1) throw Error("Duplicate publication metadata: " + r.tag_name);
+            return matches.length ? JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8")) : null;
+          };
+          const canonicalTag = r => (r.draft && publication(r)?.tag) || r.tag_name;
+          const versionOf = r => canonicalTag(r).startsWith(prefix) ? canonicalTag(r).slice(prefix.length) : "";
           const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
           const staged = r => {
             if (!r.draft) return false;
@@ -360,7 +366,7 @@ jobs:
             if (!matches.length) return false;
             if (matches.length !== 1) throw Error("Duplicate publication metadata: " + r.tag_name);
             const info = JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
-            if (info.schemaVersion !== 1 || info.tag !== r.tag_name || info.version !== versionOf(r) || !/^[a-f0-9]{40}$/.test(info.commit))
+            if (info.schemaVersion !== 1 || info.tag !== canonicalTag(r) || info.version !== versionOf(r) || !/^[a-f0-9]{40}$/.test(info.commit))
               throw Error("Invalid publication metadata: " + r.tag_name);
             return true;
           };
@@ -394,10 +400,10 @@ jobs:
             const info = JSON.parse(Buffer.from([...baseline.body.matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)][0][1], "base64").toString("utf8"));
             const {execFileSync} = await import("node:child_process");
             const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
-            if (git("rev-list","-n","1",baseline.tag_name) !== info.commit)
+            if (git("rev-list","-n","1","refs/tags/" + canonicalTag(baseline)) !== info.commit)
               throw Error("Staged baseline tag changed");
             git("merge-base","--is-ancestor",info.commit,"HEAD");
-            appendFileSync(e.GITHUB_OUTPUT, "baseline-tag=" + baseline.tag_name + "\n" + "baseline-sha=" + info.commit + "\n");
+            appendFileSync(e.GITHUB_OUTPUT, "baseline-tag=" + canonicalTag(baseline) + "\n" + "baseline-sha=" + info.commit + "\n");
           }
           let manifest = "";
           try {
@@ -1031,6 +1037,8 @@ jobs:
           if (releases.some(r => !r.draft && r.tag_name === tag))
             throw Error("Published release already exists: " + tag);
           const matches = releases.filter(r => r.draft && r.tag_name.startsWith(tag));
+          if (releases.some(r => r.draft && [...(r.body || "").matchAll(/<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g)].some(m => JSON.parse(Buffer.from(m[1], "base64").toString("utf8")).tag === tag)))
+            throw Error("Staged release already exists: " + tag);
           if (matches.some(r => r.tag_name !== tag) || matches.length > 1)
             throw Error("Ambiguous native draft selection for " + tag);
           const existing = matches[0];
