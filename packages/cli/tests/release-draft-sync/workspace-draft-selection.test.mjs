@@ -157,7 +157,7 @@ describe("existing package draft selection", () => {
   });
   it("skips staged drafts even when the manifest still matches", () => {
     expect(
-      select([{ ...draft, body: "<!-- release-publication:v1 metadata -->" }])
+      select([{ ...draft, body: `<!-- release-publication:v1 ${Buffer.from(JSON.stringify({ schemaVersion: 1, tag: draft.tag_name, package: "@example/ui", version: "0.2.0" })).toString("base64")} -->` }])
         .matrix.include,
     ).toEqual([]);
   });
