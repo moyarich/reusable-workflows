@@ -164,6 +164,10 @@ jobs:
             exit 1
           fi
 
+          if [[ -n "$EXISTING_DRAFT_ID" && ! "$EXISTING_DRAFT_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::Invalid existing draft ID"; exit 1
+          fi
+
           test -n "$RELEASE_TAG" || { echo "::error::release-tag is required."; exit 1; }
           test -n "$RELEASE_NAME" || { echo "::error::release-name is required."; exit 1; }
 
@@ -180,6 +184,7 @@ jobs:
       - name: Resolve release content
         id: notes
         env:
+          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           CHANGELOG_FILE: ${{ inputs.changelog-file }}
@@ -225,7 +230,9 @@ jobs:
             echo "file=$RELEASE_CONTENT_FILE"
             echo "release-content-file=$RELEASE_CONTENT_FILE"
             echo "changelog-section-file=$CHANGELOG_SECTION_FILE"
-            if [ -n "$RELEASE_NOTES" ]; then
+            if [ -n "$EXISTING_DRAFT_ID" ]; then
+              echo "source=existing-draft"
+            elif [ -n "$RELEASE_NOTES" ]; then
               echo "source=override"
             else
               echo "source=changelog"
