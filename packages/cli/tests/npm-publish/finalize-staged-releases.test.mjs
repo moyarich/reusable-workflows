@@ -52,8 +52,9 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     release: async () => release,
     commit: async () => info.commit,
     archive: async () => ({}),
-    publish: async (id) => {
+    publish: async (id, tag) => {
       expect(id).toBe(2);
+      expect(tag).toBe(info.tag);
       count++;
     },
   };
