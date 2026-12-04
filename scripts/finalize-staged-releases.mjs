@@ -69,6 +69,7 @@ export function validatePublication(info, release) {
       url.hash ||
       !/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(t.alias) ||
       aliases.has(t.alias) ||
+      (t.required !== undefined && typeof t.required !== "boolean") ||
       (type === "npm" &&
         (!["npm-token", "github-token", "custom-registry-token"].includes(
           t.tokenSource,
@@ -87,7 +88,7 @@ export function validatePublication(info, release) {
   }
   return info;
 }
-export async function finalizeRelease(release, api, query, dryRun) {
+export async function finalizeRelease(release, api, query, dryRun, report = () => {}) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
   validatePublication(info, release);
@@ -106,11 +107,29 @@ export async function finalizeRelease(release, api, query, dryRun) {
     throw Error("Expected exactly one canonical release archive");
   if (release.tag_name !== info.tag && (await api.tagExists(release.tag_name)))
     throw Error("Draft refers to a different existing Git tag");
+  const results = await Promise.all(info.targets.map(async (target) => {
+    try {
+      const result = await query(info, target, null);
+      return { target, result };
+    } catch (error) {
+      return { target, error };
+    }
+  }));
+  for (const row of results) report(row.target, row.error ? "blocked: " + row.error.message : row.result ? "available" : "pending");
+  const required = results.filter(({ target }) => target.required !== false);
+  if (required.some(({ error }) => error)) throw required.find(({ error }) => error).error;
+  if (required.some(({ result }) => !result)) return "awaiting registry publication";
   const archive = await api.archive(assets[0], info);
-  const checks = await Promise.all(
-    info.targets.map((t) => query(info, t, archive)),
-  );
-  if (!checks.every(Boolean)) return "awaiting registry publication";
+  for (const row of results.filter(({ result }) => result)) {
+    try {
+      const verified = row.result === true || verifyRegistryDist(row.result, archive, row.target.alias);
+      if (!verified) throw Error("Registry verification failed: " + row.target.alias);
+      report(row.target, (info.artifactType ?? "npm") === "npm" ? "checksum verified" : "version verified");
+    } catch (error) {
+      report(row.target, "blocked: " + error.message);
+      if (row.target.required !== false) throw error;
+    }
+  }
   const current = await api.release(release.id);
   if (!current.draft) {
     if (current.id !== release.id || current.tag_name !== info.tag)
@@ -339,7 +358,8 @@ async function main() {
         if (/E404|404 Not Found/.test(String(error.stderr))) return false;
         throw Error("Registry query failed: " + t.alias);
       }
-      return verifyRegistryDist(dist, archive, t.alias);
+      if (Array.isArray(dist) && dist.length === 0) return false;
+      return archive ? verifyRegistryDist(dist, archive, t.alias) : dist;
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -357,19 +377,26 @@ async function main() {
     (r) => r.draft && (!e.RELEASE_ID || String(r.id) === e.RELEASE_ID),
   )) {
     try {
+      const info = readPublication(release.body);
+      if (!info) continue;
+      const label = info.package + "@" + info.version;
+      const rows = new Map();
       const status = await finalizeRelease(
         release,
         api,
         query,
         e.DRY_RUN !== "false",
+        (target, status) => rows.set(target.alias, status),
       );
       appendFileSync(
         e.GITHUB_STEP_SUMMARY,
-        "- " + release.tag_name + ": " + status + "\n",
+        "- [" + label + "](" + release.html_url + "): " + status + "\n" +
+          [...rows].map(([alias, value]) => "  - " + alias + ": " + value + "\n").join(""),
       );
     } catch (error) {
       failed = true;
-      console.error(release.tag_name + ": " + error.message);
+      console.error("Release " + release.id + ": " + error.message);
+      appendFileSync(e.GITHUB_STEP_SUMMARY, "- Release " + release.id + ": blocked — " + error.message + "\n");
     }
   }
   if (failed) process.exitCode = 1;
