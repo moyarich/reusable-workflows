@@ -11,7 +11,7 @@ on:
       - "apps/**"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/ci_storybook.yml"
+      - ".github/workflows/rw_ci_storybook.yml"
   pull_request:
     paths:
       - ".storybook/**"
@@ -22,7 +22,7 @@ on:
       - "apps/**"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/ci_storybook.yml"
+      - ".github/workflows/rw_ci_storybook.yml"
   workflow_call:
     inputs:
       checkout-sha:

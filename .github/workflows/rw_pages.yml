@@ -9,7 +9,7 @@ on:
       - "docs/**"
       - "examples/**"
       - "package.json"
-      - ".github/workflows/pages.yml"
+      - ".github/workflows/rw_pages.yml"
       - ".github/workflows/reusable_github-pages.yml"
   workflow_dispatch:
 

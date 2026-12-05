@@ -1,22 +1,30 @@
-name: CI / package-lock
+name: CI / Prettier
 
 on:
   push:
     branches: [main]
     paths:
+      - "**/*.js"
+      - "**/*.jsx"
+      - "**/*.ts"
+      - "**/*.tsx"
+      - "**/*.mjs"
+      - "**/*.json"
+      - "**/*.yml"
+      - "**/*.yaml"
+      - "**/*.md"
+      - "**/*.mdx"
+      - ".prettier*"
       - "package.json"
       - "package-lock.json"
-      - "packages/**/package.json"
-      - "apps/**/package.json"
-      - ".npmrc"
-      - ".github/workflows/ci_package-lock.yml"
-      - ".github/workflows/reusable_self-heal_package-lock.yml"
+      - ".github/workflows/rw_ci_prettier.yml"
+      - ".github/workflows/reusable_self-heal-prettier.yml"
   pull_request:
     branches: [main]
   workflow_dispatch:
     inputs:
       repair:
-        description: Repair and commit package-lock.json drift
+        description: Repair and commit formatting or lockfile drift
         type: boolean
         default: false
 
@@ -26,12 +34,12 @@ concurrency:
 
 permissions:
   contents: write
-  packages: read
 
 jobs:
-  lockfile:
-    uses: $/.github/workflows/reusable_self-heal_package-lock.yml
+  prettier:
+    uses: $/.github/workflows/reusable_self-heal-prettier.yml
     with:
       mode: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'workflow_dispatch' && !inputs.repair)) && 'check' || 'fix' }}
       commit: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'workflow_dispatch' || inputs.repair) }}
+      prettier-config: this-repository
 

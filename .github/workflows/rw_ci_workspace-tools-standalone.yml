@@ -4,11 +4,11 @@ on:
     branches: [main]
     paths:
       - "packages/workspace-tools/**"
-      - ".github/workflows/ci_workspace-tools-standalone.yml"
+      - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   pull_request:
     paths:
       - "packages/workspace-tools/**"
-      - ".github/workflows/ci_workspace-tools-standalone.yml"
+      - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,7 +47,7 @@ jobs:
           npm install "$STANDALONE"/*.tgz --no-audit --no-fund
           npm exec -- reusable-workflows-cli --help
           npm exec -- workspace-prepare-release --help
-          node --input-type=module -e 'await import("@moyarich/workspace-tools"); console.log("Public API loaded")'
+          node --input-type=module -e 'await import("@moyarich/workspace-tools"); await import("@moyarich/workspace-tools/check-jsdoc/check-jsdoc"); console.log("Public API loaded")'
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import { existsSync } from "node:fs";
