@@ -23,6 +23,7 @@ export default defineConfig({
         ),
         "release-artifact": fromPackage("src/release/release-artifact-cli.ts"),
         "release-target": fromPackage("src/release/release-target-cli.ts"),
+        "release-record": fromPackage("src/release/release-record-cli.ts"),
         "publication-content": fromPackage(
           "src/release/publication-content-cli.ts",
         ),
