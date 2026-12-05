@@ -53,6 +53,8 @@ describe("shared Release Drafter rendering", () => {
   it("omits generated install instructions", () => {
     const result = generate("Package v{{VERSION}}");
     expect(result.template).toContain("## Release notes");
-    expect(result.template).not.toMatch(/INSTALL_SECTION|## Install|npm install/);
+    expect(result.template).not.toMatch(
+      /INSTALL_SECTION|## Install|npm install/,
+    );
   });
 });
