@@ -127,40 +127,7 @@ jobs:
           REGISTRIES_FILE: ${{ inputs.registries-file }}
           SELECTION: ${{ inputs.registry || 'all' }}
         shell: bash
-        run: |
-          set -euo pipefail
-          ruby -ryaml -rjson <<'RUBY'
-          defaults = YAML.safe_load_file('.github/browser-publisher/.github/reusable-configurations/browser-registries.yml').fetch('registries')
-          path = ENV.fetch('REGISTRIES_FILE', '')
-          abort 'Invalid registries-file path' if path.start_with?('/') || path.split('/').include?('..')
-          overrides = path.empty? ? {} : YAML.safe_load_file(path).fetch('registries')
-          abort 'Registry overrides must be a mapping' unless overrides.is_a?(Hash)
-          abort 'Unknown browser registry alias' unless (overrides.keys - defaults.keys).empty?
-          configured = defaults.merge(overrides) do |name, base, extra|
-            abort "Invalid registry override: #{name}" unless extra.is_a?(Hash)
-            abort "Only enabled and required can be overridden for #{name}" unless (extra.keys - %w[enabled required]).empty?
-            base.merge(extra)
-          end
-          configured.each do |name, entry|
-            abort "Invalid enabled/required flags for #{name}" unless [true, false].include?(entry['enabled']) && [true, false].include?(entry['required'])
-          end
-          enabled = configured.select { |_, entry| entry['enabled'] }
-          selection = ENV.fetch('SELECTION')
-          abort "Unknown or disabled registry: #{selection}" unless selection == 'all' || enabled.key?(selection)
-          selected = selection == 'all' ? enabled.keys : [selection]
-          abort 'No enabled browser registries selected' if selected.empty?
-          required = enabled.select { |_, entry| entry['required'] }.keys
-          File.open(ENV.fetch('GITHUB_OUTPUT'), 'a') do |out|
-            out.puts "chrome=#{selected.include?('chrome')}"
-            out.puts "firefox=#{selected.include?('firefox')}"
-            out.puts "required-json=#{JSON.generate(required)}"
-            out.puts "selected=#{selected.length == 2 ? 'all' : selected.first}"
-          end
-          File.open(ENV.fetch('GITHUB_STEP_SUMMARY'), 'a') do |out|
-            out.puts "Selected browser registries: #{selected.join(', ')}"
-            out.puts "Required for release completion: #{required.join(', ')}"
-          end
-          RUBY
+        run: node .github/browser-publisher/actions/release/extension-registry-policy.mjs browser .github/browser-publisher/.github/reusable-configurations/browser-registries.yml
       - name: Build typed publisher CLI
         run: |
           npm --prefix .github/browser-publisher ci --include=optional
