@@ -17,10 +17,16 @@ describe("release draft version substitution", () => {
     );
   });
 
-  it("uses the resolved version in the install instructions", () => {
-    expect(workflow).toContain('process.env.PACKAGE_NAME + "@" + versionToken');
-    expect(workflow).not.toContain(
-      'process.env.PACKAGE_NAME + "@$RESOLVED_VERSION',
+  it("keeps generated package release notes free of install instructions", () => {
+    const template = readFileSync(
+      new URL(
+        "../../../../.github/release-drafter-template.yml",
+        import.meta.url,
+      ),
+      "utf8",
     );
+    expect(template).toContain("## Release notes");
+    expect(template).not.toMatch(/INSTALL_SECTION|## Install|npm install/);
+    expect(workflow).not.toMatch(/INSTALL_SECTION|installSection/);
   });
 });

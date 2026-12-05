@@ -79,4 +79,3 @@ template: |
 {{PACKAGE_MARKER}}  ## Release notes
 
   $CHANGES
-{{INSTALL_SECTION}}

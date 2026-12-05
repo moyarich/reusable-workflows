@@ -660,13 +660,9 @@ jobs:
           const packageMarker = process.env.PACKAGE_NAME
             ? "  <!-- release-draft-sync:candidate package=" + process.env.PACKAGE_NAME + " -->\n\n"
             : "";
-          const installSection = process.env.PACKAGE_NAME
-            ? "\n  ## Install\n\n  " + "\x60\x60\x60" + "sh\n  npm install " + process.env.PACKAGE_NAME + "@" + versionToken + "\n  " + "\x60\x60\x60" + "\n"
-            : "";
           const config = template
             .replaceAll("{{PACKAGE_FILTER}}", packageFilter)
             .replaceAll("{{PACKAGE_MARKER}}", packageMarker)
-            .replaceAll("{{INSTALL_SECTION}}", installSection)
             .replaceAll("{{PACKAGE_NAME}}", process.env.PACKAGE_NAME)
             .replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory)
             .replaceAll("{{PACKAGE_PATHS}}", packagePathsYaml)
