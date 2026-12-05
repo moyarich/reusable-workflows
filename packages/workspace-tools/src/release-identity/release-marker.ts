@@ -1,10 +1,18 @@
-/** Shared, dependency-free parser for persistent GitHub Release metadata. */
+/**
+ * Canonical identity persisted in a GitHub release body.
+ */
 export interface ReleaseIdentity {
+  /** Package name stored in the marker. */
   package: string;
+  /** Canonical release version. */
   version: string;
+  /** Canonical Git tag. */
   tag: string;
+  /** Release target identifier. */
   target: string;
+  /** Optional original seed commit SHA. */
   "seed-sha"?: string;
+  /** Optional provenance label. */
   source?: string;
 }
 
@@ -62,7 +70,12 @@ function readVersionedMarker(body: string): [string, string] | null {
   return matches.length ? [matches[0][1], matches[0][2]] : null;
 }
 
-/** Resolve the tag from a persistent draft, including earlier tag-only markers. */
+/**
+ * Read the canonical tag from a version-two draft marker, including earlier tag-only markers.
+ * @param body - GitHub release notes containing optional metadata.
+ * @returns Tag string, or undefined when no version-two marker is present.
+ * @throws Error when markers are duplicated or the tag field is missing or duplicated.
+ */
 export function readDraftTag(body: string): string | undefined {
   const marker = readVersionedMarker(body);
   if (marker?.[0] !== "v2") return;
@@ -74,7 +87,12 @@ export function readDraftTag(body: string): string | undefined {
   return fields[0].slice(4);
 }
 
-/** Parse the canonical or legacy identity marker from release notes. */
+/**
+ * Parse persistent release identity metadata, including legacy markers.
+ * @param body - GitHub release notes; defaults to an empty string.
+ * @returns Parsed marker, or null when none exists.
+ * @throws Error for duplicate markers, unsupported versions, or malformed fields.
+ */
 export function parseReleaseMarker(body: string = ""): ParsedMarker | null {
   const marker = readVersionedMarker(body);
   if (marker) {
@@ -88,7 +106,13 @@ export function parseReleaseMarker(body: string = ""): ParsedMarker | null {
   }
   return parseLegacy(body);
 }
-/** Validate release identity against expected metadata. */
+/**
+ * Check release metadata against the expected canonical identity.
+ * @param body - Existing release notes.
+ * @param expected - Known package, version, tag, and target fields to compare.
+ * @returns Parsed marker, or a format-none result when metadata is absent.
+ * @throws Error for mismatched identity or malformed metadata.
+ */
 export function validateReleaseMarker(
   body: string,
   expected: Partial<ReleaseIdentity>,
@@ -113,7 +137,13 @@ export function validateReleaseMarker(
   }
   return marker;
 }
-/** Write a canonical release identity marker while preserving Markdown content. */
+/**
+ * Replace existing identity markers with a canonical version-two marker while preserving release notes.
+ * @param body - Existing Markdown release notes.
+ * @param expected - Canonical release identity and optional seed metadata.
+ * @returns Updated Markdown with a single canonical marker.
+ * @throws Error for conflicting metadata or missing required identity fields.
+ */
 export function writeReleaseMarker(
   body: string,
   expected: ReleaseIdentity,

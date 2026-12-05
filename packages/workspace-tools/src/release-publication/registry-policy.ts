@@ -10,16 +10,31 @@ interface RegistryEntry {
   "token-source"?: string;
 }
 
+/**
+ * Registry configuration document with named publication destinations and optional installation defaults.
+ */
 export interface RegistryDocument {
+  /** Registry entries keyed by unique alias. */
   registries?: Record<string, RegistryEntry>;
+  /** Optional default registry for package installation. */
   "install-registry"?: string;
+  /** Optional scope used for package installation. */
   "install-scope"?: string;
 }
 
 const isMapping = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
-/** Resolve one registry policy for publication and metadata recovery. */
+/**
+ * Merge default and caller registry settings into one publication policy.
+ * @param defaults - Default registry configuration.
+ * @param overrides - Caller overrides merged by registry alias.
+ * @param selection - Registry alias or all enabled registries.
+ * @param urlOverride - Optional HTTPS endpoint override for a single-destination policy.
+ * @returns Selected targets, all required enabled targets, and installation registry and scope.
+ * @throws Error for invalid mappings, aliases, URLs, flags, publish modes, or disabled selections.
+ * @remarks Required destinations default to enabled registries unless explicitly marked optional.
+ */
 export function resolveRegistryPolicy(
   defaults: RegistryDocument,
   overrides: RegistryDocument,

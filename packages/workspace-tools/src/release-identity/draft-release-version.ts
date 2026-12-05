@@ -31,19 +31,39 @@ function bumpVersion(baseline: string, bump: ReleaseType): string {
   return semver.inc(core, bump) ?? "";
 }
 
+/**
+ * Inputs used to determine the version of a persistent or newly prepared draft release.
+ */
 export interface DraftVersionOptions {
+  /** Existing persistent draft version; highest priority. */
   persistent?: string;
+  /** Version supplied by the release plan. */
   planned?: string;
+  /** Explicit version supplied by the caller. */
   explicit?: string;
+  /** Version selection mode: auto, bump, exact, or package-json. */
   mode?: string;
+  /** Semantic-version bump; defaults to patch. */
   bump?: string;
+  /** Required exact version when mode is exact. */
   exact?: string;
+  /** Previous release tag, including the package prefix. */
   previousTag?: string;
+  /** Expected prefix to strip from the previous tag. */
   prefix?: string;
+  /** Initial release version when no previous release exists. */
   initial: string;
+  /** Read the manifest version; prepared is true when checking an advanced prepared version. */
   readManifest: (prepared?: boolean) => string;
 }
 
+/**
+ * Resolve a draft version without modifying manifests or publishing a release.
+ * @param options - Persistent and planned versions, selection mode, prior tag, and manifest reader.
+ * @returns Resolved semantic version, or an empty string when an automatic draft has no newer prepared version.
+ * @throws Error for invalid versions, unsupported modes or bumps, or a missing exact target.
+ * @remarks Persistent and planned versions take precedence over explicit version selection.
+ */
 export function resolveDraftReleaseVersion(
   options: DraftVersionOptions,
 ): string {
