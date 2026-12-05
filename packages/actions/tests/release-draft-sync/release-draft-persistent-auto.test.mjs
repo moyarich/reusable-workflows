@@ -35,11 +35,9 @@ function select(version, releases) {
       ".github/reusable-workflows-runtime/actions/release",
     );
     mkdirSync(runtime, { recursive: true });
-    cpSync(
-      new URL("../../../../actions/release/", import.meta.url),
-      runtime,
-      { recursive: true },
-    );
+    cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
+      recursive: true,
+    });
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init");

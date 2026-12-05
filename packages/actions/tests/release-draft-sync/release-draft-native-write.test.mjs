@@ -57,11 +57,9 @@ function prepare(releases, existingId = "", notes = body) {
       ".github/reusable-workflows-runtime/actions/release",
     );
     mkdirSync(runtime, { recursive: true });
-    cpSync(
-      new URL("../../../../actions/release/", import.meta.url),
-      runtime,
-      { recursive: true },
-    );
+    cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
+      recursive: true,
+    });
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
     writeFileSync(join(root, "body.md"), notes);
