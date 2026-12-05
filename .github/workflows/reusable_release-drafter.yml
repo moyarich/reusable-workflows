@@ -162,6 +162,9 @@ on:
       draft-action:
         description: previewed, created, updated, or skipped
         value: ${{ jobs.draft.outputs.draft-action }}
+      release-id:
+        description: Canonical GitHub Release draft ID
+        value: ${{ jobs.draft.outputs.release-id }}
       release-body:
         description: Resolved persistent GitHub Release draft body
         value: ${{ jobs.draft.outputs.release-body }}
@@ -197,6 +200,7 @@ jobs:
       tag: ${{ steps.identity.outputs.tag }}
       release-url: ${{ steps.write.outputs.url }}
       draft-action: ${{ steps.write.outputs.action }}
+      release-id: ${{ steps.write-native.outputs.id }}
       release-body: ${{ steps.write.outputs.body }}
 
     env:

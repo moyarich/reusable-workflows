@@ -147,6 +147,9 @@ jobs:
       release-name: Reusable Workflows v${{ needs.verify.outputs.version }}
       changelog-file: CHANGELOG.md
       target-ref: ${{ needs.verify.outputs.sha }}
+      expected-branch: main
+      existing-draft-id: ${{ needs.draft.outputs.release-id }}
+      expected-draft-body: ${{ needs.draft.outputs.release-body }}
       dry-run: false
       create-tag: true
       draft: false
