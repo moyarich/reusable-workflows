@@ -1,4 +1,4 @@
-import { t as readPublication } from "./publication-74vI7fAg.mjs";
+import { t as readPublication } from "./publication-Z4YocdR5.mjs";
 // ../workspace-tools/dist/release-publication/release-selection.js
 /** Decide which record owns a release identity before any workflow writes it. */
 function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {

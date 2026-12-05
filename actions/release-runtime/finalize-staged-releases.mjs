@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { a as verifyNpmZip, i as verifyArtifact, n as artifactName, t as archiveChecksums } from "./release-artifact-CR0je-eH.mjs";
-import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-74vI7fAg.mjs";
+import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-CDfz8ZGl.mjs";
+import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-Z4YocdR5.mjs";
 import { t as queryNpmField } from "./npm-registry-b11Vzbma.mjs";
-import { n as selectCanonicalRelease } from "./find-canonical-release-DnMLb-Ig.mjs";
+import { n as selectCanonicalRelease } from "./find-canonical-release-BQHsbrzu.mjs";
 import { t as loadRegistryPolicy } from "./registry-policy-cli-iMf_vn5Z.mjs";
 // ../workspace-tools/dist/release-publication/verify-extension-publication.js
 async function verifyExtensionPublication(info, target, options = {}) {
@@ -456,6 +456,4 @@ async function main() {
 	if (failed) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
-// build-input/staged-release-cli.ts
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
-export { readPublication };
+export { main, readPublication };

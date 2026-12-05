@@ -1,2 +1,1 @@
-import "./registry-policy-cli-iMf_vn5Z.mjs";
-export {};
+export { t as loadRegistryPolicy } from "./registry-policy-cli-iMf_vn5Z.mjs";

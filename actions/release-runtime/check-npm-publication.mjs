@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { i as verifyArtifact, t as archiveChecksums } from "./release-artifact-CR0je-eH.mjs";
-import { r as verifyRegistryDist } from "./publication-74vI7fAg.mjs";
+import { a as verifyArtifact, t as archiveChecksums } from "./release-artifact-CDfz8ZGl.mjs";
+import { r as verifyRegistryDist } from "./publication-Z4YocdR5.mjs";
 import { t as queryNpmField } from "./npm-registry-b11Vzbma.mjs";
 // ../workspace-tools/dist/release-publication/npm-publication-check-cli.js
 var [name, version, file] = process.argv.slice(2);
