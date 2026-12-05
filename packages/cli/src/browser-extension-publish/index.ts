@@ -1,5 +1,1 @@
-/** Public browser extension command factory without import-time execution. */
-export {
-  createBrowserExtensionProgram,
-  runBrowserExtensionCli,
-} from "./browser-extension-publish-cli.js";
+export * from "@moyarich/workspace-tools/browser-extension-publish/index";
