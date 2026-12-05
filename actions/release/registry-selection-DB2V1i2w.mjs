@@ -1,5 +1,4 @@
 import { t as __commonJSMin } from "./rolldown-runtime-BNWGG1sI.mjs";
-import { appendFileSync, readFileSync } from "node:fs";
 import { createRequire as __createRequire } from "node:module";
 function __require() {
 	const require = __createRequire(import.meta.url);
@@ -6542,8 +6541,8 @@ var require_public_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.parseDocument = parseDocument;
 	exports.stringify = stringify;
 }));
-// ../workspace-tools/dist/release-publication/registry-policy.js
-var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
+// ../../node_modules/yaml/dist/index.js
+var require_dist = /* @__PURE__ */ __commonJSMin(((exports) => {
 	var composer = require_composer();
 	var Document = require_Document();
 	var Schema = require_Schema();
@@ -6588,83 +6587,43 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.stringify = publicApi.stringify;
 	exports.visit = visit.visit;
 	exports.visitAsync = visit.visitAsync;
-})))();
-var isMapping = (value) => !!value && typeof value === "object" && !Array.isArray(value);
-/**
-* Merge default and caller registry settings into one publication policy.
-* @param defaults - Default registry configuration.
-* @param overrides - Caller overrides merged by registry alias.
-* @param selection - Registry alias or all enabled registries.
-* @param urlOverride - Optional HTTPS endpoint override for a single-destination policy.
-* @returns Selected targets, all required enabled targets, and installation registry and scope.
-* @throws Error for invalid mappings, aliases, URLs, flags, publish modes, or disabled selections.
-* @remarks Required destinations default to enabled registries unless explicitly marked optional.
-*/
-function resolveRegistryPolicy(defaults, overrides, selection, urlOverride = "") {
-	if (!isMapping(defaults?.registries)) throw Error("Default registries must be a mapping");
-	if (!isMapping(overrides.registries ?? {})) throw Error("Caller registries must be a mapping");
-	const registryOverrides = overrides.registries ?? {};
-	const aliases = /* @__PURE__ */ new Set([...Object.keys(defaults.registries), ...Object.keys(registryOverrides)]);
+}));
+// ../workspace-tools/dist/release-publication/registry-selection.js
+var mapping = (value) => !!value && typeof value === "object" && !Array.isArray(value);
+/** Shared registry merge and selection rules, independent of publication backend. */
+function selectRegistryEntries(kind, defaults, overrides, selection) {
+	if (!mapping(defaults) || !mapping(overrides)) throw Error("Registry definitions must be mappings");
 	const entries = /* @__PURE__ */ new Map();
-	for (const alias of aliases) {
-		if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(alias) || alias === "all") throw Error("Invalid registry name: " + alias);
-		const base = defaults.registries[alias];
-		const override = registryOverrides[alias];
-		if (Object.hasOwn(defaults.registries, alias) && !isMapping(base) || Object.hasOwn(registryOverrides, alias) && !isMapping(override)) throw Error("Invalid registry entry: " + alias);
+	for (const alias of /* @__PURE__ */ new Set([...Object.keys(defaults), ...Object.keys(overrides)])) {
+		if (!(kind === "npm" ? /^[a-zA-Z][a-zA-Z0-9_-]*$/ : /^[a-z][a-z0-9_-]*$/).test(alias) || alias === "all") throw Error("Invalid registry alias: " + alias);
+		const base = Object.hasOwn(defaults, alias) ? defaults[alias] : {};
+		const extra = Object.hasOwn(overrides, alias) ? overrides[alias] : {};
+		if (!mapping(base) || !mapping(extra)) throw Error("Invalid registry entry: " + alias);
+		if (kind === "browser" && (!Object.hasOwn(defaults, alias) || Object.keys(extra).some((key) => !["enabled", "required"].includes(key)))) throw Error("Invalid browser registry override: " + alias);
 		const entry = {
 			...base,
-			...override
+			...extra
 		};
-		for (const flag of ["enabled", "required"]) if (Object.hasOwn(entry, flag) && typeof entry[flag] !== "boolean") throw Error("Invalid enabled/required flags for " + alias);
+		for (const flag of ["enabled", "required"]) if ((kind === "browser" || Object.hasOwn(entry, flag)) && typeof entry[flag] !== "boolean") throw Error("Invalid enabled/required flags for " + alias);
 		entries.set(alias, entry);
 	}
 	const enabled = [...entries].filter(([, entry]) => entry.enabled !== false);
-	const selected = selection === "all" ? enabled : [...entries].filter(([alias]) => alias === selection);
-	if (!selected.length) throw Error("Unknown registry selection: " + selection);
-	if (urlOverride && selected.length !== 1) throw Error("URL override requires a single registry");
-	if (urlOverride && enabled.length > 1) throw Error("Registry URL override requires repository registry configuration for multi-destination releases");
-	const allTargets = enabled.map(([alias, entry]) => {
-		const value = urlOverride || entry.url || "";
-		const url = URL.canParse(value) ? new URL(value) : null;
-		if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw Error("Invalid HTTPS registry URL for " + alias);
-		if (!["staged", "direct"].includes(entry["publish-mode"] ?? "direct")) throw Error("Invalid publish mode for " + alias);
-		const backend = entry.backend ?? "custom";
-		if (typeof backend !== "string" || !/^[a-z][a-z0-9_-]*$/.test(backend)) throw Error("Invalid backend for " + alias);
-		return {
-			alias,
-			registry: backend,
-			url: value,
-			query: entry.query ?? {},
-			tokenSource: entry["token-source"] ?? "custom-registry-token"
-		};
-	});
-	const targets = allTargets.filter((target) => selected.some(([alias]) => alias === target.alias));
-	if (!targets.length) throw Error("Selected registry is disabled");
+	const selected = enabled.filter(([alias]) => selection === "all" || selection === alias);
+	if (!selected.length) {
+		if (entries.has(selection)) throw Error("Selected registry is disabled: " + selection);
+		throw Error("Unknown registry selection: " + selection);
+	}
 	return {
-		targets,
-		requiredTargets: allTargets.filter((target) => entries.get(target.alias)?.required !== false),
-		installRegistry: overrides["install-registry"] ?? defaults["install-registry"] ?? "",
-		installScope: overrides["install-scope"] ?? defaults["install-scope"] ?? ""
+		entries,
+		enabled,
+		selected,
+		required: enabled.filter(([, entry]) => entry.required !== false)
 	};
 }
-// ../workspace-tools/dist/release-finalize/registry-policy-cli.js
-function loadRegistryPolicy(defaultPath, overridePath = "", selection = "all", urlOverride = "") {
-	return resolveRegistryPolicy((0, import_dist.parse)(readFileSync(defaultPath, "utf8")), overridePath ? (0, import_dist.parse)(readFileSync(overridePath, "utf8")) : {}, selection, urlOverride);
+/** Parse credential-free HTTPS registry endpoints consistently across artifact types. */
+function requireRegistryUrl(value, alias) {
+	const url = typeof value === "string" && URL.canParse(value) ? new URL(value) : null;
+	if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash) throw Error("Invalid HTTPS registry URL for " + alias);
+	return value;
 }
-var { CONFIG_FILE, SELECTION, URL_OVERRIDE, GITHUB_ENV, GITHUB_OUTPUT } = process.env;
-var defaults = process.argv[2];
-if (defaults && process.argv[1]?.endsWith("/registry-policy.mjs")) {
-	const { targets, requiredTargets, installRegistry, installScope } = loadRegistryPolicy(defaults, CONFIG_FILE, SELECTION, URL_OVERRIDE);
-	const single = targets.length === 1 ? targets[0] : null;
-	if (!GITHUB_ENV || !GITHUB_OUTPUT) throw Error("GitHub Actions output paths are required");
-	appendFileSync(GITHUB_ENV, [
-		["REGISTRIES_JSON", JSON.stringify(targets)],
-		["INSTALL_REGISTRY_URL", installRegistry],
-		["INSTALL_REGISTRY_SCOPE", installScope],
-		["EFFECTIVE_REGISTRY", single?.registry ?? "all"],
-		["EFFECTIVE_REGISTRY_URL", single?.url ?? ""]
-	].map(([key, value]) => key + "=" + value).join("\n") + "\n");
-	appendFileSync(GITHUB_OUTPUT, "targets-json=" + JSON.stringify(targets) + "\nrequired-targets-json=" + JSON.stringify(requiredTargets) + "\n");
-	console.log("Registry configuration selected: " + targets.map(({ alias }) => alias).join(", "));
-}
-export { loadRegistryPolicy as t };
+export { selectRegistryEntries as n, require_dist as r, requireRegistryUrl as t };
