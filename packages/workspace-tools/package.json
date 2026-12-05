@@ -42,13 +42,23 @@
     "src/cli/prompts",
     "dist/workspace",
     "src/workspace/resolve-workspaces",
-    "src/workspace/dependency-graph.ts"
+    "src/workspace/dependency-graph.ts",
+    "src/copy-files-to-another-repository",
+    "dist/copy-files-to-another-repository",
+    "src/sync-yaml-values",
+    "dist/sync-yaml-values",
+    "src/sync",
+    "dist/sync",
+    "src/verify-workflow-runs",
+    "dist/verify-workflow-runs",
+    "src/workflow-dispatch",
+    "dist/workflow-dispatch"
   ],
   "scripts": {
     "build": "npm run build:release-marker && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
     "test": "vitest run --root ../.. packages/workspace-tools/tests",
     "pack:check": "npm pack --dry-run",
-    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --rootDir src --outDir dist src/release-identity/release-marker.ts src/cli/prompts/index.ts src/cli/prompts/selection.ts src/workspace/resolve-workspaces/index.ts"
+    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --rootDir src --outDir dist src/release-identity/release-marker.ts src/cli/prompts/index.ts src/cli/prompts/selection.ts src/workspace/resolve-workspaces/index.ts src/copy-files-to-another-repository/generate.ts src/copy-files-to-another-repository/index.ts src/sync-yaml-values/sync-yaml-values.ts src/sync/sync-release-choices-cli.ts src/sync/sync-release-choices.ts src/sync/sync-release-summary-cli.ts src/sync/sync-release-summary.ts src/sync/sync-workflow-choices-cli.ts src/sync/sync-workflow-choices.ts src/verify-workflow-runs/index.ts src/verify-workflow-runs/select-run.ts src/workflow-dispatch/dispatch-rules.ts src/workflow-dispatch/workflow-dispatch.ts"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -99,6 +109,58 @@
     "./resolve-workspaces/resolve-manifests": {
       "types": "./src/workspace/resolve-workspaces/resolve-manifests.ts",
       "import": "./dist/workspace/resolve-workspaces/resolve-manifests.js"
+    },
+    "./copy-files-to-another-repository/generate": {
+      "types": "./src/copy-files-to-another-repository/generate.ts",
+      "import": "./dist/copy-files-to-another-repository/generate.js"
+    },
+    "./copy-files-to-another-repository/index": {
+      "types": "./src/copy-files-to-another-repository/index.ts",
+      "import": "./dist/copy-files-to-another-repository/index.js"
+    },
+    "./sync-yaml-values/sync-yaml-values": {
+      "types": "./src/sync-yaml-values/sync-yaml-values.ts",
+      "import": "./dist/sync-yaml-values/sync-yaml-values.js"
+    },
+    "./sync/sync-release-choices-cli": {
+      "types": "./src/sync/sync-release-choices-cli.ts",
+      "import": "./dist/sync/sync-release-choices-cli.js"
+    },
+    "./sync/sync-release-choices": {
+      "types": "./src/sync/sync-release-choices.ts",
+      "import": "./dist/sync/sync-release-choices.js"
+    },
+    "./sync/sync-release-summary-cli": {
+      "types": "./src/sync/sync-release-summary-cli.ts",
+      "import": "./dist/sync/sync-release-summary-cli.js"
+    },
+    "./sync/sync-release-summary": {
+      "types": "./src/sync/sync-release-summary.ts",
+      "import": "./dist/sync/sync-release-summary.js"
+    },
+    "./sync/sync-workflow-choices-cli": {
+      "types": "./src/sync/sync-workflow-choices-cli.ts",
+      "import": "./dist/sync/sync-workflow-choices-cli.js"
+    },
+    "./sync/sync-workflow-choices": {
+      "types": "./src/sync/sync-workflow-choices.ts",
+      "import": "./dist/sync/sync-workflow-choices.js"
+    },
+    "./verify-workflow-runs/index": {
+      "types": "./src/verify-workflow-runs/index.ts",
+      "import": "./dist/verify-workflow-runs/index.js"
+    },
+    "./verify-workflow-runs/select-run": {
+      "types": "./src/verify-workflow-runs/select-run.ts",
+      "import": "./dist/verify-workflow-runs/select-run.js"
+    },
+    "./workflow-dispatch/dispatch-rules": {
+      "types": "./src/workflow-dispatch/dispatch-rules.ts",
+      "import": "./dist/workflow-dispatch/dispatch-rules.js"
+    },
+    "./workflow-dispatch/workflow-dispatch": {
+      "types": "./src/workflow-dispatch/workflow-dispatch.ts",
+      "import": "./dist/workflow-dispatch/workflow-dispatch.js"
     }
   },
   "devDependencies": {
