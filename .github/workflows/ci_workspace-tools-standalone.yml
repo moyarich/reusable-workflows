@@ -48,3 +48,26 @@ jobs:
           npm exec -- reusable-workflows-cli --help
           npm exec -- workspace-prepare-release --help
           node --input-type=module -e 'await import("@moyarich/workspace-tools"); console.log("Public API loaded")'
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { existsSync } from "node:fs";
+          import { fileURLToPath } from "node:url";
+          for (const subpath of ["", "/workspace/workspace", "/workspace/resolve-workspaces/index", "/prepare-release/changesets-engine", "/release-identity/release-marker", "/cli/prompts/selection", "/workspace/resolve-workspaces/workspace-rules"]) {
+            const specifier = "@moyarich/workspace-tools" + subpath;
+            const file = fileURLToPath(import.meta.resolve(specifier));
+            assert(existsSync(file), specifier);
+            assert(existsSync(file.replace(/\.js$/, ".d.ts")), specifier + " declarations");
+          }
+          for (const subpath of ["/schemas/copy-config.schema.json", "/bin/cli-entries"]) {
+            assert(existsSync(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools" + subpath))));
+          }
+          NODE
+          npm install --no-audit --no-fund --save-dev typescript @types/node
+          cat > consumer.mts <<'TS'
+          import * as root from "@moyarich/workspace-tools";
+          import * as workspace from "@moyarich/workspace-tools/workspace/workspace";
+          import * as marker from "@moyarich/workspace-tools/release-identity/release-marker";
+          import * as changesets from "@moyarich/workspace-tools/prepare-release/changesets-engine";
+          void [root, workspace, marker, changesets];
+          TS
+          npm exec -- tsc --noEmit --strict --skipLibCheck --module NodeNext consumer.mts

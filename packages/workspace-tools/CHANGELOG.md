@@ -6,6 +6,8 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
+- **Simplified module exports (breaking):** import modules using their compiled feature paths instead of short aliases. Use `schemas/copy-config.schema.json` for the copy configuration schema and npm executables for CLI usage.
+
 ### Added
 
 - Include the combined `reusable-workflows-cli` command, repository synchronization, browser publishing and schema validation APIs previously distributed in `@moyarich/reusable-workflows-cli`.
