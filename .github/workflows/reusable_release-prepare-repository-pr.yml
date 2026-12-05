@@ -67,7 +67,9 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse HEAD)" || { echo "::error::Main advanced during preparation"; exit 1; }
+          sha="$(git rev-parse HEAD)"
+          live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          node packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts verify "$sha" "$sha" refs/heads/main "$live"
           if git diff --quiet; then
             echo "Repository version already prepared; no PR required." >> "$GITHUB_STEP_SUMMARY"
             exit 0
