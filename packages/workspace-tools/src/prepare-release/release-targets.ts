@@ -1,7 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
-import { artifactName, type ArtifactType } from "../release-publication/release-artifact.ts";
+import {
+  artifactName,
+  type ArtifactType,
+} from "../release-publication/release-artifact.ts";
 import { packageInfo, workspacePackages } from "../workspace/workspace.ts";
 
 /** Release scope is independent of the distributable artifact. */
@@ -57,23 +60,47 @@ export function discoverReleaseTargets(
     let artifactIdentity = name;
     if (artifactType === "vscode") {
       const raw = JSON.parse(readFileSync(pkg.file, "utf8"));
-      if (typeof raw.publisher !== "string" || !raw.publisher ||
-          typeof raw.engines?.vscode !== "string" || !raw.engines.vscode || name.startsWith("@"))
+      if (
+        typeof raw.publisher !== "string" ||
+        !raw.publisher ||
+        typeof raw.engines?.vscode !== "string" ||
+        !raw.engines.vscode ||
+        name.startsWith("@")
+      )
         throw Error("Invalid VS Code extension manifest: " + pkg.directory);
       artifactIdentity = raw.publisher + "." + name;
     }
-    if (extension) artifactName({type: artifactType, name: artifactIdentity, version});
-    const prefix = extension?.tagPrefix ?? (extension && pkg.directory === "." ? "v" : name + "@");
-    if (!prefix || /\\s/.test(prefix)) throw Error("Invalid release tag prefix");
-    targets.push({scope: "package", artifactType, directory: pkg.directory, name: artifactIdentity, version, tag: prefix + version});
+    if (extension)
+      artifactName({ type: artifactType, name: artifactIdentity, version });
+    const prefix =
+      extension?.tagPrefix ??
+      (extension && pkg.directory === "." ? "v" : name + "@");
+    if (!prefix || /\\s/.test(prefix))
+      throw Error("Invalid release tag prefix");
+    targets.push({
+      scope: "package",
+      artifactType,
+      directory: pkg.directory,
+      name: artifactIdentity,
+      version,
+      tag: prefix + version,
+    });
   }
   if (includeRepository) {
     const { name, version } = manifest.manifest;
-    targets.unshift({scope: "repository", artifactType: "none", directory: ".", name, version, tag: "v" + version});
+    targets.unshift({
+      scope: "repository",
+      artifactType: "none",
+      directory: ".",
+      name,
+      version,
+      tag: "v" + version,
+    });
   }
   const tags = new Set<string>();
   for (const target of targets) {
-    if (tags.has(target.tag)) throw Error("Ambiguous release tag: " + target.tag);
+    if (tags.has(target.tag))
+      throw Error("Ambiguous release tag: " + target.tag);
     tags.add(target.tag);
   }
   return targets;
