@@ -7,7 +7,10 @@ import {
 const [command, expected, actual] = process.argv.slice(2);
 if (command === "inputs") {
   const file = process.env.CHANGELOG_FILE || "";
-  validateReleaseInputs(process.env, statSync(file, { throwIfNoEntry: false })?.isFile() ?? false);
+  validateReleaseInputs(
+    process.env,
+    statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
+  );
 } else if (command === "branch") verifyReleaseBranch(expected, actual);
 else if (command === "draft") {
   const input = readFileSync(0, "utf8").trim();

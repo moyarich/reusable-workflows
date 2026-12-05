@@ -75,8 +75,14 @@ describe("repository release workflow contract", () => {
   });
 
   it("uses the version-matched shared input guard before resolving release content", () => {
-    expect(step("Validate release identity").run).toContain("publication-guards.mjs inputs");
-    expect(steps.indexOf(step("Checkout version-matched reusable workflow actions"))).toBeLessThan(steps.indexOf(step("Validate release identity")));
-    expect(step("Validate release identity").env.UPDATE_MAJOR_TAG).toBe("${{ inputs.update-major-tag }}");
+    expect(step("Validate release identity").run).toContain(
+      "publication-guards.mjs inputs",
+    );
+    expect(
+      steps.indexOf(step("Checkout version-matched reusable workflow actions")),
+    ).toBeLessThan(steps.indexOf(step("Validate release identity")));
+    expect(step("Validate release identity").env.UPDATE_MAJOR_TAG).toBe(
+      "${{ inputs.update-major-tag }}",
+    );
   });
 });
