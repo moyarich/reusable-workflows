@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --config vite.config.ts && vite build --config vite.release-runtime.config.ts",
+    "build": "npm run build:actions",
     "typecheck": "tsc --noEmit --project tsconfig.json",
-    "prebuild": "npm run build:release-marker --workspace @moyarich/workspace-tools"
+    "build:actions": "node --input-type=module -e \"import { cpSync, rmSync } from 'node:fs'; rmSync('dist/actions', { recursive: true, force: true }); cpSync('actions', 'dist/actions', { recursive: true });\""
   },
   "dependencies": {
     "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git"
