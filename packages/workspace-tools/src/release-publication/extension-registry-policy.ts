@@ -1,6 +1,4 @@
-type Entry = Record<string, unknown>;
-const mapping = (value: unknown): value is Entry =>
-  !!value && typeof value === "object" && !Array.isArray(value);
+import { selectRegistryEntries, requireRegistryUrl } from "./registry-selection.ts";
 
 /** Resolve extension registry aliases while preserving artifact-specific override restrictions. */
 export function resolveExtensionRegistries(
@@ -9,49 +7,10 @@ export function resolveExtensionRegistries(
   overrides: unknown,
   selection: string,
 ) {
-  if (!mapping(defaults) || !mapping(overrides))
-    throw Error("Registry definitions must be mappings");
-  const configured = new Map<string, Entry>();
-  for (const alias of new Set([
-    ...Object.keys(defaults),
-    ...Object.keys(overrides),
-  ])) {
-    if (!/^[a-z][a-z0-9_-]*$/.test(alias) || alias === "all")
-      throw Error("Invalid registry alias: " + alias);
-    const base = Object.hasOwn(defaults, alias) ? defaults[alias] : {};
-    const extra = Object.hasOwn(overrides, alias) ? overrides[alias] : {};
-    if (!mapping(base) || !mapping(extra))
-      throw Error("Invalid registry entry: " + alias);
-    if (
-      type === "browser" &&
-      (!Object.hasOwn(defaults, alias) ||
-        Object.keys(extra).some(
-          (key) => !["enabled", "required"].includes(key),
-        ))
-    )
-      throw Error("Invalid browser registry override: " + alias);
-    const entry = { ...base, ...extra };
-    for (const flag of ["enabled", "required"]) {
-      if (
-        (type === "browser" || Object.hasOwn(entry, flag)) &&
-        typeof entry[flag] !== "boolean"
-      )
-        throw Error("Invalid enabled/required flags for " + alias);
-    }
+  const {entries:configured,selected,required} = selectRegistryEntries(type,defaults,overrides,selection);
+  for (const [alias,entry] of configured) {
     if (type === "vscode") {
-      const url =
-        typeof entry.url === "string" && URL.canParse(entry.url)
-          ? new URL(entry.url)
-          : null;
-      if (
-        !url ||
-        url.protocol !== "https:" ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash
-      )
-        throw Error("Invalid HTTPS registry endpoint for " + alias);
+      requireRegistryUrl(entry.url,alias);
       if (
         typeof entry.backend !== "string" ||
         typeof entry["publish-command"] !== "string" ||
@@ -62,17 +21,7 @@ export function resolveExtensionRegistries(
       )
         throw Error("Invalid registry publication configuration: " + alias);
     }
-    configured.set(alias, entry);
   }
-  const enabled = [...configured].filter(
-    ([, entry]) => entry.enabled !== false,
-  );
-  const selected = enabled.filter(
-    ([alias]) => selection === "all" || selection === alias,
-  );
-  if (!selected.length)
-    throw Error("Unknown or disabled registry: " + selection);
-  const required = enabled.filter(([, entry]) => entry.required !== false);
   return {
     aliases: [...configured.keys()],
     selected: selected.map(([alias]) => alias),
