@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, relative, sep } from "node:path";
+import { dependencyLevels } from "../workspace/dependency-graph.ts";
+import { publishDependencyNames } from "../workspace/workspace.ts";
 
 interface ApprovedPackage {
   name: string;
@@ -68,28 +70,18 @@ export function planApprovedRelease(
     selected.set(item.name, {
       ...item,
       tag: item.directory + "@" + item.version,
-      dependencies: Object.keys({
-        ...actual.dependencies,
-        ...actual.optionalDependencies,
-      }),
+      dependencies: publishDependencyNames(actual),
       stage: -1,
     });
   }
-  const visiting = new Set<string>();
-  function visit(pkg: PlannedPackage): number {
-    if (pkg.stage >= 0) return pkg.stage;
-    if (visiting.has(pkg.name))
-      fail("Circular workspace release dependency: " + pkg.name);
-    visiting.add(pkg.name);
-    const dependencies = pkg.dependencies.filter((name) => selected.has(name));
-    pkg.dependencies = dependencies;
-    pkg.stage = dependencies.length
-      ? Math.max(...dependencies.map((name) => visit(selected.get(name)!))) + 1
-      : 0;
-    visiting.delete(pkg.name);
-    return pkg.stage;
+  const levels = dependencyLevels(
+    new Map([...selected].map(([name, pkg]) => [name, pkg.dependencies])),
+    (name) => "Circular workspace release dependency: " + name,
+  );
+  for (const pkg of selected.values()) {
+    pkg.stage = levels.get(pkg.name)!;
+    pkg.dependencies = pkg.dependencies.filter((name) => selected.has(name));
   }
-  for (const pkg of selected.values()) visit(pkg);
   const packages = [...selected.values()].sort(
     (a, b) => a.stage - b.stage || a.name.localeCompare(b.name),
   );

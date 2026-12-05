@@ -4,22 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const workflow = readFileSync(
+import { fileURLToPath } from "node:url";
+
+const runtime = fileURLToPath(
   new URL(
-    "../../../../.github/workflows/reusable_release-drafter.yml",
+    "../../../../actions/release-runtime/draft-release-version.mjs",
     import.meta.url,
   ),
-  "utf8",
 );
-const section = workflow
-  .split("      - name: Resolve requested release version")[1]
-  .split("      # Resolve a complete release identity")[0];
-const script = section
-  .split("node --input-type=module <<'NODE'")[1]
-  .split("\n          NODE")[0]
-  .split("\n")
-  .map((line) => line.replace(/^ {10}/, ""))
-  .join("\n");
 
 function resolve(mode, manifest, previous, bump = "patch") {
   const dir = mkdtempSync(join(tmpdir(), "release-draft-version-"));
@@ -29,8 +21,7 @@ function resolve(mode, manifest, previous, bump = "patch") {
       JSON.stringify({ version: manifest }),
     );
     const output = join(dir, "output");
-    const run = spawnSync(process.execPath, ["--input-type=module"], {
-      input: script,
+    const run = spawnSync(process.execPath, [runtime], {
       encoding: "utf8",
       env: {
         ...process.env,

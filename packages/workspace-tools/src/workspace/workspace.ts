@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
 export interface WorkspaceManifest {
   name?: string;
@@ -9,6 +10,7 @@ export interface WorkspaceManifest {
   workspaces?: string[] | { packages?: string[] };
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   publishConfig?: { registry?: string };
   files?: string[];
@@ -121,6 +123,15 @@ export function repositoryRoot(): string {
   }).trim();
 }
 
+export function publishDependencyNames(manifest: WorkspaceManifest): string[] {
+  return [
+    ...new Set([
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.optionalDependencies ?? {}),
+    ]),
+  ];
+}
+
 export function workspaceDependencies(
   root: string,
   pkg: WorkspacePackage,
@@ -128,11 +139,7 @@ export function workspaceDependencies(
   const byName = new Map(
     workspacePackages(root).map((item) => [item.manifest.name, item]),
   );
-  const dependencyNames = new Set([
-    ...Object.keys(pkg.manifest.dependencies ?? {}),
-    ...Object.keys(pkg.manifest.optionalDependencies ?? {}),
-  ]);
-  return [...dependencyNames]
+  return publishDependencyNames(pkg.manifest)
     .map((name) => byName.get(name))
     .filter((pkg): pkg is WorkspacePackage => pkg !== undefined);
 }
@@ -141,25 +148,22 @@ export function workspacePublishOrder(
   root: string,
   pkg: WorkspacePackage,
 ): WorkspacePackage[] {
-  const order: WorkspacePackage[] = [];
-  const visiting = new Set<string>();
-  const visited = new Set<string>();
-
-  function visit(current: WorkspacePackage): void {
-    if (visited.has(current.manifest.name)) return;
-    if (visiting.has(current.manifest.name)) {
-      throw new Error(
-        `Circular workspace dependency involving ${current.manifest.name}.`,
-      );
-    }
-    visiting.add(current.manifest.name);
-    for (const dependency of workspaceDependencies(root, current))
-      visit(dependency);
-    visiting.delete(current.manifest.name);
-    visited.add(current.manifest.name);
-    order.push(current);
-  }
-
-  visit(pkg);
-  return order;
+  const byName = new Map(
+    workspacePackages(root).map((item) => [item.manifest.name, item]),
+  );
+  byName.set(pkg.manifest.name, pkg);
+  const graph = new Map(
+    [...byName].map(([name, item]) => [
+      name,
+      publishDependencyNames(item.manifest),
+    ]),
+  );
+  const selected = dependencyClosure([pkg.manifest.name], (name) =>
+    graph.get(name),
+  );
+  const levels = dependencyLevels(
+    new Map([...selected].map((name) => [name, graph.get(name)!])),
+    (name) => `Circular workspace dependency involving ${name}.`,
+  );
+  return [...levels.keys()].map((name) => byName.get(name)!);
 }

@@ -8,7 +8,7 @@ import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archive
 import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-DAB6Yo6R.mjs";
 import { t as queryNpmField } from "./npm-registry-BJAC00Ul.mjs";
 import { n as selectCanonicalRelease } from "./find-canonical-release-7Ts19qY_.mjs";
-import { t as loadRegistryPolicy } from "./registry-policy-cli-CW0s0paJ.mjs";
+import { t as loadRegistryPolicy } from "./registry-policy-cli-CzkrZ201.mjs";
 // ../workspace-tools/src/release-publication/verify-extension-publication.ts
 async function verifyExtensionPublication(info, target, options = {}) {
 	const request = options.fetch ?? globalThis.fetch;

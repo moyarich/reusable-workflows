@@ -1,34 +1,20 @@
 import { describe, expect, it } from "vitest";
-import {
-  readFileSync,
-  mkdtempSync,
-  mkdirSync,
-  writeFileSync,
-  rmSync,
-} from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 
-const workflow = readFileSync(
+import { fileURLToPath } from "node:url";
+
+const runtime = fileURLToPath(
   new URL(
-    "../../../../.github/workflows/reusable_release-select-packages.yml",
+    "../../../../actions/release-runtime/release-package-selection.mjs",
     import.meta.url,
   ),
-  "utf8",
 );
-const section = workflow.split(
-  'if [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then',
-)[1];
-const script = section
-  ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1]
-  ?.split("\n")
-  .map((line) => line.replace(/^ {10}/, ""))
-  .join("\n");
 
 describe("changed-only release-draft selection", () => {
   it("selects changed and untagged packages, excluding manifest-only changes", () => {
-    expect(script).toBeTruthy();
     const root = mkdtempSync(join(tmpdir(), "draft-changed-only-"));
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -68,15 +54,11 @@ describe("changed-only release-draft selection", () => {
           directory: "packages/" + name,
         }),
       );
-      const run = spawnSync(
-        process.execPath,
-        ["--input-type=module", "-e", script],
-        {
-          cwd: root,
-          encoding: "utf8",
-          env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
-        },
-      );
+      const run = spawnSync(process.execPath, [runtime], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
+      });
       expect(run.status, run.stderr).toBe(0);
       expect(JSON.parse(run.stdout).map((p) => p.name)).toEqual([
         "@example/changed",
@@ -92,15 +74,11 @@ describe("changed-only release-draft selection", () => {
       );
       git("add", ".");
       git("commit", "-m", "update dependency");
-      const dependencyRun = spawnSync(
-        process.execPath,
-        ["--input-type=module", "-e", script],
-        {
-          cwd: root,
-          encoding: "utf8",
-          env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
-        },
-      );
+      const dependencyRun = spawnSync(process.execPath, [runtime], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
+      });
       expect(dependencyRun.status, dependencyRun.stderr).toBe(0);
       expect(JSON.parse(dependencyRun.stdout).map((p) => p.name)).toEqual([
         "@example/changed",
@@ -146,19 +124,15 @@ describe("changed-only release-draft selection", () => {
         name: "@example/" + name,
         directory: "packages/" + name,
       }));
-      const cascadeRun = spawnSync(
-        process.execPath,
-        ["--input-type=module", "-e", script],
-        {
-          cwd: root,
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            PACKAGES_JSON: JSON.stringify(chainPackages),
-            VERSION_BUMP: "minor",
-          },
+      const cascadeRun = spawnSync(process.execPath, [runtime], {
+        cwd: root,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PACKAGES_JSON: JSON.stringify(chainPackages),
+          VERSION_BUMP: "minor",
         },
-      );
+      });
       expect(cascadeRun.status, cascadeRun.stderr).toBe(0);
       expect(JSON.parse(cascadeRun.stdout).map((p) => p.name)).toEqual([
         "@example/core",
