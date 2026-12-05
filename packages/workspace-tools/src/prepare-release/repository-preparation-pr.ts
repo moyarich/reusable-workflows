@@ -1,9 +1,13 @@
-import { createPreparationBranch, pushPreparationBranch, createPreparationPullRequest, type PreparationCommand } from "./preparation-pr-operations.ts";
+import {
+  createPreparationBranch,
+  pushPreparationBranch,
+  createPreparationPullRequest,
+  type PreparationCommand,
+} from "./preparation-pr-operations.ts";
 export { runPreparationCommand } from "./preparation-pr-operations.ts";
 export type { PreparationCommand } from "./preparation-pr-operations.ts";
 import { verifyRepositoryRevision } from "./repository-release-routing.ts";
 import semver from "semver";
-
 
 /** Open a review PR for root version changes, without publishing a release. */
 export function openRepositoryPreparationPr(
@@ -45,9 +49,11 @@ export function openRepositoryPreparationPr(
   run("git", ["add", "--", "package.json", "package-lock.json"]);
   pushPreparationBranch(run, branch, title);
   const url = createPreparationPullRequest(run, {
-    repository, base: "main", branch, title,
+    repository,
+    base: "main",
+    branch,
+    title,
     body: "Repository scope; no package archive or npm publication. Review root version and changelog before dispatching Release / Repository at the verified merge revision.",
   });
   return { status: "opened", url };
 }
-
