@@ -212,52 +212,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
-          CHANGELOG_SECTION=""
-          if [ -f "$CHANGELOG_FILE" ]; then
-            CHANGELOG_SECTION="$(
-              awk -v version="$VERSION" '
-                $0 ~ "^## \\[" version "\\]" || $0 ~ "^## " version "([[:space:]]|$)" { in_section=1 }
-                in_section && /^## / &&
-                  $0 !~ "^## \\[" version "\\]" &&
-                  $0 !~ "^## " version "([[:space:]]|$)" { exit }
-                in_section { print }
-              ' "$CHANGELOG_FILE"
-            )"
-          fi
-
-          CHANGELOG_SECTION_FILE="$RUNNER_TEMP/changelog-section.md"
-          printf '%s\n' "$CHANGELOG_SECTION" > "$CHANGELOG_SECTION_FILE"
-
-          if [ -n "$RELEASE_NOTES" ]; then
-            RELEASE_CONTENT="$RELEASE_NOTES"
+          cli=.github/reusable-workflows-runtime/actions/release/publication-content.mjs
+          if [[ -n "$EXISTING_DRAFT_ID" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" | node "$cli"
           else
-            RELEASE_CONTENT="$CHANGELOG_SECTION"
+            node "$cli"
           fi
-
-          if [ -n "$EXISTING_DRAFT_ID" ]; then
-            RELEASE_CONTENT="$(gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" --jq '.body // ""')"
-          fi
-          if [ -z "$RELEASE_CONTENT" ] && [ -z "$EXISTING_DRAFT_ID" ]; then
-            echo "::error::$CHANGELOG_FILE has no release section for $VERSION and no release-notes override was supplied."
-            exit 1
-          fi
-
-          RELEASE_CONTENT_FILE="$RUNNER_TEMP/release-content.md"
-          printf '%s\n' "$RELEASE_CONTENT" > "$RELEASE_CONTENT_FILE"
-
-          {
-            echo "file=$RELEASE_CONTENT_FILE"
-            echo "release-content-file=$RELEASE_CONTENT_FILE"
-            echo "changelog-section-file=$CHANGELOG_SECTION_FILE"
-            if [ -n "$EXISTING_DRAFT_ID" ]; then
-              echo "source=existing-draft"
-            elif [ -n "$RELEASE_NOTES" ]; then
-              echo "source=override"
-            else
-              echo "source=changelog"
-            fi
-          } >> "$GITHUB_OUTPUT"
       - name: Inspect release state
         id: state
         env:
