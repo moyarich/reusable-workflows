@@ -5,14 +5,20 @@ export function verifyReviewedDraft(
   expectedBody: string,
 ): void {
   if (!expectedBody) return;
-  if (!release || release.draft !== true ||
-      String(release.id) !== expectedId ||
-      (release.body ?? "").trimEnd() !== expectedBody.trimEnd())
+  if (
+    !release ||
+    release.draft !== true ||
+    String(release.id) !== expectedId ||
+    (release.body ?? "").trimEnd() !== expectedBody.trimEnd()
+  )
     throw Error("Reviewed draft changed or disappeared");
 }
 
 /** Ensure the branch still identifies the verified source commit. */
-export function verifyReleaseBranch(expectedCommit: string, liveCommit: string): void {
+export function verifyReleaseBranch(
+  expectedCommit: string,
+  liveCommit: string,
+): void {
   if (!/^[a-f0-9]{40}$/.test(expectedCommit) || expectedCommit !== liveCommit)
     throw Error("Release branch advanced or invalid commit identity");
 }
