@@ -197,3 +197,16 @@ npm exec -- workspace-check-jsdoc packages --json --no-assert
 ```
 
 Use `--no-assert` for report-only mode. The audit measures comment presence, not documentation quality.
+
+## Programmatic API
+
+The package publishes reusable feature modules with TypeScript declarations and JSDoc. Import a feature directly rather than calling its executable or importing repository source files.
+
+```ts
+import { findCanonicalRelease } from "@moyarich/workspace-tools/release-finalize/find-canonical-release";
+import { planChangesetsRelease } from "@moyarich/workspace-tools/prepare-release/changesets-engine";
+import { prepareRelease } from "@moyarich/workspace-tools/prepare-release/prepare-release";
+import { validateSchema } from "@moyarich/workspace-tools";
+```
+
+Command-only entry points remain executable commands. The public module paths are listed in the package exports map.
