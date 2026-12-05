@@ -262,43 +262,43 @@
       "import": "./dist/validate-schema/validate-schema.js"
     },
     "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs",
-    "./runtime/canonical-release-cli": {
+    "./release-finalize/canonical-release-cli": {
       "types": "./dist/release-finalize/canonical-release-cli.d.ts",
       "import": "./dist/release-finalize/canonical-release-cli.js"
     },
-    "./runtime/staged-release-cli": {
+    "./release-finalize/staged-release-cli": {
       "types": "./dist/release-finalize/staged-release-cli.d.ts",
       "import": "./dist/release-finalize/staged-release-cli.js"
     },
-    "./runtime/release-artifact-cli": {
+    "./release-publication/release-artifact-cli": {
       "types": "./dist/release-publication/release-artifact-cli.d.ts",
       "import": "./dist/release-publication/release-artifact-cli.js"
     },
-    "./runtime/npm-publication-check-cli": {
+    "./release-publication/npm-publication-check-cli": {
       "types": "./dist/release-publication/npm-publication-check-cli.d.ts",
       "import": "./dist/release-publication/npm-publication-check-cli.js"
     },
-    "./runtime/registry-policy-cli": {
+    "./release-finalize/registry-policy-cli": {
       "types": "./dist/release-finalize/registry-policy-cli.d.ts",
       "import": "./dist/release-finalize/registry-policy-cli.js"
     },
-    "./runtime/release-drafter-config-cli": {
+    "./prepare-release/release-drafter-config-cli": {
       "types": "./dist/prepare-release/release-drafter-config-cli.d.ts",
       "import": "./dist/prepare-release/release-drafter-config-cli.js"
     },
-    "./runtime/bulk-publish-plan-cli": {
+    "./publish/bulk-publish-plan-cli": {
       "types": "./dist/publish/bulk-publish-plan-cli.d.ts",
       "import": "./dist/publish/bulk-publish-plan-cli.js"
     },
-    "./runtime/draft-release-version-cli": {
+    "./release-identity/draft-release-version-cli": {
       "types": "./dist/release-identity/draft-release-version-cli.d.ts",
       "import": "./dist/release-identity/draft-release-version-cli.js"
     },
-    "./runtime/release-package-selection-cli": {
+    "./prepare-release/release-package-selection-cli": {
       "types": "./dist/prepare-release/release-package-selection-cli.d.ts",
       "import": "./dist/prepare-release/release-package-selection-cli.js"
     },
-    "./runtime/recover-vsix": {
+    "./release-publication/recover-vsix": {
       "types": "./dist/release-publication/recover-vsix.d.ts",
       "import": "./dist/release-publication/recover-vsix.js"
     }

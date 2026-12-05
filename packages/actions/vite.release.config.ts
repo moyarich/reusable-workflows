@@ -9,40 +9,40 @@ export default defineConfig({
   build: {
     ssr: true,
     target: "node24",
-    outDir: fromPackage("dist/actions/release-runtime"),
+    outDir: fromPackage("dist/actions/release"),
     emptyOutDir: true,
     minify: false,
     rollupOptions: {
       preserveEntrySignatures: "strict",
       input: {
         "find-canonical-release": fromPackage(
-          "src/release-runtime/canonical-release-cli.ts",
+          "src/release/canonical-release-cli.ts",
         ),
         "finalize-staged-releases": fromPackage(
-          "src/release-runtime/staged-release-cli.ts",
+          "src/release/staged-release-cli.ts",
         ),
         "release-artifact": fromPackage(
-          "src/release-runtime/release-artifact-cli.ts",
+          "src/release/release-artifact-cli.ts",
         ),
         "check-npm-publication": fromPackage(
-          "src/release-runtime/npm-publication-check-cli.ts",
+          "src/release/npm-publication-check-cli.ts",
         ),
         "registry-policy": fromPackage(
-          "src/release-runtime/registry-policy-cli.ts",
+          "src/release/registry-policy-cli.ts",
         ),
         "release-drafter-config": fromPackage(
-          "src/release-runtime/release-drafter-config-cli.ts",
+          "src/release/release-drafter-config-cli.ts",
         ),
         "bulk-publish-plan": fromPackage(
-          "src/release-runtime/bulk-publish-plan-cli.ts",
+          "src/release/bulk-publish-plan-cli.ts",
         ),
         "draft-release-version": fromPackage(
-          "src/release-runtime/draft-release-version-cli.ts",
+          "src/release/draft-release-version-cli.ts",
         ),
         "release-package-selection": fromPackage(
-          "src/release-runtime/release-package-selection-cli.ts",
+          "src/release/release-package-selection-cli.ts",
         ),
-        "recover-vsix": fromPackage("src/release-runtime/recover-vsix.ts"),
+        "recover-vsix": fromPackage("src/release/recover-vsix.ts"),
       },
       output: {
         entryFileNames: "[name].mjs",
