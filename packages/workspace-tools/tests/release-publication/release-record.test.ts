@@ -101,9 +101,15 @@ describe("release record reconciliation", () => {
   });
 });
 
-it("rejects a selected draft whose canonical tag changed after listing",()=>{
- const {api,writes}=fixture(draft);
- api.get=()=>({...draft,tag_name:"v9.9.9"});
- expect(()=>ensureReleaseRecord(api,{...options,expectedDraftId:"123",expectedDraftBody:"Reviewed"})).toThrow();
- expect(writes).toEqual([]);
+it("rejects a selected draft whose canonical tag changed after listing", () => {
+  const { api, writes } = fixture(draft);
+  api.get = () => ({ ...draft, tag_name: "v9.9.9" });
+  expect(() =>
+    ensureReleaseRecord(api, {
+      ...options,
+      expectedDraftId: "123",
+      expectedDraftBody: "Reviewed",
+    }),
+  ).toThrow();
+  expect(writes).toEqual([]);
 });
