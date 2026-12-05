@@ -11,6 +11,7 @@ function fixture(
   const run = (file: string, args: string[]) => {
     calls.push([file, ...args]);
     if (args[0] === "rev-parse") return sha;
+    if (args[0] === "branch") return "release/repository-123";
     if (args[0] === "api") return live;
     if (args[0] === "status") return status;
     if (args[0] === "diff" && args[1] === "--name-only") return files;

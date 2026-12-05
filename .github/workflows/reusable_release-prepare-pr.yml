@@ -264,9 +264,8 @@ jobs:
         run: |
           set -euo pipefail
           branch="release/prepare-$GITHUB_RUN_ID"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
+          pr_cli=.release-tools/packages/workspace-tools/src/prepare-release/preparation-pr-operations-cli.ts
+          node "$pr_cli" branch "$branch"
           # Subsequent commits on this branch are normal development changes.
           git add -u
           # Stage new changelogs explicitly; never stage the tooling checkout or temp files.
@@ -314,9 +313,7 @@ jobs:
             printf '# Release review\n\nPreparation run: %s (attempt %s)\nPrepared at: %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > .github/release-review.md
             git add -- .github/release-review.md
           fi
-          git diff --cached --check
-          git commit -m "release: prepare selected workspace versions"
-          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          node "$pr_cli" push "$branch" "release: prepare selected workspace versions"
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync, existsSync } from "node:fs";
           const env = process.env;
@@ -356,7 +353,7 @@ jobs:
             })) : "No packages selected.",
             "",
             ...(report?.pending.length ? ["### Pending packages", "", table(["Package", "Disposition"], report.pending.map(name => [name, report.excludedPending.includes(name) ? "Excluded by reviewed state" : "Pending"])), ""] : []),
-            "### Release notes",
+            "### Changelog review",
             "",
             !enabled ? "Changelog generation was not requested." : env.CHANGELOG_OUTPUT === "file" ? "Review the prepared CHANGELOG.md files in the Files changed tab." : "Review the proposed release notes in the [workflow summary and prepared-release-notes artifact](" + runUrl + "). Physical changelog files were not updated by the generator.",
             "",
@@ -380,7 +377,7 @@ jobs:
           ].join("\n");
           writeFileSync(dir + "/pr-body.md", body + "\n");
           NODE
-          gh pr create --base "$BASE" --head "$branch" --title "release: prepare packages" --body-file "$RUNNER_TEMP/release-preparation/pr-body.md"
+          node "$pr_cli" open "$branch" "release: prepare packages"
           pr="$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')"
           echo "number=$pr" >> "$GITHUB_OUTPUT"
           printf '\n### Result\n\nReview PR: [%s#%s](%s/%s/pull/%s)\n' "$GITHUB_REPOSITORY" "$pr" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$pr" >> "$GITHUB_STEP_SUMMARY"

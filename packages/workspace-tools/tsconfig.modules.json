@@ -90,6 +90,8 @@
     "src/prepare-release/repository-release-routing.ts",
     "src/prepare-release/repository-release-routing-cli.ts",
     "src/prepare-release/repository-preparation-pr.ts",
+    "src/prepare-release/preparation-pr-operations.ts",
+    "src/prepare-release/preparation-pr-operations-cli.ts",
     "src/prepare-release/repository-preparation-pr-cli.ts",
     "src/publish/bulk-publish-plan.ts",
     "src/publish/publish.ts",
