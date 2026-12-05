@@ -3,10 +3,10 @@ import {
   artifactName,
   verifyArtifact,
 } from "../../src/release-publication/release-artifact.ts";
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { zipSync, strToU8 } from "fflate";
 
 test("canonical names distinguish artifact formats and browser variants", () => {
   expect(
@@ -30,17 +30,12 @@ test("canonical names distinguish artifact formats and browser variants", () => 
 test("VSIX validation checks publisher, name, version and digest", () => {
   const dir = mkdtempSync(join(tmpdir(), "artifact-"));
   try {
-    mkdirSync(join(dir, "extension"));
-    writeFileSync(
-      join(dir, "extension/package.json"),
-      JSON.stringify({
-        publisher: "moya",
-        name: "extension",
-        version: "1.2.3",
-      }),
-    );
     const file = join(dir, "test.vsix");
-    execFileSync("zip", ["-q", file, "extension/package.json"], { cwd: dir });
+    writeFileSync(file, zipSync({
+      "extension/package.json": strToU8(JSON.stringify({
+        publisher: "moya", name: "extension", version: "1.2.3",
+      })),
+    }));
     const identity = {
       type: "vscode",
       name: "moya.extension",
