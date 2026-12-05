@@ -12,9 +12,23 @@ import {
   discoverReleaseTargets,
   prepareRepositoryRelease,
   resolveRepositoryVersion,
+  resolveExtensionReleaseTarget,
 } from "../../src/prepare-release/release-targets.ts";
 
 describe("repository release targets", () => {
+  it("resolves standalone extension identity and preserves caller tags", () => {
+    const root = mkdtempSync(join(tmpdir(), "extension-target-"));
+    try {
+      mkdirSync(join(root,"extension"));
+      writeFileSync(join(root,"extension/package.json"),JSON.stringify({name:"editor",version:"2.0.0",private:true,publisher:"example",engines:{vscode:"^1.90.0"}}));
+      expect(resolveExtensionReleaseTarget(root,"./extension","vscode","v","packages/editor@2.0.0")).toMatchObject({scope:"package",artifactType:"vscode",directory:"extension",name:"example.editor",tag:"packages/editor@2.0.0"});
+      expect(resolveExtensionReleaseTarget(root,"extension","browser").tag).toBe("v2.0.0");
+      expect(() => resolveExtensionReleaseTarget(root,"../extension","browser")).toThrow("Invalid extension directory");
+    } finally {
+      rmSync(root,{recursive:true,force:true});
+    }
+  });
+
   it("discovers explicitly selected private extensions without making them npm targets", () => {
     const root = mkdtempSync(join(tmpdir(), "release-extensions-"));
     try {

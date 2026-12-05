@@ -186,9 +186,11 @@ jobs:
           REQUESTED_TAG: ${{ inputs.release-tag }}
         run: |
           set -euo pipefail
-          version="$(jq -er .version "$PACKAGE_DIR/package.json")"
-          name="$(jq -er .name "$PACKAGE_DIR/package.json")"
-          tag="${REQUESTED_TAG:-v$version}"
+          target="$(node .github/artifact-runtime/actions/release/release-target.mjs "$PACKAGE_DIR" browser v "$REQUESTED_TAG")"
+          version="$(jq -er .version <<< "$target")"
+          name="$(jq -er .name <<< "$target")"
+          tag="$(jq -er .tag <<< "$target")"
+          PACKAGE_DIR="$(jq -er .directory <<< "$target")"
           commit="$(git rev-parse --verify "refs/tags/$tag^{commit}")"
           manifest="${PACKAGE_DIR%/}/package.json"
           git show "$commit:${manifest#./}" | jq -e --arg name "$name" --arg version "$version" '.name==$name and .version==$version' >/dev/null

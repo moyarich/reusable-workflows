@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, relative, isAbsolute, sep } from "node:path";
 import semver from "semver";
 import {
   artifactName,
@@ -57,25 +57,13 @@ export function discoverReleaseTargets(
     const extension = selected.get(pkg.directory);
     if (!extension && isPrivate === true) continue;
     const artifactType = extension?.artifactType ?? "npm";
-    let artifactIdentity = name;
-    if (artifactType === "vscode") {
-      const raw = JSON.parse(readFileSync(pkg.file, "utf8"));
-      if (
-        typeof raw.publisher !== "string" ||
-        !raw.publisher ||
-        typeof raw.engines?.vscode !== "string" ||
-        !raw.engines.vscode ||
-        name.startsWith("@")
-      )
-        throw Error("Invalid VS Code extension manifest: " + pkg.directory);
-      artifactIdentity = raw.publisher + "." + name;
-    }
-    if (extension)
-      artifactName({ type: artifactType, name: artifactIdentity, version });
+    const artifactIdentity = extension
+      ? resolveExtensionReleaseTarget(root, pkg.directory, extension.artifactType, extension.tagPrefix).name
+      : name;
     const prefix =
       extension?.tagPrefix ??
       (extension && pkg.directory === "." ? "v" : name + "@");
-    if (!prefix || /\\s/.test(prefix))
+    if (!prefix || /\s/.test(prefix))
       throw Error("Invalid release tag prefix");
     targets.push({
       scope: "package",
@@ -218,4 +206,31 @@ export function resolveRepositoryVersion(
       "Repository version must be stable, unpublished and not move backward",
     );
   return version;
+}
+
+/** Resolve an explicitly selected extension package without requiring workspace membership. */
+export function resolveExtensionReleaseTarget(
+  root: string,
+  directory: string,
+  artifactType: "vscode" | "browser",
+  tagPrefix = "v",
+  requestedTag = "",
+): Extract<ReleaseTarget, { scope: "package" }> {
+  if (!["vscode", "browser"].includes(artifactType))
+    throw Error("Unsupported extension artifact type");
+  const base = resolve(root);
+  if (!directory || isAbsolute(directory) || directory.includes("\\") || directory.split("/").includes(".."))
+    throw Error("Invalid extension directory");
+  const normalized = relative(base, resolve(base, directory)).split(sep).join("/") || ".";
+  const manifest = JSON.parse(readFileSync(resolve(base, normalized, "package.json"), "utf8"));
+  const {name, version} = manifest;
+  if (typeof name !== "string" || typeof version !== "string")
+    throw Error("Invalid extension package identity");
+  if (artifactType === "vscode" && (typeof manifest.publisher !== "string" || !manifest.publisher || typeof manifest.engines?.vscode !== "string" || !manifest.engines.vscode || name.startsWith("@")))
+    throw Error("Invalid VS Code extension manifest: " + normalized);
+  const identity = artifactType === "vscode" ? manifest.publisher + "." + name : name;
+  artifactName({type: artifactType, name: identity, version});
+  const tag = requestedTag || tagPrefix + version;
+  if (!tag || /\s/.test(tag)) throw Error("Invalid release tag");
+  return {scope:"package", artifactType, directory:normalized, name:identity, version, tag};
 }

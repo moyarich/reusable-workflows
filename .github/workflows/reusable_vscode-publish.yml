@@ -298,8 +298,11 @@ jobs:
         run: |
           set -euo pipefail
           TYPE=vscode
-          NAME="$(jq -er '.publisher + "." + .name' "$DIRECTORY/package.json")"
-          TAG="${REQUESTED_TAG:-${TAG_PREFIX:-v}$VERSION}"
+          target="$(node .github/artifact-runtime/actions/release/release-target.mjs "$DIRECTORY" "$TYPE" "${TAG_PREFIX:-v}" "$REQUESTED_TAG")"
+          NAME="$(jq -er .name <<< "$target")"
+          TAG="$(jq -er .tag <<< "$target")"
+          test "$(jq -er .version <<< "$target")" = "$VERSION"
+          DIRECTORY="$(jq -er .directory <<< "$target")"
           commit="$(git rev-parse --verify "refs/tags/$TAG^{commit}")"
           manifest="${DIRECTORY%/}/package.json"
           manifest="${manifest#./}"
