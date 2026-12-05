@@ -13,6 +13,7 @@ export default defineConfig({
     emptyOutDir: true,
     minify: false,
     rollupOptions: {
+      preserveEntrySignatures: "strict",
       input: {
         "find-canonical-release": fromPackage(
           "build-input/canonical-release-cli.ts",
