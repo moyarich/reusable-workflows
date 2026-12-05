@@ -13,6 +13,10 @@ on:
         description: Comma-separated workflows to dispatch after a repair commit; empty disables dispatch
         type: string
         default: ""
+      workflow-inputs:
+        description: JSON dispatch inputs keyed by required workflow filename
+        type: string
+        default: "{}"
       config-path:
         type: string
         default: .github/check-dist-config.yml
@@ -268,6 +272,7 @@ jobs:
           branch: ${{ inputs.target-branch || github.ref_name }}
           sha: ${{ steps.head.outputs.sha }}
           token: ${{ github.token }}
+          workflow_inputs: ${{ inputs.workflow-inputs }}
           sha-input: ''
           timeout-seconds: '900'
 
