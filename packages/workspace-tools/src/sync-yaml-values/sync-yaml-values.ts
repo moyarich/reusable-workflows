@@ -1,19 +1,38 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseDocument } from "yaml";
 
+/** A single update to a nested YAML property. */
 export interface YamlUpdate {
+  /** Nonempty sequence of mapping keys, from the root to the property. */
   path: string[];
+  /** Replacement value serialized as YAML. */
   value: unknown;
 }
 
+/** Configuration for synchronizing selected YAML properties. */
 export interface YamlUpdateOptions {
+  /** Workspace-relative .yml or .yaml file path. */
   file: string;
+  /** Updates applied in the supplied order. */
   updates: YamlUpdate[];
+  /** Report drift by throwing without writing. @defaultValue false */
   check?: boolean;
+  /** Allow new keys under existing parent mappings. @defaultValue false */
   createMissing?: boolean;
 }
 
-/** Apply declarative updates to existing YAML keys while retaining unrelated content. */
+/**
+ * Synchronize selected YAML properties while retaining unrelated content.
+ *
+ * @param options - File, property updates, and optional check-only behavior.
+ * @returns True if the file was rewritten; false if already synchronized.
+ * @throws Error for invalid paths, malformed YAML, missing keys, or drift in check mode.
+ * @example
+ * syncYamlValues({
+ *   file: "config.yml",
+ *   updates: [{ path: ["release", "enabled"], value: true }],
+ * });
+ */
 export function syncYamlValues({
   file,
   updates,
