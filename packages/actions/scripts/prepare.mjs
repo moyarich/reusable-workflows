@@ -28,11 +28,7 @@ for (const name of [
 ]) {
   writeFileSync(
     "build-input/" + name + ".ts",
-    name === "staged-release-cli"
-      ? 'import { main } from "@moyarich/workspace-tools/runtime/staged-release-cli";\nexport { readPublication } from "@moyarich/workspace-tools/runtime/staged-release-cli";\nimport { pathToFileURL } from "node:url";\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();\n'
-      : name === "canonical-release-cli"
-        ? 'import { findCanonicalRelease } from "@moyarich/workspace-tools/runtime/canonical-release-cli";\nexport { findCanonicalRelease, selectCanonicalRelease } from "@moyarich/workspace-tools/runtime/canonical-release-cli";\nimport { readFileSync } from "node:fs";\nimport { pathToFileURL } from "node:url";\nif (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) { const release = findCanonicalRelease(JSON.parse(readFileSync(0, "utf8")), process.argv[2]); if (release) console.log(JSON.stringify(release)); }\n'
-        : 'import "@moyarich/workspace-tools/runtime/' + name + '";\n',
+    'export * from "@moyarich/workspace-tools/runtime/' + name + '";\n',
   );
 }
 writeFileSync(
