@@ -1,13 +1,20 @@
+import type {
+  PreparedPackage,
+  PreparationReport,
+  PublishedVersions,
+} from "./preparation-report-types.ts";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const env = process.env;
 const dir = env.RUNNER_TEMP + "/release-preparation";
-const packages = JSON.parse(
+const packages: PreparedPackage[] = JSON.parse(
   readFileSync(dir + "/review-selection.json", "utf8"),
 );
-const report = existsSync(dir + "/report.json")
+const report: PreparationReport | null = existsSync(dir + "/report.json")
   ? JSON.parse(readFileSync(dir + "/report.json", "utf8"))
   : null;
-const published = existsSync(dir + "/review-publication.json")
+const published: PublishedVersions = existsSync(
+  dir + "/review-publication.json",
+)
   ? JSON.parse(readFileSync(dir + "/review-publication.json", "utf8"))
   : {};
 const details = new Map((report?.packages ?? []).map((p) => [p.name, p]));
@@ -22,7 +29,7 @@ const sources = !enabled
   : env.CHANGELOG_FROM_GIT === "true"
     ? "Unreleased, reviewed, dependency and Git notes"
     : "Curated, draft, scoped history fallback and dependency notes";
-const cell = (value) =>
+const cell = (value: unknown) =>
   String(value ?? "—")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -30,7 +37,7 @@ const cell = (value) =>
     .replace(/\|/g, "&#124;")
     .replace(/\x60/g, "&#96;")
     .replace(/[\r\n]/g, " ");
-const table = (head, rows) =>
+const table = (head: string[], rows: unknown[][]) =>
   [
     "| " + head.join(" | ") + " |",
     "| " + head.map(() => "---").join(" | ") + " |",

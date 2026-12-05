@@ -4,7 +4,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import {
   declaredWorkspacePatterns,
   workspaceManifestFiles,
-} from "./discovery.js";
+} from "./discovery.ts";
 import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
 /**
