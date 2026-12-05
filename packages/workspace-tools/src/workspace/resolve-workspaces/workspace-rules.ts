@@ -74,8 +74,9 @@ export function batchesFor(packages: ResultPackage[]) {
       p.dependencies.filter((d) => d.publishDependency).map((d) => d.name),
     ]),
   );
-  const levels = dependencyLevels(graph, (name) =>
-    "Workspace publish dependency cycle: " + name,
+  const levels = dependencyLevels(
+    graph,
+    (name) => "Workspace publish dependency cycle: " + name,
   );
   const waves: string[][] = [];
   for (const [name, level] of levels) (waves[level] ??= []).push(name);
