@@ -100,18 +100,18 @@ jobs:
         if: github.repository == 'moyarich/reusable-workflows'
         shell: bash
         run: |
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs workspace-source --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs release-validate --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs browser --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs setup-workspace-tools --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs copy-workflow --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs copy-workflow-choices --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs sync-workflow-choices --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs sync-release-choices --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs sync-release-summary --help
-          npm exec --workspace @moyarich/workspace-tools -- reusable-workflows-cli --help
-          node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs workspace-source --source registry:npm:latest
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs workspace-source --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs release-validate --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs browser --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs setup-workspace-tools --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs copy-workflow --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs copy-workflow-choices --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs sync-workflow-choices --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs sync-release-choices --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs sync-release-summary --help
+          npm exec --workspace @moyarich/workspace-tools -- workspace-tools --help
+          node packages/workspace-tools/dist/bin/workspace-tools.mjs workspace-source --source registry:npm:latest
           npm pack --workspace @moyarich/workspace-tools --dry-run
           node --input-type=module <<'NODE'
           import { readFileSync, existsSync } from 'node:fs';
