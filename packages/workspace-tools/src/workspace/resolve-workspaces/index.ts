@@ -1,41 +1,12 @@
 import type { Manifest } from "./workspace-rules.js";
-import { globRegex } from "./workspace-rules.js";
+import { declaredWorkspacePatterns, workspaceManifestFiles } from "../discovery.js";
 import { resolveWorkspaceManifests } from "./resolve-manifests.js";
-import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 const read = async (file: string): Promise<Manifest> =>
   JSON.parse(await readFile(file, "utf8")) as Manifest;
 const slash = (value: string) => value.split(path.sep).join("/");
-async function manifests(root: string, patterns: string[]) {
-  const found: Array<{ directory: string; absolute: string }> = [];
-  async function walk(dir: string) {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (
-        !entry.isDirectory() ||
-        ["node_modules", ".git", ".publish", "dist"].includes(entry.name)
-      )
-        continue;
-      const full = path.join(dir, entry.name);
-      const relative = slash(path.relative(root, full));
-      if (
-        patterns.some((p) =>
-          globRegex(p.replace(/^\.\//, "").replace(/\/$/, "")).test(relative),
-        )
-      ) {
-        try {
-          await read(path.join(full, "package.json"));
-          found.push({ directory: relative, absolute: full });
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        }
-      }
-      await walk(full);
-    }
-  }
-  await walk(root);
-  return found;
-}
 export async function resolveWorkspaces({
   cwd = process.cwd(),
   packageSelector = "all",
@@ -52,21 +23,13 @@ export async function resolveWorkspaces({
   if (!["caret", "exact", "tilde"].includes(range))
     throw new Error("Invalid range: " + range);
   const root = path.resolve(cwd);
-  const rootPkg = await read(path.join(root, "package.json"));
-  const patterns = Array.isArray(rootPkg.workspaces)
-    ? rootPkg.workspaces
-    : rootPkg.workspaces?.packages;
-  if (!Array.isArray(patterns)) throw new Error("No npm workspaces declared");
-  const dirs = await manifests(
-    root,
-    patterns.filter((p) => !p.startsWith("!")),
-  );
-  const all = await Promise.all(
-    dirs.map(async (item) => ({
-      ...item,
-      pkg: await read(path.join(item.absolute, "package.json")),
-    })),
-  );
+  const patterns = declaredWorkspacePatterns(root);
+  if (!patterns) throw new Error("No npm workspaces declared");
+  const all = await Promise.all(workspaceManifestFiles(root, patterns).map(async (file) => ({
+    directory: slash(path.relative(root, path.dirname(file))),
+    absolute: path.dirname(file),
+    pkg: await read(file),
+  })));
   const { result, graph, batches } = resolveWorkspaceManifests(
     all,
     packageSelector,

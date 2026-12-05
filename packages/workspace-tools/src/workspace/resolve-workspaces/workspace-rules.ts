@@ -33,39 +33,7 @@ export type ResultPackage = {
   absolute: string;
 };
 
-export function globRegex(glob: string) {
-  let pattern = "^";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === "*") {
-      if (glob[i + 1] === "*") {
-        i++;
-        if (glob[i + 1] === "/") {
-          i++;
-          pattern += "(?:.*/)?";
-        } else pattern += ".*";
-      } else pattern += "[^/]*";
-    } else if (c === "?") pattern += "[^/]";
-    else
-      pattern += new Set([
-        ".",
-        "+",
-        "^",
-        "$",
-        "(",
-        ")",
-        "{",
-        "}",
-        "|",
-        "[",
-        "]",
-        "\\",
-      ]).has(c)
-        ? "\\" + c
-        : c;
-  }
-  return new RegExp(pattern + "$");
-}
+export { globRegex } from "../discovery.js";
 
 export function batchesFor(packages: ResultPackage[]) {
   const graph = new Map(

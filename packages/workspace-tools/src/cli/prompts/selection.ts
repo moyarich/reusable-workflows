@@ -1,33 +1,19 @@
 /** Interactive CLI prompting utilities. @module */
-import { readdirSync, existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, relative, sep } from "node:path";
+import { declaredWorkspacePatterns, workspaceManifestFiles } from "../../workspace/discovery.js";
 import { spawnSync } from "node:child_process";
 import { assertInteractive, chooseOne } from "./index.js";
 
-/** Available root and direct-child workspace packages for interactive CLI selection. */
+/** Available root and declared workspace packages for interactive CLI selection. */
 export function packageChoices(
   root = process.cwd(),
 ): { name: string; value: string }[] {
   const choices = [{ name: "Root package (.)", value: "." }];
-  const manifestPath = resolve(root, "package.json");
-  if (existsSync(manifestPath)) {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const patterns: string[] = manifest.workspaces ?? [];
-    for (const pattern of patterns) {
-      if (!pattern.endsWith("/*")) continue;
-      const base = pattern.slice(0, -2),
-        folder = resolve(root, base);
-      if (!existsSync(folder)) continue;
-      for (const entry of readdirSync(folder, { withFileTypes: true })) {
-        const path = resolve(folder, entry.name, "package.json");
-        if (!entry.isDirectory() || !existsSync(path)) continue;
-        const pkg = JSON.parse(readFileSync(path, "utf8"));
-        choices.push({
-          name: `${pkg.name ?? entry.name} (${base}/${entry.name})`,
-          value: `${base}/${entry.name}`,
-        });
-      }
-    }
+  for (const file of workspaceManifestFiles(root, declaredWorkspacePatterns(root) ?? [])) {
+    const directory = relative(root, dirname(file)).split(sep).join("/");
+    const pkg = JSON.parse(readFileSync(file, "utf8"));
+    choices.push({ name: `${pkg.name ?? basename(directory)} (${directory})`, value: directory });
   }
   return choices;
 }
