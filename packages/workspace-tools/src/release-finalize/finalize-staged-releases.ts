@@ -2,7 +2,7 @@ import { selectCanonicalRelease } from "./find-canonical-release.ts";
 import {
   artifactName,
   type ReleaseAsset,
-} from "../../../workspace-tools/src/release-publication/release-artifact.ts";
+} from "../release-publication/release-artifact.ts";
 import {
   readPublication,
   writePublication,
@@ -12,7 +12,7 @@ import {
   type PublicationTarget,
   type ArchiveChecksums,
   type RegistryResult,
-} from "../../../workspace-tools/src/release-publication/publication.ts";
+} from "../release-publication/publication.ts";
 export { readPublication, writePublication, verifyRegistryDist };
 
 export interface GitHubRelease {

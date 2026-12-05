@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { resolveRegistryPolicy } from "../../../workspace-tools/src/release-publication/registry-policy.ts";
+import { resolveRegistryPolicy } from "../release-publication/registry-policy.ts";
 
 export function loadRegistryPolicy(
   defaultPath: string,

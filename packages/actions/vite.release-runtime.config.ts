@@ -27,10 +27,10 @@ export default defineConfig({
     rollupOptions: {
       input: {
         "find-canonical-release": fromPackage(
-          "../cli/src/release-finalize/canonical-release-cli.ts",
+          "../workspace-tools/src/release-finalize/canonical-release-cli.ts",
         ),
         "finalize-staged-releases": fromPackage(
-          "../cli/src/release-finalize/staged-release-cli.ts",
+          "../workspace-tools/src/release-finalize/staged-release-cli.ts",
         ),
         "release-artifact": fromPackage(
           "../workspace-tools/src/release-publication/release-artifact-cli.ts",
@@ -39,7 +39,7 @@ export default defineConfig({
           "../workspace-tools/src/release-publication/npm-publication-check-cli.ts",
         ),
         "registry-policy": fromPackage(
-          "../cli/src/release-finalize/registry-policy-cli.ts",
+          "../workspace-tools/src/release-finalize/registry-policy-cli.ts",
         ),
         "release-drafter-config": fromPackage(
           "../workspace-tools/src/prepare-release/release-drafter-config-cli.ts",

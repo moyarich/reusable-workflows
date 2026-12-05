@@ -1,5 +1,5 @@
 import { findCanonicalRelease } from "../../src/release-finalize/find-canonical-release.ts";
-import { artifactName } from "../../../workspace-tools/src/release-publication/release-artifact.ts";
+import { artifactName } from "../../src/release-publication/release-artifact.ts";
 import { test, expect } from "vitest";
 import {
   backfillRelease,

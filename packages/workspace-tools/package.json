@@ -64,7 +64,8 @@
     "@changesets/config": "4.1.0",
     "@inquirer/prompts": "^8.7.4",
     "semver": "^7.8.5",
-    "commander": "^15.0.0"
+    "commander": "^15.0.0",
+    "yaml": "^2.9.1"
   },
   "exports": {},
   "devDependencies": {

@@ -1,6 +1,6 @@
-import { selectRelease } from "../../../workspace-tools/src/release-publication/release-selection.ts";
-import { readDraftTag } from "../release-draft-sync/identity.ts";
-import { readPublication } from "../../../workspace-tools/src/release-publication/publication.ts";
+import { selectRelease } from "../release-publication/release-selection.ts";
+import { readDraftTag } from "../../../cli/src/release-draft-sync/identity.ts";
+import { readPublication } from "../release-publication/publication.ts";
 
 interface ReleaseCandidate {
   id: number;

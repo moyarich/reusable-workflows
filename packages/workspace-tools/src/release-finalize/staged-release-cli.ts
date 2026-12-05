@@ -10,14 +10,14 @@ import {
   archiveChecksums,
   type ArtifactType,
   type ReleaseAsset,
-} from "../../../workspace-tools/src/release-publication/release-artifact.ts";
+} from "../release-publication/release-artifact.ts";
 import {
   readPublication,
   validatePublication,
   type Publication,
   type PublicationTarget,
-} from "../../../workspace-tools/src/release-publication/publication.ts";
-import { queryPublication } from "../../../workspace-tools/src/release-publication/query-publication.ts";
+} from "../release-publication/publication.ts";
+import { queryPublication } from "../release-publication/query-publication.ts";
 import {
   backfillRelease,
   errorMessage,
