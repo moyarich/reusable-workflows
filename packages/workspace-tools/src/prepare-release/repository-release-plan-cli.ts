@@ -10,17 +10,42 @@ const pages = JSON.parse(readFileSync(releasesFile, "utf8"));
 if (!Array.isArray(pages) || !pages.every(Array.isArray))
   throw Error("Expected paginated GitHub release list");
 const releases = pages.flat();
-if (releases.some(r => !r || typeof r.tag_name !== "string" || typeof r.draft !== "boolean" || typeof r.prerelease !== "boolean"))
+if (
+  releases.some(
+    (r) =>
+      !r ||
+      typeof r.tag_name !== "string" ||
+      typeof r.draft !== "boolean" ||
+      typeof r.prerelease !== "boolean",
+  )
+)
   throw Error("Invalid GitHub release list");
-const result = planRepositoryRelease(process.cwd(), releases, {
-  mode: command === "verify" ? "package-json" : env.MODE || "exact",
-  bump: command === "verify" ? "patch" : env.BUMP || "patch",
-  exact: command === "verify" ? "" : env.VERSION || "",
-  initial: command === "verify" ? "0.1.0" : env.INITIAL || "0.1.0",
-}, command === "prepare");
-const sha = execFileSync("git", ["rev-parse", "HEAD"], {encoding:"utf8"}).trim();
+const result = planRepositoryRelease(
+  process.cwd(),
+  releases,
+  {
+    mode: command === "verify" ? "package-json" : env.MODE || "exact",
+    bump: command === "verify" ? "patch" : env.BUMP || "patch",
+    exact: command === "verify" ? "" : env.VERSION || "",
+    initial: command === "verify" ? "0.1.0" : env.INITIAL || "0.1.0",
+  },
+  command === "prepare",
+);
+const sha = execFileSync("git", ["rev-parse", "HEAD"], {
+  encoding: "utf8",
+}).trim();
 if (env.GITHUB_OUTPUT)
-  appendFileSync(env.GITHUB_OUTPUT, "version=" + result.version + "\ntag=" + result.tag + "\nsha=" + sha + "\n");
+  appendFileSync(
+    env.GITHUB_OUTPUT,
+    "version=" + result.version + "\ntag=" + result.tag + "\nsha=" + sha + "\n",
+  );
 if (env.GITHUB_STEP_SUMMARY)
-  appendFileSync(env.GITHUB_STEP_SUMMARY, "## Repository release target\n\n- Version: " + result.version + "\n- Commit: " + sha + "\n- Publication: GitHub Release only (no npm registry)\n");
+  appendFileSync(
+    env.GITHUB_STEP_SUMMARY,
+    "## Repository release target\n\n- Version: " +
+      result.version +
+      "\n- Commit: " +
+      sha +
+      "\n- Publication: GitHub Release only (no npm registry)\n",
+  );
 console.log(JSON.stringify(result, null, 2));

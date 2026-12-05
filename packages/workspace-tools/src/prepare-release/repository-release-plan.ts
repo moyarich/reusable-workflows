@@ -1,5 +1,8 @@
 import { packageInfo } from "../workspace/workspace.ts";
-import { prepareRepositoryRelease, resolveRepositoryVersion } from "./release-targets.ts";
+import {
+  prepareRepositoryRelease,
+  resolveRepositoryVersion,
+} from "./release-targets.ts";
 
 /** Prepare or verify a repository release using a previously retrieved GitHub release list. */
 export function planRepositoryRelease(
@@ -14,4 +17,3 @@ export function planRepositoryRelease(
   const version = resolveRepositoryVersion(manifest.version, releases, options);
   return prepareRepositoryRelease(root, version, write);
 }
-
