@@ -27,8 +27,7 @@ it("selects changed and unpublished packages but skips unchanged and release-met
     }
     git("add", ".");
     git("commit", "-m", "initial");
-    for (const pkg of candidates.slice(0, 3))
-      git("tag", pkg.name + "@0.1.0");
+    for (const pkg of candidates.slice(0, 3)) git("tag", pkg.name + "@0.1.0");
     writeFileSync(
       join(root, "packages/changed/index.ts"),
       "export const value = 2;\n",
