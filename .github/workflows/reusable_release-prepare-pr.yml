@@ -282,7 +282,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync, existsSync } from "node:fs";
           import { resolve } from "node:path";
-          import { discoverPublishedVersions, pendingDeclaredReleases } from "./.release-tools/packages/workspace-tools/src/prepare-release/publication-state.mjs";
+          import { discoverPublishedVersions, pendingDeclaredReleases } from "./.release-tools/packages/workspace-tools/src/prepare-release/publication-state.ts";
           const dir = process.env.RUNNER_TEMP + "/release-preparation";
           const file = dir + "/manifest.json";
           const manifest = JSON.parse(readFileSync(file, "utf8"));

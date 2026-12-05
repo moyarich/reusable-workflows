@@ -340,28 +340,28 @@
       "import": "./dist/package-lock/package-lock.js"
     },
     "./prepare-release/changesets-engine": {
-      "types": "./dist/prepare-release/changesets-engine.d.mts",
-      "import": "./dist/prepare-release/changesets-engine.mjs"
+      "types": "./dist/prepare-release/changesets-engine.d.ts",
+      "import": "./dist/prepare-release/changesets-engine.js"
     },
     "./prepare-release/git-release-notes": {
-      "types": "./dist/prepare-release/git-release-notes.d.mts",
-      "import": "./dist/prepare-release/git-release-notes.mjs"
+      "types": "./dist/prepare-release/git-release-notes.d.ts",
+      "import": "./dist/prepare-release/git-release-notes.js"
     },
     "./prepare-release/github-release-notes": {
-      "types": "./dist/prepare-release/github-release-notes.d.mts",
-      "import": "./dist/prepare-release/github-release-notes.mjs"
+      "types": "./dist/prepare-release/github-release-notes.d.ts",
+      "import": "./dist/prepare-release/github-release-notes.js"
     },
     "./prepare-release/keep-a-changelog": {
-      "types": "./dist/prepare-release/keep-a-changelog.d.mts",
-      "import": "./dist/prepare-release/keep-a-changelog.mjs"
+      "types": "./dist/prepare-release/keep-a-changelog.d.ts",
+      "import": "./dist/prepare-release/keep-a-changelog.js"
     },
     "./prepare-release/prepare-release": {
       "types": "./dist/prepare-release/prepare-release.d.ts",
       "import": "./dist/prepare-release/prepare-release.js"
     },
     "./prepare-release/publication-state": {
-      "types": "./dist/prepare-release/publication-state.d.mts",
-      "import": "./dist/prepare-release/publication-state.mjs"
+      "types": "./dist/prepare-release/publication-state.d.ts",
+      "import": "./dist/prepare-release/publication-state.js"
     },
     "./prepare-release/release-drafter-config": {
       "types": "./dist/prepare-release/release-drafter-config.d.ts",

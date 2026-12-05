@@ -14,7 +14,10 @@ import { applyReleasePlan } from "@changesets/apply-release-plan";
 import { defaultConfig } from "@changesets/config";
 import semver from "semver";
 
-const config = {
+import type { WorkspacePackage } from "../workspace/workspace.ts";
+import type { PublishedVersions } from "./publication-state.ts";
+
+const config: Parameters<typeof assembleReleasePlan>[2] = {
   ...defaultConfig,
   changelog: false,
   commit: false,
@@ -26,12 +29,31 @@ const config = {
     onlyUpdatePeerDependentsWhenOutOfRange: true,
   },
 };
-const bumpTypes = ["patch", "minor", "major"];
+const bumpTypes = ["patch", "minor", "major"] as const;
+
+/** Stable Changesets planning inputs. */
+export interface ChangesetsPlanOptions {
+  mode: "auto" | "bump";
+  bump?: (typeof bumpTypes)[number];
+  initialVersion?: string;
+  publishedVersions: PublishedVersions;
+  approvedTargets?: Record<string, string>;
+  generateDependencyNotes?: boolean;
+}
+
+/** Read-only plan; updates are applied separately by the caller. */
+export interface ChangesetsPlan {
+  packages: { name: string; directory: string; currentVersion: string; version: string }[];
+  updates: { file: string; content: string }[];
+  pending: string[];
+  dependencyNotes: Record<string, string>;
+}
 
 // The caller supplies verified publication state. No release is inferred from
 // a Git tag alone. Explicit null denotes a verified unpublished package;
 // missing publication state is not equivalent to null. Unsupported inputs fail before any real file changes.
-export async function planChangesetsRelease(root, eligible, selected, options) {
+/** Plan stable workspace releases in a temporary checkout without writing the real workspace. */
+export async function planChangesetsRelease(root: string, eligible: WorkspacePackage[], selected: WorkspacePackage[], options: ChangesetsPlanOptions): Promise<ChangesetsPlan> {
   if (
     !["auto", "bump"].includes(options.mode) ||
     !bumpTypes.includes(options.bump ?? "patch")
@@ -53,11 +75,11 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
   const initial = options.initialVersion ?? "0.1.0";
   if (!semver.valid(initial) || semver.prerelease(initial))
     throw new Error("Invalid initial stable version");
-  const firstTargets = new Map();
+  const firstTargets = new Map<string, string>();
   const scratch = mkdtempSync(resolve(tmpdir(), "workspace-release-plan-"));
   try {
-    const packages = [];
-    const requests = [];
+    const packages: Parameters<typeof assembleReleasePlan>[1]["packages"] = [];
+    const requests: Parameters<typeof assembleReleasePlan>[0] = [];
     for (const pkg of eligible) {
       const { name, version } = pkg.manifest;
       const known = Object.hasOwn(published, name);
@@ -73,7 +95,7 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
             name +
             "; use native for prereleases",
         );
-      if (!first && semver.lt(version, baseline))
+      if (!first && semver.lt(version, baseline!))
         throw new Error("Manifest behind published version: " + name);
       if (first) {
         // A synthetic predecessor is planning-only, never publication metadata.
@@ -87,15 +109,15 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
         if (
           !semver.valid(target) ||
           semver.prerelease(target) ||
-          semver.lt(target, version) ||
+          semver.lt(target!, version) ||
           (selected.some((p) => p.manifest.name === name) &&
             options.mode === "auto" &&
-            semver.lt(target, minimum))
+            semver.lt(target!, minimum!))
         )
           throw new Error("Invalid initial release target: " + name);
         if (!selectedNames.has(name)) baseline = version;
         else {
-          const { major, minor, patch } = semver.parse(target);
+          const { major, minor, patch } = semver.parse(target!)!;
           baseline = patch
             ? major + "." + minor + "." + (patch - 1)
             : minor
@@ -107,7 +129,7 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
             throw new Error(
               "Initial target requires native exact-version path: " + name,
             );
-          firstTargets.set(name, target);
+          firstTargets.set(name, target!);
         }
       }
       const directory = relative(root, resolve(root, pkg.directory));
@@ -125,29 +147,29 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
       // Prevent Changesets from modifying private manifests or the actual checkout.
       packages.push({
         dir,
-        packageJson: { ...packageJson, version: baseline },
+        packageJson: { ...packageJson, version: baseline! },
       });
       if (!selectedNames.has(name)) continue;
       const minimum = first
         ? firstTargets.get(name)
         : semver.inc(
-            baseline,
+            baseline!,
             options.mode === "auto" ? "patch" : (options.bump ?? "patch"),
           );
       const approvedTarget = Object.hasOwn(approved, name)
         ? approved[name]
         : undefined;
       const target =
-        approvedTarget ?? (semver.gt(version, minimum) ? version : minimum);
+        approvedTarget ?? (semver.gt(version, minimum!) ? version : minimum);
       if (
         !semver.valid(target) ||
-        semver.lt(target, version) ||
+        semver.lt(target!, version) ||
         (selected.some((p) => p.manifest.name === name) &&
-          semver.lt(target, minimum))
+          semver.lt(target!, minimum!))
       )
         throw new Error("Invalid or conflicting target: " + name);
       const type = bumpTypes.find(
-        (bump) => semver.inc(baseline, bump) === target,
+        (bump) => semver.inc(baseline!, bump) === target,
       );
       if (!type)
         throw new Error("Target requires native exact-version path: " + name);
@@ -176,7 +198,7 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
       resolve(rootDir, "package.json"),
       JSON.stringify(rootPackage.packageJson) + "\n",
     );
-    const workspace = {
+    const workspace: Parameters<typeof assembleReleasePlan>[1] = {
       rootDir: scratch,
       rootPackage,
       packages,
@@ -199,7 +221,7 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
         "devDependencies",
         "peerDependencies",
         "optionalDependencies",
-      ]) {
+      ] as const) {
         if (!packageJson[field]) continue;
         const ranges = { ...packageJson[field] };
         for (const [name, range] of Object.entries(ranges)) {
@@ -244,7 +266,7 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
     // Dependency-only entries must not roll back an already advanced manifest.
     for (const release of plan.releases) {
       if (release.type === "none") {
-        release.oldVersion = originals.get(release.name).manifest.version;
+        release.oldVersion = originals.get(release.name)!.manifest.version;
         release.newVersion = release.oldVersion;
       }
     }
@@ -274,11 +296,11 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
       };
     }
     await applyReleasePlan(plan, actualWorkspace, applicationConfig);
-    const dependencyNotes = Object.create(null);
+    const dependencyNotes: Record<string, string> = Object.create(null);
     if (options.generateDependencyNotes) {
       for (const release of releases) {
         const pkg = packages.find((p) => p.packageJson.name === release.name);
-        const log = readFileSync(resolve(pkg.dir, "CHANGELOG.md"), "utf8");
+        const log = readFileSync(resolve(pkg!.dir, "CHANGELOG.md"), "utf8");
         const lines = log
           .split("\n")
           .filter((line) => line.startsWith("- Updated "));
@@ -304,12 +326,12 @@ export async function planChangesetsRelease(root, eligible, selected, options) {
         (p) =>
           !planned.has(p.manifest.name) &&
           published[p.manifest.name] !== null &&
-          semver.gt(p.manifest.version, published[p.manifest.name]),
+          semver.gt(p.manifest.version, published[p.manifest.name]!),
       )
       .map((p) => p.manifest.name);
     return {
       packages: releases.map((r) => {
-        const p = originals.get(r.name);
+        const p = originals.get(r.name)!;
         return {
           name: r.name,
           directory: p.directory,

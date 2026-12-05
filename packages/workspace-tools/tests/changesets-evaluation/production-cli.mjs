@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { pendingDeclaredReleases } from "../../src/prepare-release/publication-state.mjs";
+import { pendingDeclaredReleases } from "../../src/prepare-release/publication-state.ts";
 import { execFileSync } from "node:child_process";
 import {
   mkdtempSync,

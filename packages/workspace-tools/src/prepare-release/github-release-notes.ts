@@ -1,11 +1,17 @@
 import { execFileSync } from "node:child_process";
+import type { GitReleaseBaseline, NotesPackage } from "./git-release-notes.ts";
+
+interface GitHubDraft { draft: boolean; tag_name: string; body?: string | null }
+interface GitHubPull { merged_at?: string | null; number: number; title: string; labels?: { name: string }[] }
+interface GitHubFile { filename: string }
 
 // Read-only GitHub sources. Standalone CLI users can supply reviewed notes
 // without GitHub credentials; the reusable workflow supplies GH_TOKEN.
-export function githubReleaseNotes(root, pkg, baseline, source) {
+/** Read draft or merged pull request notes from GitHub; returns empty text without credentials. */
+export function githubReleaseNotes(root: string, pkg: NotesPackage & { version: string }, baseline: GitReleaseBaseline | null | undefined, source: "draft" | "prs"): string {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) return "";
-  const gh = (endpoint) =>
+  const gh = <T>(endpoint: string): T[] =>
     JSON.parse(
       execFileSync("gh", ["api", "--paginate", "--slurp", endpoint], {
         cwd: root,
@@ -23,13 +29,14 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
         prefix + "@v" + pkg.version,
       ]),
     );
-    const drafts = gh("repos/" + repo + "/releases?per_page=100").filter(
+    const drafts = gh<GitHubDraft>("repos/" + repo + "/releases?per_page=100").filter(
       (release) => release.draft && tags.has(release.tag_name),
     );
     if (drafts.length > 1)
       throw new Error("Multiple matching drafts: " + pkg.name);
     return draftNotes(drafts[0]?.body ?? "");
   }
+  if (!baseline) throw new Error("Git baseline required for pull request notes");
   const range = baseline.range;
   const commits = execFileSync(
     "git",
@@ -42,10 +49,10 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
     .trim()
     .split("\n")
     .filter(Boolean);
-  const seen = new Set();
-  const groups = new Map();
+  const seen = new Set<number>();
+  const groups = new Map<string, string[]>();
   for (const sha of commits) {
-    for (const pr of gh(
+    for (const pr of gh<GitHubPull>(
       "repos/" + repo + "/commits/" + sha + "/pulls?per_page=100",
     )) {
       if (!pr.merged_at || seen.has(pr.number)) continue;
@@ -66,7 +73,7 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
         !labels.has("breaking")
       )
         continue;
-      const files = gh(
+      const files = gh<GitHubFile>(
         "repos/" + repo + "/pulls/" + pr.number + "/files?per_page=100",
       );
       const relevant = files.some(({ filename }) => {
@@ -93,7 +100,7 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
             : "Changed";
       if (!groups.has(category)) groups.set(category, []);
       groups
-        .get(category)
+        .get(category)!
         .push(
           "- " +
             pr.title.replace(/[\r\n]+/g, " ").trim() +
@@ -110,8 +117,9 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
 
 // Convert the existing draft's public notes to Keep a Changelog categories,
 // without importing generated-region metadata or installation instructions.
-export function draftNotes(body) {
-  const groups = new Map();
+/** Convert public draft notes to Keep a Changelog categories. */
+export function draftNotes(body: string): string {
+  const groups = new Map<string, string[]>();
   let category = "Changed";
   for (const raw of body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
     const line = raw.trim();
@@ -119,7 +127,7 @@ export function draftNotes(body) {
     if (/^#{2,3} /.test(line)) {
       const heading = line.replace(/^#+\s*/, "").toLowerCase();
       category =
-        {
+        ({
           features: "Added",
           added: "Added",
           "bug fixes": "Fixed",
@@ -127,7 +135,7 @@ export function draftNotes(body) {
           removed: "Removed",
           deprecated: "Deprecated",
           security: "Security",
-        }[heading] ?? "Changed";
+        } as Record<string, string>)[heading] ?? "Changed";
       continue;
     }
     if (
@@ -137,7 +145,7 @@ export function draftNotes(body) {
     )
       continue;
     if (!groups.has(category)) groups.set(category, []);
-    groups.get(category).push("- " + line.replace(/^[-*]\s+/, ""));
+    groups.get(category)!.push("- " + line.replace(/^[-*]\s+/, ""));
   }
   return [...groups]
     .map(
