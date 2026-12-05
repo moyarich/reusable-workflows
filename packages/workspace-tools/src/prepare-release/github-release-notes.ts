@@ -1,14 +1,30 @@
 import { execFileSync } from "node:child_process";
 import type { GitReleaseBaseline, NotesPackage } from "./git-release-notes.ts";
 
-interface GitHubDraft { draft: boolean; tag_name: string; body?: string | null }
-interface GitHubPull { merged_at?: string | null; number: number; title: string; labels?: { name: string }[] }
-interface GitHubFile { filename: string }
+interface GitHubDraft {
+  draft: boolean;
+  tag_name: string;
+  body?: string | null;
+}
+interface GitHubPull {
+  merged_at?: string | null;
+  number: number;
+  title: string;
+  labels?: { name: string }[];
+}
+interface GitHubFile {
+  filename: string;
+}
 
 // Read-only GitHub sources. Standalone CLI users can supply reviewed notes
 // without GitHub credentials; the reusable workflow supplies GH_TOKEN.
 /** Read draft or merged pull request notes from GitHub; returns empty text without credentials. */
-export function githubReleaseNotes(root: string, pkg: NotesPackage & { version: string }, baseline: GitReleaseBaseline | null | undefined, source: "draft" | "prs"): string {
+export function githubReleaseNotes(
+  root: string,
+  pkg: NotesPackage & { version: string },
+  baseline: GitReleaseBaseline | null | undefined,
+  source: "draft" | "prs",
+): string {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) return "";
   const gh = <T>(endpoint: string): T[] =>
@@ -29,14 +45,15 @@ export function githubReleaseNotes(root: string, pkg: NotesPackage & { version: 
         prefix + "@v" + pkg.version,
       ]),
     );
-    const drafts = gh<GitHubDraft>("repos/" + repo + "/releases?per_page=100").filter(
-      (release) => release.draft && tags.has(release.tag_name),
-    );
+    const drafts = gh<GitHubDraft>(
+      "repos/" + repo + "/releases?per_page=100",
+    ).filter((release) => release.draft && tags.has(release.tag_name));
     if (drafts.length > 1)
       throw new Error("Multiple matching drafts: " + pkg.name);
     return draftNotes(drafts[0]?.body ?? "");
   }
-  if (!baseline) throw new Error("Git baseline required for pull request notes");
+  if (!baseline)
+    throw new Error("Git baseline required for pull request notes");
   const range = baseline.range;
   const commits = execFileSync(
     "git",
@@ -127,15 +144,17 @@ export function draftNotes(body: string): string {
     if (/^#{2,3} /.test(line)) {
       const heading = line.replace(/^#+\s*/, "").toLowerCase();
       category =
-        ({
-          features: "Added",
-          added: "Added",
-          "bug fixes": "Fixed",
-          fixed: "Fixed",
-          removed: "Removed",
-          deprecated: "Deprecated",
-          security: "Security",
-        } as Record<string, string>)[heading] ?? "Changed";
+        (
+          {
+            features: "Added",
+            added: "Added",
+            "bug fixes": "Fixed",
+            fixed: "Fixed",
+            removed: "Removed",
+            deprecated: "Deprecated",
+            security: "Security",
+          } as Record<string, string>
+        )[heading] ?? "Changed";
       continue;
     }
     if (

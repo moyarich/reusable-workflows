@@ -1,9 +1,16 @@
 import { execFileSync } from "node:child_process";
 
 /** Package-scoped Git history used for release notes. */
-export interface GitReleaseBaseline { tags: string[]; commit: string | null; range: string }
+export interface GitReleaseBaseline {
+  tags: string[];
+  commit: string | null;
+  range: string;
+}
 /** Identify the package whose notes are requested. */
-export interface NotesPackage { name: string; directory: string }
+export interface NotesPackage {
+  name: string;
+  directory: string;
+}
 
 /** Generate package-scoped notes from the published baseline rather than a newer prepared tag. */
 export function gitReleaseNotes(

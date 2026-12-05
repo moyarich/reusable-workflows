@@ -43,7 +43,12 @@ export interface ChangesetsPlanOptions {
 
 /** Read-only plan; updates are applied separately by the caller. */
 export interface ChangesetsPlan {
-  packages: { name: string; directory: string; currentVersion: string; version: string }[];
+  packages: {
+    name: string;
+    directory: string;
+    currentVersion: string;
+    version: string;
+  }[];
   updates: { file: string; content: string }[];
   pending: string[];
   dependencyNotes: Record<string, string>;
@@ -53,7 +58,12 @@ export interface ChangesetsPlan {
 // a Git tag alone. Explicit null denotes a verified unpublished package;
 // missing publication state is not equivalent to null. Unsupported inputs fail before any real file changes.
 /** Plan stable workspace releases in a temporary checkout without writing the real workspace. */
-export async function planChangesetsRelease(root: string, eligible: WorkspacePackage[], selected: WorkspacePackage[], options: ChangesetsPlanOptions): Promise<ChangesetsPlan> {
+export async function planChangesetsRelease(
+  root: string,
+  eligible: WorkspacePackage[],
+  selected: WorkspacePackage[],
+  options: ChangesetsPlanOptions,
+): Promise<ChangesetsPlan> {
   if (
     !["auto", "bump"].includes(options.mode) ||
     !bumpTypes.includes(options.bump ?? "patch")

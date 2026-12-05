@@ -49,7 +49,11 @@ function notes(body: string) {
 // generatedNotes is extracted from Changesets output by the caller. Explicit
 // categories are supplied by the release request, not inferred from bump type.
 /** Optional GitHub comparison link context. */
-export interface ChangelogLinks { repository: string; tag: string; previousTag?: string }
+export interface ChangelogLinks {
+  repository: string;
+  tag: string;
+  previousTag?: string;
+}
 
 /** Finalize the unreleased section while preserving historical entries. */
 export function finalizeChangelog(
