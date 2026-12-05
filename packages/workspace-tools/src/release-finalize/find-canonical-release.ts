@@ -28,12 +28,12 @@ export function selectCanonicalRelease<T extends ReleaseCandidate>(
   releases: (T | T[])[],
   tag: string,
 ) {
-  return selectRelease(releases.flat() as T[], tag, matchesCanonicalTag);
+  return selectRelease<T>(releases.flat() as T[], tag, matchesCanonicalTag);
 }
 
 export function findCanonicalRelease<T extends ReleaseCandidate>(
   releases: (T | T[])[],
   tag: string,
 ): T | null {
-  return selectCanonicalRelease(releases, tag).release;
+  return selectCanonicalRelease<T>(releases, tag).release;
 }

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { archiveChecksums } from "../release-publication/release-artifact.ts";
 
 import { releaseIdentity } from "../release-identity/release-identity.ts";
 import {
@@ -508,6 +508,7 @@ export function packageArtifactFromFile(
   }
 
   const bytes = readFileSync(resolvedPath);
+  const checksums = archiveChecksums(bytes);
 
   return {
     path: resolvedPath,
@@ -515,8 +516,8 @@ export function packageArtifactFromFile(
     name: pkg.manifest.name,
     version: pkg.manifest.version,
     size: statSync(resolvedPath).size,
-    shasum: createHash("sha1").update(bytes).digest("hex"),
-    integrity: `sha512-${createHash("sha512").update(bytes).digest("base64")}`,
+    shasum: checksums.sha1,
+    integrity: checksums.integrity,
   };
 }
 
