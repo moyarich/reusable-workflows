@@ -6590,7 +6590,16 @@ var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.visitAsync = visit.visitAsync;
 })))();
 var isMapping = (value) => !!value && typeof value === "object" && !Array.isArray(value);
-/** Resolve one registry policy for publication and metadata recovery. */
+/**
+* Merge default and caller registry settings into one publication policy.
+* @param defaults - Default registry configuration.
+* @param overrides - Caller overrides merged by registry alias.
+* @param selection - Registry alias or all enabled registries.
+* @param urlOverride - Optional HTTPS endpoint override for a single-destination policy.
+* @returns Selected targets, all required enabled targets, and installation registry and scope.
+* @throws Error for invalid mappings, aliases, URLs, flags, publish modes, or disabled selections.
+* @remarks Required destinations default to enabled registries unless explicitly marked optional.
+*/
 function resolveRegistryPolicy(defaults, overrides, selection, urlOverride = "") {
 	if (!isMapping(defaults?.registries)) throw Error("Default registries must be a mapping");
 	if (!isMapping(overrides.registries ?? {})) throw Error("Caller registries must be a mapping");

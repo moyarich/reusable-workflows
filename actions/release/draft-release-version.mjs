@@ -30,6 +30,13 @@ function bumpVersion(baseline, bump) {
 	}
 	return import_semver.default.inc(core, bump) ?? "";
 }
+/**
+* Resolve a draft version without modifying manifests or publishing a release.
+* @param options - Persistent and planned versions, selection mode, prior tag, and manifest reader.
+* @returns Resolved semantic version, or an empty string when an automatic draft has no newer prepared version.
+* @throws Error for invalid versions, unsupported modes or bumps, or a missing exact target.
+* @remarks Persistent and planned versions take precedence over explicit version selection.
+*/
 function resolveDraftReleaseVersion(options) {
 	const { persistent, planned, explicit = "", mode, bump = "patch", exact, previousTag = "", prefix = "", initial, readManifest } = options;
 	let version = explicit;

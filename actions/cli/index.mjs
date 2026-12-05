@@ -16759,7 +16759,12 @@ function readVersionedMarker(body) {
 	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
 	return matches.length ? [matches[0][1], matches[0][2]] : null;
 }
-/** Parse the canonical or legacy identity marker from release notes. */
+/**
+* Parse persistent release identity metadata, including legacy markers.
+* @param body - GitHub release notes; defaults to an empty string.
+* @returns Parsed marker, or null when none exists.
+* @throws Error for duplicate markers, unsupported versions, or malformed fields.
+*/
 function parseReleaseMarker(body = "") {
 	const marker = readVersionedMarker(body);
 	if (marker) {
@@ -16770,7 +16775,13 @@ function parseReleaseMarker(body = "") {
 	}
 	return parseLegacy(body);
 }
-/** Validate release identity against expected metadata. */
+/**
+* Check release metadata against the expected canonical identity.
+* @param body - Existing release notes.
+* @param expected - Known package, version, tag, and target fields to compare.
+* @returns Parsed marker, or a format-none result when metadata is absent.
+* @throws Error for mismatched identity or malformed metadata.
+*/
 function validateReleaseMarker(body, expected) {
 	const marker = parseReleaseMarker(body);
 	if (!marker) return { format: "none" };

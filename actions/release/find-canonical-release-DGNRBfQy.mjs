@@ -34,7 +34,12 @@ function readVersionedMarker(body) {
 	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
 	return matches.length ? [matches[0][1], matches[0][2]] : null;
 }
-/** Resolve the tag from a persistent draft, including earlier tag-only markers. */
+/**
+* Read the canonical tag from a version-two draft marker, including earlier tag-only markers.
+* @param body - GitHub release notes containing optional metadata.
+* @returns Tag string, or undefined when no version-two marker is present.
+* @throws Error when markers are duplicated or the tag field is missing or duplicated.
+*/
 function readDraftTag(body) {
 	const marker = readVersionedMarker(body);
 	if (marker?.[0] !== "v2") return;
