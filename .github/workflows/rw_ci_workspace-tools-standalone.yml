@@ -4,17 +4,26 @@ on:
     branches: [main]
     paths:
       - "packages/workspace-tools/**"
+      - "package-lock.json"
       - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   pull_request:
     paths:
       - "packages/workspace-tools/**"
+      - "package-lock.json"
       - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   standalone:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
         with:
@@ -44,7 +53,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/workspace-tools-consumer"
           cd "$RUNNER_TEMP/workspace-tools-consumer"
           npm init -y
-          npm install "$STANDALONE"/*.tgz --no-audit --no-fund
+          npm install "$STANDALONE"/*.tgz --include=optional --no-audit --no-fund
           npm exec -- reusable-workflows-cli --help
           npm exec -- workspace-prepare-release --help
           node --input-type=module -e 'await import("@moyarich/workspace-tools"); await import("@moyarich/workspace-tools/check-jsdoc/check-jsdoc"); console.log("Public API loaded")'
@@ -62,6 +71,22 @@ jobs:
             assert(existsSync(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools" + subpath))));
           }
           NODE
+          # Exercise the installed native parser through both public API and CLI.
+          cat > jsdoc-smoke.ts <<'TS'
+          /** Documented function. */
+          export function greet(name: string): string { return name; }
+          TS
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          import { auditSource } from "@moyarich/workspace-tools/check-jsdoc/check-jsdoc";
+          const report = auditSource(readFileSync("jsdoc-smoke.ts", "utf8"), "jsdoc-smoke.ts");
+          assert.equal(report.total, 1);
+          assert.equal(report.documented, 1);
+          assert.deepEqual(report.missing, []);
+          NODE
+          npm exec -- workspace-check-jsdoc jsdoc-smoke.ts --json > jsdoc-report.json
+          node --input-type=module -e 'import assert from "node:assert/strict"; import { readFileSync } from "node:fs"; const report = JSON.parse(readFileSync("jsdoc-report.json", "utf8")); assert.equal(report.total, 1); assert.equal(report.coverage, 100); assert.deepEqual(report.missing, []);'
           npm install --no-audit --no-fund --save-dev typescript @types/node
           cat > consumer.mts <<'TS'
           import * as root from "@moyarich/workspace-tools";
