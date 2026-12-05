@@ -107,6 +107,8 @@
     "src/release-publication/query-publication.ts",
     "src/release-publication/registry-policy.ts",
     "src/release-publication/release-artifact.ts",
+    "src/release-publication/publication-guards.ts",
+    "src/release-publication/publication-guards-cli.ts",
     "src/release-publication/release-selection.ts",
     "src/release-publication/verify-extension-publication.ts",
     "src/release/release.ts",

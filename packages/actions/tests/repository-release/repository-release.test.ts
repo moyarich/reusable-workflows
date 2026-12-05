@@ -70,8 +70,8 @@ describe("repository release workflow contract", () => {
       expect(guard.env.EXPECTED_DRAFT_BODY).toBe(
         "${{ inputs.expected-draft-body }}",
       );
-      expect(guard.run).toContain("Reviewed draft changed");
-      expect(guard.run).toContain("Release branch advanced");
+      expect(guard.run).toContain("publication-guards.mjs draft");
+      expect(guard.run).toContain("publication-guards.mjs branch");
     }
   });
 

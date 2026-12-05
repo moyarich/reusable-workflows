@@ -310,7 +310,8 @@ jobs:
           TAG_COMMIT="$(git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG^{commit}" || true)"
           TARGET_COMMIT="$(git rev-parse HEAD)"
           if [[ -n "$EXPECTED_BRANCH" ]]; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)" = "$TARGET_COMMIT" || { echo "::error::Release branch advanced after verification"; exit 1; }
+            live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)"
+            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs branch "$TARGET_COMMIT" "$live"
           fi
 
           if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$TARGET_COMMIT" ]; then
@@ -333,7 +334,7 @@ jobs:
           fi
 
           if [[ -n "$EXPECTED_DRAFT_BODY" ]]; then
-            jq -e --arg id "$EXISTING_DRAFT_ID" --arg body "$EXPECTED_DRAFT_BODY" '.draft == true and (.id | tostring) == $id and ((.body // "") | sub("\\s+$"; "")) == ($body | sub("\\s+$"; ""))' <<< "$RELEASE" >/dev/null || { echo "::error::Reviewed draft changed before release"; exit 1; }
+            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs draft <<< "$RELEASE"
           fi
 
           {
@@ -402,10 +403,11 @@ jobs:
           )"
 
           if [[ -n "$EXPECTED_BRANCH" ]]; then
-            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)" = "$(git rev-parse HEAD)" || { echo "::error::Release branch advanced before publication"; exit 1; }
+            live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)"
+            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs branch "$(git rev-parse HEAD)" "$live"
           fi
           if [[ -n "$EXPECTED_DRAFT_BODY" ]]; then
-            jq -e --arg id "$EXISTING_DRAFT_ID" --arg body "$EXPECTED_DRAFT_BODY" '.draft == true and (.id | tostring) == $id and ((.body // "") | sub("\\s+$"; "")) == ($body | sub("\\s+$"; ""))' <<< "$EXISTING" >/dev/null || { echo "::error::Reviewed draft changed before publication"; exit 1; }
+            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs draft <<< "$EXISTING"
           fi
 
           ACTION=skipped
