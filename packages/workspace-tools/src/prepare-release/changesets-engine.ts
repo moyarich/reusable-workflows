@@ -96,7 +96,10 @@ export async function planChangesetsRelease(
       const first = known && published[name] === null;
       let baseline = known ? published[name] : undefined;
       if (
-        (!first && (!semver.valid(baseline) || semver.prerelease(baseline))) ||
+        (!first &&
+          (typeof baseline !== "string" ||
+            !semver.valid(baseline) ||
+            semver.prerelease(baseline))) ||
         !semver.valid(version) ||
         semver.prerelease(version)
       )
@@ -117,6 +120,7 @@ export async function planChangesetsRelease(
               : initial;
         const target = Object.hasOwn(approved, name) ? approved[name] : minimum;
         if (
+          typeof target !== "string" ||
           !semver.valid(target) ||
           semver.prerelease(target) ||
           semver.lt(target!, version) ||
