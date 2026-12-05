@@ -22,7 +22,7 @@ The repository workflow passes `target-scope: repository` and `artifact-type: no
 
 ## Prepare and review
 
-Open a normal review PR updating the root version in `package.json`, the two root version fields in `package-lock.json`, and the matching versioned section of `CHANGELOG.md`. Do not change workspace package versions merely to release workflows.
+Use **Release / Prepare Repository PR** with an exact stable version and an existing reviewed changelog section, or open a normal review PR updating the root version in `package.json`, the two root version fields in `package-lock.json`, and the matching versioned section of `CHANGELOG.md`. Do not change workspace package versions merely to release workflows.
 
 Merge after review and CI. Ensure generated `actions/` output is current, then capture the exact main commit SHA.
 
