@@ -21,13 +21,25 @@ if (object.type !== "commit")
   throw Error("Release tag does not resolve to a commit");
 verifyWorkflowRelease(tag, release, object.sha);
 const changes = readdirSync(directory, { withFileTypes: true })
-  .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+  .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name) && entry.name !== "pin-workflow-callers.yml")
   .map((entry) => {
     const path = join(directory, entry.name);
     const before = readFileSync(path, "utf8");
     return { path, before, after: pinWorkflowReferences(before, tag) };
   })
   .filter((item) => item.before !== item.after);
+// Validate all rewritten references against the exact resolved release tree before writing.
+const tree = gh("repos/" + repo + "/git/trees/" + object.sha + "?recursive=1");
+if (tree.truncated || !Array.isArray(tree.tree)) throw Error("Unable to verify complete release tree");
+const available = new Set<string>(tree.tree.filter((entry: { type: string }) => entry.type === "blob").map((entry: { path: string }) => entry.path));
+for (const item of changes) {
+  for (const match of item.after.matchAll(/^\s*(?:-\s+)?uses:\s*[\x27"]?moyarich\/reusable-workflows\/([^\s@\x27"]+)@([^\s\x27"#]+)/gm)) {
+    if (match[2] !== tag) continue;
+    const path = match[1];
+    if (!available.has(path) && !available.has(path + "/action.yml") && !available.has(path + "/action.yaml"))
+      throw Error("Release " + tag + " is missing referenced workflow or action: " + path);
+  }
+}
 if (mode === "write")
   for (const item of changes) writeFileSync(item.path, item.after);
 console.log(
