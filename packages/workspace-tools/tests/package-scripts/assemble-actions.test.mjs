@@ -30,6 +30,14 @@ function fixture(run) {
       "cli/copy-files-config.schema.json",
       "release-runtime/find-canonical-release.mjs",
       "release-runtime/finalize-staged-releases.mjs",
+      "release-runtime/registry-policy.mjs",
+      "release-runtime/release-artifact.mjs",
+      "release-runtime/check-npm-publication.mjs",
+      "release-runtime/release-drafter-config.mjs",
+      "release-runtime/bulk-publish-plan.mjs",
+      "release-runtime/draft-release-version.mjs",
+      "release-runtime/release-package-selection.mjs",
+      "release-runtime/recover-vsix.mjs",
       "check-dist/index.mjs",
       "resolve-workspaces/index.mjs",
       "schemas/check-dist-config.schema.json",
@@ -37,7 +45,7 @@ function fixture(run) {
     ])
       write("packages/runtime/dist/actions/" + file);
     for (const name of ["release-runtime", "check-dist", "resolve-workspaces"])
-      write("packages/metadata/dist/actions/" + name + "/action.yml");
+      write("packages/metadata/dist/actions/" + name + "/action.yml", "runs:\n  using: composite\n  steps: []\n");
     write("actions/stale.txt", "previous");
     run(root, write);
   } finally {
@@ -69,6 +77,14 @@ test("assembly rejects missing artifacts without replacing existing output", () 
   fixture((root) => {
     rmSync(join(root, "packages/runtime/dist/actions/cli/index.mjs"));
     expect(() => assembleActions(root)).toThrow("Missing action artifact");
+    expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
+  });
+});
+
+test("assembly rejects missing manifest entrypoints", () => {
+  fixture((root, write) => {
+    write("packages/metadata/dist/actions/example/action.yml", "runs:\n  using: node24\n  main: missing.mjs\n");
+    expect(() => assembleActions(root)).toThrow("Missing or unsafe action runtime");
     expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
   });
 });

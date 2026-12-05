@@ -7,8 +7,10 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve, isAbsolute } from "node:path";
+import { parse } from "yaml";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 function collect(source, target) {
@@ -21,6 +23,44 @@ function collect(source, target) {
       if (!entry.isFile() || existsSync(to))
         throw Error("Invalid or duplicate action artifact: " + to);
       cpSync(from, to, { errorOnExist: true, force: false });
+    }
+  }
+}
+
+function validateManifests(root, directory = root) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const file = join(directory, entry.name);
+    if (entry.isDirectory()) {
+      validateManifests(root, file);
+      continue;
+    }
+    if (!["action.yml", "action.yaml"].includes(entry.name)) continue;
+    const manifest = parse(readFileSync(file, "utf8"));
+    const runs = manifest?.runs;
+    if (!runs || typeof runs.using !== "string")
+      throw Error("Invalid action manifest: " + file);
+    function requireArtifact(name) {
+      const target = resolve(dirname(file), name);
+      const rel = relative(root, target);
+      if (isAbsolute(name) || rel === ".." || rel.startsWith("../") ||
+          !existsSync(target) || !statSync(target).isFile())
+        throw Error("Missing or unsafe action runtime: " + name + " in " + file);
+    }
+    if (runs.using.startsWith("node")) {
+      if (typeof runs.main !== "string") throw Error("Missing action main: " + file);
+      for (const key of ["main", "pre", "post"])
+        if (typeof runs[key] === "string") requireArtifact(runs[key]);
+    } else if (runs.using === "composite") {
+      if (!Array.isArray(runs.steps)) throw Error("Missing composite steps: " + file);
+      for (const step of runs.steps) {
+        for (const match of String(step.run ?? "").matchAll(/\$GITHUB_ACTION_PATH\/([\w./-]+\.mjs)/g))
+          requireArtifact(match[1]);
+        for (const value of Object.values(step.env ?? {})) {
+          if (typeof value !== "string") continue;
+          const match = value.match(/^\$\{\{\s*github\.action_path\s*\}\}\/([\w./-]+\.mjs)$/);
+          if (match) requireArtifact(match[1]);
+        }
+      }
     }
   }
 }
@@ -54,6 +94,14 @@ export function assembleActions(root) {
       "release-runtime/action.yml",
       "release-runtime/find-canonical-release.mjs",
       "release-runtime/finalize-staged-releases.mjs",
+      "release-runtime/registry-policy.mjs",
+      "release-runtime/release-artifact.mjs",
+      "release-runtime/check-npm-publication.mjs",
+      "release-runtime/release-drafter-config.mjs",
+      "release-runtime/bulk-publish-plan.mjs",
+      "release-runtime/draft-release-version.mjs",
+      "release-runtime/release-package-selection.mjs",
+      "release-runtime/recover-vsix.mjs",
       "check-dist/action.yml",
       "check-dist/index.mjs",
       "resolve-workspaces/action.yml",
@@ -64,6 +112,7 @@ export function assembleActions(root) {
       if (!existsSync(join(next, file)))
         throw Error("Missing action artifact: " + file);
     }
+    validateManifests(next);
     if (existsSync(output)) renameSync(output, backup);
     try {
       renameSync(next, output);
