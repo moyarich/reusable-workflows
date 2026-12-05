@@ -16,7 +16,10 @@ export function matchesCanonicalTag(
   if (!release.draft) return release.tag_name === tag;
   const body = release.body ?? "";
   const tags = [readPublication(body)?.tag, readDraftTag(body)].filter(Boolean);
-  if ((release.tag_name === tag || tags.includes(tag)) && tags.some((value) => value !== tag))
+  if (
+    (release.tag_name === tag || tags.includes(tag)) &&
+    tags.some((value) => value !== tag)
+  )
     throw Error("Conflicting release identity metadata: " + release.id);
   return release.tag_name === tag || tags.includes(tag);
 }
