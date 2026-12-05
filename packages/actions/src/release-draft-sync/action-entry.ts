@@ -1,5 +1,5 @@
 /** Executable entrypoint for the release draft sync action. */
-import { runAction } from "./index.js";
+import { runAction } from "@moyarich/workspace-tools/release-draft-sync/index";
 
 try {
   runAction();

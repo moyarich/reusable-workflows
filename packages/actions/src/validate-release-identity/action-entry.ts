@@ -1,5 +1,5 @@
 /** Executable entrypoint for release identity validation action. */
-import { runAction } from "./index.js";
+import { runAction } from "@moyarich/workspace-tools/validate-release-identity/index";
 
 try {
   runAction();

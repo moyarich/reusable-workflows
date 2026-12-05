@@ -11,7 +11,7 @@ export default defineConfig({
   ssr: { noExternal: true },
   plugins: [
     runtimeAssets({
-      source: resolve(root, "src/schemas/copy-config.schema.json"),
+      source: resolve(root, "build-input/schemas/copy-config.schema.json"),
       destination: "copy-files-config.schema.json",
     }),
   ],
@@ -22,7 +22,7 @@ export default defineConfig({
     emptyOutDir: true,
     minify: false,
     rollupOptions: {
-      input: resolve(root, "src/bin/cli-entries.ts"),
+      input: resolve(root, "build-input/combined-cli.ts"),
       output: { entryFileNames: "index.mjs", banner: "#!/usr/bin/env node" },
     },
   },
