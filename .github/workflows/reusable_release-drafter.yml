@@ -1076,6 +1076,7 @@ jobs:
           SUMMARY_BRANCH: ${{ inputs.target-branch }}
           SUMMARY_REASON: ${{ steps.prepare-write.outputs.reason }}
           SUMMARY_RESULT: ${{ steps.write.outputs.action || 'not written' }}
+          SUMMARY_JOB_STATUS: ${{ job.status }}
           SUMMARY_DRY_RUN: ${{ inputs.dry-run }}
           SUMMARY_URL: ${{ steps.write.outputs.url }}
         shell: bash
@@ -1083,14 +1084,18 @@ jobs:
           set -euo pipefail
           {
             printf '# Release draft: %s\n\n' "$SUMMARY_TARGET"
-            printf '**Result: %s**' "$SUMMARY_RESULT"
+            if [ "$SUMMARY_JOB_STATUS" != "success" ]; then
+              printf '**Result: %s**' "$SUMMARY_JOB_STATUS"
+            else
+              printf '**Result: %s**' "$SUMMARY_RESULT"
+            fi
             if [ "$SUMMARY_DRY_RUN" = "true" ]; then printf ' · Preview only'; fi
             printf '\n\n'
             if [ -n "$SUMMARY_REASON" ]; then printf 'Reason: %s\n\n' "$SUMMARY_REASON"; fi
             echo '| Version | Previous release | Tag |'
             echo '| --- | --- | --- |'
             printf '| %s | %s | %s |\n' "$SUMMARY_VERSION" "${SUMMARY_PREVIOUS_TAG:-None}" "$SUMMARY_TAG"
-            if [ -n "$SUMMARY_URL" ]; then printf '\n[Open draft](%s)\n' "$SUMMARY_URL"; fi
+            if [ -n "$SUMMARY_URL" ]; then printf '\n[Open release](%s)\n' "$SUMMARY_URL"; fi
             if [ "$SUMMARY_EXPECTED_TAG" != "$SUMMARY_TAG" ] && [ "$SUMMARY_EXPECTED_TAG" != "auto" ]; then
               printf '\nExpected tag: `%s`\n' "$SUMMARY_EXPECTED_TAG"
             fi

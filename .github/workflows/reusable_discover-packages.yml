@@ -159,9 +159,16 @@ jobs:
         shell: bash
         env:
           BIN_DIR: ${{ steps.workspace-tools.outputs.bin-dir }}
+          SCAN_DIRECTORY: ${{ inputs.packages-directory }}
+          DISCOVERY_MODE: ${{ inputs.use-workspaces }}
+          INCLUDE_ROOT: ${{ inputs.include-root-package }}
+          INCLUDE_PRIVATE: ${{ inputs.include-private }}
+          REQUIRE_CONFIG: ${{ inputs.require-publish-config }}
+          REQUIRE_TEST: ${{ inputs.require-test-script }}
+          REQUIRE_BUILD: ${{ inputs.require-build-script }}
         run: |
           set -euo pipefail
-          args=( "--directory=${{ inputs.packages-directory }}" --json )
+          args=( "--directory=$SCAN_DIRECTORY" --json )
           [ "${{ inputs.use-workspaces }}" = "true" ] && args+=(--workspaces)
           [ "${{ inputs.include-root-package }}" = "true" ] && args+=(--include-root-package)
           [ "${{ inputs.include-private }}" = "true" ] && args+=(--include-private)
@@ -174,7 +181,7 @@ jobs:
           matrix="$(jq -cn --argjson packages "$packages" '{include:$packages}')"
           count="$(jq '.included | length' <<<"$report")"
           if [ "${{ inputs.write-summary }}" = "true" ]; then
-          REPORT_JSON="$report" DISCOVERY_MODE="${{ inputs.use-workspaces }}" SCAN_DIRECTORY="${{ inputs.packages-directory }}" INCLUDE_ROOT="${{ inputs.include-root-package }}" INCLUDE_PRIVATE="${{ inputs.include-private }}" REQUIRE_CONFIG="${{ inputs.require-publish-config }}" REQUIRE_TEST="${{ inputs.require-test-script }}" REQUIRE_BUILD="${{ inputs.require-build-script }}" python3 - <<'PY'
+          REPORT_JSON="$report" python3 - <<'PY'
           import html
           import json
           import os
@@ -199,6 +206,8 @@ jobs:
                   (flag("REQUIRE_BUILD") and not pkg.get("hasBuild"), "No build script"),
                   (flag("REQUIRE_TEST") and not pkg.get("hasTest"), "No test script"),
               ) if condition]
+          def config(pkg):
+              return "Yes" if pkg.get("hasPublishConfig") else "—"
           def manifest(pkg):
               return "package.json" if pkg["directory"] == "." else pkg["directory"] + "/package.json"
           mode = "Declared workspaces" if flag("DISCOVERY_MODE") else "Directory: " + cell(os.environ["SCAN_DIRECTORY"])
@@ -206,16 +215,16 @@ jobs:
           rows = [
               "# Package discovery report", "",
               f"**{len(included)} included · {len(filtered)} excluded · {len(packages)} discovered**", "",
-              f"Source: {mode} · Root: {'included' if flag('INCLUDE_ROOT') else 'not requested'} · Private packages: {'allowed' if flag('INCLUDE_PRIVATE') else 'excluded'}",
+              f"Source: {mode} · Root: {'requested' if flag('INCLUDE_ROOT') else 'not requested'} · Private packages: {'allowed' if flag('INCLUDE_PRIVATE') else 'excluded'}",
               "Required: " + (", ".join(filters) or "None"), "",
               f"Static npm eligibility: {sum(bool(p.get('publishable')) for p in packages)} eligible · {sum(bool(p.get('private')) for p in packages)} private. Registry access is not checked.", "",
           ]
           if included:
-              rows += ["## Included packages", "", "| Package | Version | Manifest | Access | Scripts |", "| --- | --- | --- | --- | --- |"]
+              rows += ["## Included packages", "", "| Package | Version | Manifest | Access | Publish config | Scripts |", "| --- | --- | --- | --- | --- | --- |"]
               for pkg in included:
-                  rows.append("| " + " | ".join(map(cell, (pkg["name"], pkg["version"], manifest(pkg), access(pkg), scripts(pkg)))) + " |")
+                  rows.append("| " + " | ".join(map(cell, (pkg["name"], pkg["version"], manifest(pkg), access(pkg), config(pkg), scripts(pkg)))) + " |")
           else:
-              rows += ["**No packages matched.** Check the discovery source and filters below." if filtered else "**No package manifests discovered.** Check the scan directory or declared workspaces."]
+              rows += ["**No packages matched.** Review the exclusion reasons below." if filtered else "**No package manifests discovered.** Check the scan directory or declared workspaces."]
           if filtered:
               rows += ["", "## Excluded packages", "", "| Package | Manifest | Exclusion reason |", "| --- | --- | --- |"]
               for entry in filtered:
