@@ -1,0 +1,50 @@
+name: CI / Workspace Tools standalone
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/workspace-tools/**"
+      - ".github/workflows/ci_workspace-tools-standalone.yml"
+  pull_request:
+    paths:
+      - "packages/workspace-tools/**"
+      - ".github/workflows/ci_workspace-tools-standalone.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Copy only Workspace Tools outside the monorepo
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/standalone-workspace-tools"
+          mkdir -p "$target"
+          cp -R packages/workspace-tools/. "$target/"
+          rm -rf "$target/dist" "$target/node_modules"
+          echo "STANDALONE=$target" >> "$GITHUB_ENV"
+      - name: Build and test independently
+        run: |
+          set -euo pipefail
+          cd "$STANDALONE"
+          npm install --no-audit --no-fund
+          npm run build
+          npm test
+          npm pack
+      - name: Install published artifact in a clean consumer
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-tools-consumer"
+          cd "$RUNNER_TEMP/workspace-tools-consumer"
+          npm init -y
+          npm install "$STANDALONE"/*.tgz --no-audit --no-fund
+          npm exec -- reusable-workflows-cli --help
+          npm exec -- workspace-prepare-release --help
+          node --input-type=module -e 'await import("@moyarich/workspace-tools"); console.log("Public API loaded")'

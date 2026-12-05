@@ -16,6 +16,19 @@ npm install --save-dev @moyarich/workspace-tools
 
 Install `@moyarich/workspace-tools` instead of `@moyarich/reusable-workflows-cli`. The combined executable retains its `reusable-workflows-cli` name; invoke it with `npm exec -- reusable-workflows-cli --help` after installation.
 
+## Standalone development
+
+This directory is an independent Node.js package. Copy it into a separate directory outside the monorepo, then run:
+
+```sh
+npm install
+npm run build
+npm test
+npm pack
+```
+
+No Actions package or root distribution is required for the package build. GitHub Actions bundling belongs to the separate Actions consumer.
+
 ## Commands
 
 | CLI                          | Purpose                                             |
