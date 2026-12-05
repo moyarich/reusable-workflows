@@ -150,7 +150,7 @@ jobs:
     uses: moyarich/reusable-workflows/.github/workflows/reusable_dispatch-input-summary.yml@main
     with:
       parameters-json: ${{ toJSON(inputs) }}
-      exclude-inputs: '["show-input-summary"]'
+      exclude-inputs: '["show-input-summary", "expected-draft-body"]'
       heading: "release · Reusable workflow inputs"
 
   release:
@@ -349,6 +349,15 @@ jobs:
             fi
           } >> "$GITHUB_OUTPUT"
 
+      - name: Validate existing release identity marker
+        if: steps.state.outputs.release-exists != 'true' || steps.state.outputs.release-draft == 'true'
+        uses: ./.github/reusable-workflows-runtime/actions/validate-release-identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          release-tag: ${{ inputs.release-tag }}
+          version: ${{ inputs.version }}
+
       - name: Create immutable tag
         if: ${{ !inputs.dry-run && inputs.create-tag && steps.state.outputs.tag-exists != 'true' }}
         env:
@@ -371,15 +380,6 @@ jobs:
             echo "::error::Release tag does not point to the requested target commit"
             exit 1
           }
-
-      - name: Validate existing release identity marker
-        if: steps.state.outputs.release-exists != 'true' || steps.state.outputs.release-draft == 'true'
-        uses: ./.github/reusable-workflows-runtime/actions/validate-release-identity
-        env:
-          GH_TOKEN: ${{ github.token }}
-        with:
-          release-tag: ${{ inputs.release-tag }}
-          version: ${{ inputs.version }}
 
       - name: Ensure GitHub Release
         id: release
