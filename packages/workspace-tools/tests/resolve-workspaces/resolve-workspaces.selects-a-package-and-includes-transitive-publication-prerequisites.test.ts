@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { resolveWorkspaces } from "../../src/resolve-workspaces/index";
+import { resolveWorkspaces } from "../../src/workspace/resolve-workspaces/index";
 async function fixture() {
   const cwd = await mkdtemp(path.join(os.tmpdir(), "resolve-workspaces-"));
   const put = async (dir, data) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveWorkspaceManifests } from "../../src/resolve-workspaces/resolve-manifests.ts";
+import { resolveWorkspaceManifests } from "../../src/workspace/resolve-workspaces/resolve-manifests.ts";
 
 const workspace = (
   name: string,

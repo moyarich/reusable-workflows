@@ -17,10 +17,7 @@
     "check:pack": "npm run build && npm pack --dry-run",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "test": "vitest run",
-    "test:copy-workflows": "vitest run tests/copy-files-to-another-repository/copy-workflow-generation.",
-    "prebuild": "npm run build:release-marker --workspace @moyarich/workspace-tools",
-    "pretest": "npm run build:release-marker --workspace @moyarich/workspace-tools"
+    "prebuild": "npm run build:release-marker --workspace @moyarich/workspace-tools"
   },
   "dependencies": {
     "ajv": "^8.17.1",

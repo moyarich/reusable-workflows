@@ -1,12 +1,12 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/moyarich/reusable-workflows/main/actions/schemas/check-dist-config.schema.json
 # Distribution targets come directly from the two workspace packages.
-# The private Actions package builds root actions/; CLI publishes packages/cli/dist/.
+# Actions are assembled at the root; Workspace Tools owns the npm distribution.
 packages:
   "packages/actions":
     commitDist: true
     distPath: actions
     buildCommand: npm run build:actions
-  "packages/cli":
+  "packages/workspace-tools":
     commitDist: false
-    distPath: packages/cli/dist
-    buildCommand: npm run build:cli
+    distPath: packages/workspace-tools/dist
+    buildCommand: npm run build:workspace-tools

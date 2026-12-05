@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { globRegex } from "../../src/resolve-workspaces/workspace-rules.ts";
+import { globRegex } from "../../src/workspace/resolve-workspaces/workspace-rules.ts";
 describe("pure workspace matching", () => {
   it("matches workspace glob patterns", () => {
     expect(globRegex("packages/*").test("packages/cli")).toBe(true);

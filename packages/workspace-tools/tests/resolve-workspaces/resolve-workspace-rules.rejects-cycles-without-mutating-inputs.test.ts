@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchesFor } from "../../src/resolve-workspaces/workspace-rules.ts";
+import { batchesFor } from "../../src/workspace/resolve-workspaces/workspace-rules.ts";
 
 describe("pure publish ordering", () => {
   const pkg = (name: string, dependencies: string[] = []) => ({
