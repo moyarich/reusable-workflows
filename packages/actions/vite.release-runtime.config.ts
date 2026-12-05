@@ -27,7 +27,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         "find-canonical-release": fromPackage(
-          "../cli/src/release-finalize/find-canonical-release.ts",
+          "../cli/src/release-finalize/canonical-release-cli.ts",
         ),
         "finalize-staged-releases": fromPackage(
           "../cli/src/release-finalize/staged-release-cli.ts",

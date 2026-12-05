@@ -54,6 +54,7 @@ test("release metadata preserves curated notes and is idempotent", () => {
 test("finalizes only marked drafts with canonical archives and all registries verified", async () => {
   let count = 0;
   const api = {
+    listReleases: async () => [release],
     release: async () => release,
     commit: async () => info.commit,
     archive: async () => ({}),
@@ -104,6 +105,7 @@ test("temporary GitHub draft tags retain canonical publication identity", async 
   const draft = { ...release, tag_name: "opaque-draft-identity" };
   const published = [];
   const api = {
+    listReleases: async () => [draft],
     release: async () => draft,
     tagExists: async (tag) => tag === "v9.9.9",
     commit: async () => info.commit,
@@ -176,6 +178,7 @@ test("pending required registries defer archive download; optional failures do n
   };
   let downloads = 0;
   const api = {
+    listReleases: async () => [marked],
     release: async () => marked,
     commit: async () => info.commit,
     archive: async () => {
@@ -207,6 +210,7 @@ test("reports live registry queries and archive verification before performing t
   const archive = { integrity: "sha512-example" };
   const api = {
     commit: async () => info.commit,
+    listReleases: async () => [release],
     release: async () => release,
     archive: async () => {
       expect(
@@ -331,6 +335,7 @@ test("the scheduled finalizer completes the draft after asynchronous npm approva
       expect(asset.name).toBe(filename);
       return { sha1: checksum };
     },
+    listReleases: async () => [draft],
     release: async () => draft,
     updateBody: async (id, body) => {
       expect(id).toBe(draft.id);
@@ -363,4 +368,46 @@ test("the scheduled finalizer completes the draft after asynchronous npm approva
   expect(await finalizeRelease(draft, api, query, false)).toBe("published");
   expect(publications).toBe(1);
   expect(await finalizeRelease(draft, api, query, false)).toBe("skipped");
+});
+
+test("a published release takes precedence over a marked duplicate draft", async () => {
+  const published = { ...release, id: 99, draft: false };
+  expect(findCanonicalRelease([release, published], info.tag)).toBe(published);
+  expect(
+    await finalizeRelease(
+      release,
+      {
+        listReleases: async () => [release, published],
+        publish: async () => {
+          throw Error("Duplicate must never publish");
+        },
+      },
+      async () => {
+        throw Error("Duplicate must skip before querying registries");
+      },
+      false,
+    ),
+  ).toBe("skipped — canonical release already published");
+});
+
+test("a competing publication found in the final check prevents a second write", async () => {
+  const published = { ...release, id: 99, draft: false };
+  let reads = 0;
+  const status = await finalizeRelease(
+    release,
+    {
+      listReleases: async () =>
+        ++reads === 1 ? [release] : [release, published],
+      commit: async () => info.commit,
+      archive: async () => ({}),
+      release: async () => release,
+      publish: async () => {
+        throw Error("A release already owns the tag");
+      },
+    },
+    async () => true,
+    false,
+  );
+  expect(status).toBe("skipped — canonical release already published");
+  expect(reads).toBe(2);
 });

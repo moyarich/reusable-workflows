@@ -428,9 +428,22 @@ jobs:
     needs: resolve
     if: ${{ needs.resolve.result == 'success' && needs.resolve.outputs.blocked != 'true' }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-record-write-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     steps:
+      - name: Checkout version-matched release runtime
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/release-runtime
+          persist-credentials: false
+          sparse-checkout: actions/release-runtime
+          sparse-checkout-cone-mode: false
       - name: Reset mutable release and remove its canonical tag
         env:
           GH_TOKEN: ${{ github.token }}
@@ -459,6 +472,13 @@ jobs:
           fi
 
           if [ "$IS_DRAFT" = "false" ]; then
+            COMPETING="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
+              jq -c '[.[][] | select(.draft)]' |
+              node .github/release-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG")"
+            if [ -n "$COMPETING" ]; then
+              echo "::error::A matching draft already exists; reset cannot safely recreate this release."
+              exit 1
+            fi
             # GitHub has no direct published -> draft transition. Recreate
             # the mutable release, retaining its title and notes.
             ORIGINAL_NAME="$(jq -r '.name // ""' <<< "$RELEASE")"

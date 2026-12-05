@@ -132,6 +132,10 @@ jobs:
   release:
     name: "job: Release"
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-record-write-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     outputs:
@@ -238,6 +242,15 @@ jobs:
               echo "source=changelog"
             fi
           } >> "$GITHUB_OUTPUT"
+      - name: Checkout version-matched reusable workflow actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          persist-credentials: false
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
       - name: Inspect release state
         id: state
         env:
@@ -264,10 +277,10 @@ jobs:
 
           RELEASE="$(
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty'
+              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
-          if [ -n "$EXISTING_DRAFT_ID" ]; then
+          if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<< "$RELEASE")" = "true" ]; }; then
             jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$RELEASE" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
           fi
 
@@ -307,16 +320,8 @@ jobs:
             exit 1
           }
 
-      - name: Checkout version-matched reusable workflow actions
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .github/reusable-workflows-runtime
-          persist-credentials: false
-          sparse-checkout: actions
-          sparse-checkout-cone-mode: false
       - name: Validate existing release identity marker
+        if: steps.state.outputs.release-exists != 'true' || steps.state.outputs.release-draft == 'true'
         uses: ./.github/reusable-workflows-runtime/actions/validate-release-identity
         env:
           GH_TOKEN: ${{ github.token }}
@@ -339,10 +344,17 @@ jobs:
 
           EXISTING="$(
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty'
+              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
-          if [ -n "$EXISTING_DRAFT_ID" ]; then
+          ACTION=skipped
+          if [ -n "$EXISTING" ] && [ "$(jq -r '.draft' <<< "$EXISTING")" = "false" ]; then
+            RELEASE_ID="$(jq -r '.id' <<< "$EXISTING")"
+            RELEASE_URL="$(jq -r '.html_url' <<< "$EXISTING")"
+            STATUS=published
+            echo "::notice::Release $RELEASE_TAG is already published."
+          elif [ -n "$EXISTING_DRAFT_ID" ]; then
+            ACTION=reused
             jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$EXISTING" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
             RELEASE_ID="$EXISTING_DRAFT_ID"
             if [ "${{ inputs.draft }}" = false ]; then
@@ -354,38 +366,30 @@ jobs:
             STATUS="$(jq -r 'if .draft then "draft" else "published" end' <<< "$UPDATED")"
           elif [ -n "$EXISTING" ]; then
             RELEASE_ID="$(jq -r '.id' <<< "$EXISTING")"
-            if [ "$(jq -r '.draft' <<< "$EXISTING")" != "true" ] && [ "${{ inputs.draft }}" = "true" ]; then
-              # Never revert a published release to an unpublished draft.
-              RELEASE_URL="$(jq -r '.html_url' <<< "$EXISTING")"
-              STATUS="published"
-              echo "::notice::Release $RELEASE_TAG is already published; draft preparation leaves it published."
-            else
-              # GitHub permits title/notes edits on published releases, including immutable ones.
-              # Drafts remain editable; draft=false explicitly finalizes one.
-              # Publishing an approved draft preserves reviewer-maintained notes.
-              # Only seed notes from the changelog when the draft body is empty.
-              BODY="$(cat "$NOTES_FILE")"
-              if [ "$(jq -r '.draft' <<< "$EXISTING")" = "true" ] && [ "${{ inputs.draft }}" = "false" ]; then
-                EXISTING_BODY="$(jq -r '.body // ""' <<< "$EXISTING")"
-                if [ -n "$EXISTING_BODY" ]; then BODY="$EXISTING_BODY"; fi
-              fi
-              gh api \
-                --method PATCH \
-                "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
-                -f tag_name="$RELEASE_TAG" \
-                -f name="$RELEASE_NAME" \
-                -f body="$BODY" \
-                -F draft=${{ inputs.draft }} >/dev/null
+            ACTION=updated
+            if [ "${{ inputs.draft }}" = "false" ]; then ACTION=reused; fi
+            BODY="$(cat "$NOTES_FILE")"
+            if [ "$(jq -r '.draft' <<< "$EXISTING")" = "true" ] && [ "${{ inputs.draft }}" = "false" ]; then
+              EXISTING_BODY="$(jq -r '.body // ""' <<< "$EXISTING")"
+              if [ -n "$EXISTING_BODY" ]; then BODY="$EXISTING_BODY"; fi
+            fi
+            gh api \
+              --method PATCH \
+              "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+              -f tag_name="$RELEASE_TAG" \
+              -f name="$RELEASE_NAME" \
+              -f body="$BODY" \
+              -F draft=${{ inputs.draft }} >/dev/null
 
-              UPDATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
-              RELEASE_URL="$(jq -r '.html_url' <<< "$UPDATED")"
-              if [ "$(jq -r '.draft' <<< "$UPDATED")" = "true" ]; then
-                STATUS="draft"
-              else
-                STATUS="published"
-              fi
+            UPDATED="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
+            RELEASE_URL="$(jq -r '.html_url' <<< "$UPDATED")"
+            if [ "$(jq -r '.draft' <<< "$UPDATED")" = "true" ]; then
+              STATUS="draft"
+            else
+              STATUS="published"
             fi
           else
+            ACTION=created
             # Use the create response directly: list endpoints can lag after a
             # successful release creation, especially during batch releases.
             CREATED="$(
@@ -420,6 +424,7 @@ jobs:
             echo "id=$RELEASE_ID"
             echo "url=$RELEASE_URL"
             echo "status=$STATUS"
+            echo "action=$ACTION"
           } >> "$GITHUB_OUTPUT"
 
 
@@ -449,12 +454,14 @@ jobs:
           CONTENT_SOURCE: ${{ steps.notes.outputs.source || 'unresolved' }}
           RELEASE_URL: ${{ steps.release.outputs.url }}
           RELEASE_STATUS: ${{ steps.release.outputs.status }}
+          RELEASE_ACTION: ${{ steps.release.outputs.action }}
           VALIDATION_OUTCOME: ${{ steps.state.outcome }}
           TAG_CONFLICT: ${{ steps.state.outputs.tag-conflict || 'false' }}
         shell: bash
         run: |
           set -euo pipefail
 
+          printf '\nDraft lifecycle outcome: **%s**. Drafts removed: 0.\n' "${RELEASE_ACTION:-skipped}" >> "$GITHUB_STEP_SUMMARY"
           {
             echo "# GitHub Release"
             echo

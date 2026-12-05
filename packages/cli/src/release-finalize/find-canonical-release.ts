@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { selectRelease } from "../../../workspace-tools/src/release-publication/release-selection.ts";
 import { readDraftTag } from "../release-draft-sync/identity.ts";
 import { readPublication } from "../../../workspace-tools/src/release-publication/publication.ts";
 
@@ -23,25 +22,16 @@ export function matchesCanonicalTag(
   return tags.includes(tag);
 }
 
+export function selectCanonicalRelease<T extends ReleaseCandidate>(
+  releases: (T | T[])[],
+  tag: string,
+) {
+  return selectRelease(releases.flat() as T[], tag, matchesCanonicalTag);
+}
+
 export function findCanonicalRelease<T extends ReleaseCandidate>(
   releases: (T | T[])[],
   tag: string,
 ): T | null {
-  const candidates = releases.flat() as T[];
-  const matches = candidates.filter((release) =>
-    matchesCanonicalTag(release, tag),
-  );
-  if (matches.length > 1) throw Error("Ambiguous release identity: " + tag);
-  return matches[0] ?? null;
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const release = findCanonicalRelease(
-    JSON.parse(readFileSync(0, "utf8")),
-    process.argv[2],
-  );
-  if (release) console.log(JSON.stringify(release));
+  return selectCanonicalRelease(releases, tag).release;
 }

@@ -1,6 +1,24 @@
-import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { t as readPublication } from "./publication-DAB6Yo6R.mjs";
+// ../workspace-tools/src/release-publication/release-selection.ts
+/** Decide which record owns a release identity before any workflow writes it. */
+function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
+	const published = releases.find((release) => !release.draft && release.tag_name === tag);
+	if (published) return {
+		action: "skipped",
+		release: published,
+		reason: "already published"
+	};
+	const drafts = releases.filter((release) => release.draft && matchesDraft(release, tag));
+	if (drafts.length > 1) throw Error("Ambiguous release identity: " + tag);
+	if (drafts.length === 1) return {
+		action: "reused",
+		release: drafts[0]
+	};
+	return {
+		action: "create",
+		release: null
+	};
+}
 // ../cli/src/release-draft-sync/identity.ts
 var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
 function readVersionedMarker(body) {
@@ -25,13 +43,10 @@ function matchesCanonicalTag(release, tag) {
 	if (tags.includes(tag) && tags.some((value) => value !== tag)) throw Error("Conflicting release identity metadata: " + release.id);
 	return tags.includes(tag);
 }
+function selectCanonicalRelease(releases, tag) {
+	return selectRelease(releases.flat(), tag, matchesCanonicalTag);
+}
 function findCanonicalRelease(releases, tag) {
-	const matches = releases.flat().filter((release) => matchesCanonicalTag(release, tag));
-	if (matches.length > 1) throw Error("Ambiguous release identity: " + tag);
-	return matches[0] ?? null;
+	return selectCanonicalRelease(releases, tag).release;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-	const release = findCanonicalRelease(JSON.parse(readFileSync(0, "utf8")), process.argv[2]);
-	if (release) console.log(JSON.stringify(release));
-}
-export { matchesCanonicalTag as n, findCanonicalRelease as t };
+export { selectCanonicalRelease as n, findCanonicalRelease as t };

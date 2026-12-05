@@ -94,3 +94,10 @@ registry and that the registry bytes match the release archive. A staged
 submission remains pending until approval and registry visibility. A
 manual metadata backfill records verified metadata on the draft for a
 subsequent finalizer run.
+
+Release record writers use the same repository-wide concurrency group. The
+workspace-tools selector gives an existing published release precedence,
+reuses a single matching draft by ID, and rejects ambiguous draft matches.
+The finalizer rechecks the selection before publishing. Draft reconciliation
+leaves duplicates in place for review. Explicit cleanup reports verified
+draft removals.

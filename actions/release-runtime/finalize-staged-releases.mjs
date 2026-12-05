@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-HJKoV24i.mjs";
 import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-DAB6Yo6R.mjs";
 import { t as queryNpmField } from "./npm-registry-BJAC00Ul.mjs";
-import { n as matchesCanonicalTag } from "./find-canonical-release-BiTrf5dR.mjs";
+import { n as selectCanonicalRelease } from "./find-canonical-release-7Ts19qY_.mjs";
 import { t as loadRegistryPolicy } from "./registry-policy-cli-CW0s0paJ.mjs";
 // ../workspace-tools/src/release-publication/verify-extension-publication.ts
 async function verifyExtensionPublication(info, target, options = {}) {
@@ -167,6 +167,9 @@ async function verifyReleasePublication(release, info, api, query, report, progr
 async function finalizeRelease(release, api, query, dryRun, report = () => {}, progress = () => {}) {
 	const info = readPublication(release.body);
 	if (!release.draft || !info) return "skipped";
+	const selected = selectCanonicalRelease(await api.listReleases(), info.tag);
+	if (selected.action === "skipped") return "skipped — canonical release already published";
+	if (selected.release?.id !== release.id) throw Error("Canonical draft identity changed");
 	const asset = await verifyReleasePublication(release, info, api, query, report, progress);
 	if (!asset) return "awaiting registry publication";
 	progress("Recheck release identity and canonical tag before publication");
@@ -177,6 +180,9 @@ async function finalizeRelease(release, api, query, dryRun, report = () => {}, p
 	}
 	if (current.id !== release.id || current.tag_name !== release.tag_name || current.name !== release.name || JSON.stringify(readPublication(current.body)) !== JSON.stringify(info) || !current.assets.some((a) => a.id === asset.id && a.digest === asset.digest)) throw Error("Release identity or archive changed");
 	if (await api.commit(info.tag) !== info.commit) throw Error("Canonical tag changed");
+	const latest = selectCanonicalRelease(await api.listReleases(), info.tag);
+	if (latest.action === "skipped") return "skipped — canonical release already published";
+	if (latest.release?.id !== release.id) throw Error("Canonical draft identity changed");
 	if (dryRun) {
 		progress("Dry run: all required checks passed; no release changes made");
 		return "ready (preview)";
@@ -207,9 +213,9 @@ async function recordPendingPublication(release, info, api) {
 	await api.updateBody(release.id, body);
 }
 function assertUniqueDraft(release, releases) {
-	const collisions = releases.filter((other) => other.id !== release.id && matchesCanonicalTag(other, release.tag_name));
-	if (collisions.some((other) => !other.draft)) throw Error("Canonical tag already has a published GitHub release" + (release.assets.length ? "" : "; draft has no attached archives"));
-	if (collisions.length) throw Error("Multiple drafts claim the canonical tag");
+	const selection = selectCanonicalRelease(releases, release.tag_name);
+	if (selection.action === "skipped") throw Error("Canonical tag already has a published GitHub release" + (release.assets.length ? "" : "; draft has no attached archives"));
+	if (selection.release?.id !== release.id) throw Error("Canonical draft identity changed");
 }
 function assetIdentity(assets) {
 	return JSON.stringify(assets.map(({ id, name, digest, size, state }) => [
@@ -434,6 +440,11 @@ async function main() {
 		}
 	}
 	summary("\nDrafts inspected: " + drafts.length + "; staged releases: " + eligible + "; skipped: " + skipped + ".");
+	summary("\nDrafts created: 0");
+	summary("Drafts updated: 0");
+	summary("Drafts reused and published: " + (counts.get("published") ?? 0));
+	summary("Drafts skipped: " + (skipped + (counts.get("skipped — canonical release already published") ?? 0)));
+	summary("Drafts removed: 0");
 	for (const [status, count] of counts) summary("- " + status + ": " + count);
 	if (!eligible && !failed) summary("No staged releases require registry verification.");
 	if (e.RELEASE_ID && !drafts.length) {
