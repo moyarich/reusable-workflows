@@ -1,0 +1,92 @@
+name: Reusable / Pin workflow callers
+
+on:
+  workflow_call:
+    inputs:
+      release-tag:
+        description: Published stable reusable-workflows repository release tag
+        type: string
+        required: true
+      dry-run:
+        description: Preview caller changes without creating a branch or PR
+        type: boolean
+        default: true
+    secrets:
+      workflow-token:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  pin:
+    if: github.repository == 'moyarich/reusable-workflows-callers'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: canonical-workflow-release-pin
+      cancel-in-progress: false
+    steps:
+      - name: Checkout canonical callers
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Checkout version-matched tooling
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .release-tools
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify release and prepare caller pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .release-tools/packages/workspace-tools/src/copy-workflows/workflow-release-pin-cli.ts "$RELEASE_TAG" .github/workflows write | tee "$RUNNER_TEMP/workflow-pin.json"
+          git diff --check
+          {
+            echo '## Canonical workflow pin preview'
+            echo
+            echo 'Verified release and resolved commit:'
+            echo
+            echo '~~~json'
+            cat "$RUNNER_TEMP/workflow-pin.json"
+            echo '~~~'
+            echo
+            echo 'Changed files:'
+            echo '~~~'
+            git diff --stat
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Open caller version review PR
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ secrets.workflow-token || github.token }}
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- .github/workflows; then
+            echo 'No caller changes required.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="release/workflow-pin-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add -- .github/workflows
+          git diff --cached --check
+          git commit -m "chore: pin reusable workflows to $RELEASE_TAG"
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          url="$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --title "chore: pin reusable workflows to $RELEASE_TAG" --body "Review canonical caller references against the verified published repository release. After merging, use the existing caller copier to preview and distribute the changes.")"
+          printf '\nReview PR: %s\n' "$url" >> "$GITHUB_STEP_SUMMARY"

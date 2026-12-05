@@ -1,0 +1,68 @@
+name: Reusable · Prepare repository PR
+on:
+  workflow_call:
+    inputs:
+      version-mode:
+        description: Repository version selection
+        type: string
+        default: exact
+      version-bump:
+        description: Stable semantic version increment
+        type: string
+        default: patch
+      initial-version:
+        description: Initial repository version
+        type: string
+        default: "0.1.0"
+      version:
+        description: Exact stable repository version with reviewed changelog section
+        type: string
+        default: ""
+      dry-run:
+        description: Preview without opening a PR
+        type: boolean
+        default: true
+    secrets:
+      workflow-token:
+        required: false
+permissions: {}
+concurrency:
+  group: prepare-repository-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --include=optional --no-audit --no-fund
+      - name: Prepare repository target
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+          MODE: ${{ inputs.version-mode }}
+          BUMP: ${{ inputs.version-bump }}
+          INITIAL: ${{ inputs.initial-version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
+          node packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts prepare "$RUNNER_TEMP/repository-releases.json"
+          git diff --check
+          git diff --stat
+      - name: Open repository release review PR
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ secrets.workflow-token || github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: node packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts

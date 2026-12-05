@@ -1,139 +1,41 @@
 ---
-title: Repository release draft
-description: How this repository drafts and publishes GitHub Actions releases independently of npm packages.
+title: Repository releases
+description: Version reusable workflows and standalone GitHub Actions independently of npm packages.
 ---
 
-# Repository release draft
+# Repository releases
 
-Reusable Workflows keeps its public reusable workflow separate from this repository's own release orchestration.
+The private root manifest is the repository release version, not an npm publication target. The root changelog describes reusable workflows and standalone Actions. Workspace Tools has its own version, changelog, package-scoped tag and registry lifecycle.
 
-```text
-.github/
-├── release-drafter-template.yml        # Release Drafter config template
-└── workflows/
-    ├── reusable_release-drafter.yml    # public reusable draft implementation
-    └── release-drafter.yml             # repository-local caller for reusable-workflows
-```
+## Release target model
 
-## Repository-local caller
+Target scope identifies what is versioned; artifact type identifies the distributable produced by that target. Publication destinations are a separate concern.
 
-`.github/workflows/release-drafter.yml` is not part of the public reusable API.
+| Target scope | Artifact type | Publication                                        |
+| ------------ | ------------- | -------------------------------------------------- |
+| `repository` | `none`        | GitHub Release and source tag                      |
+| `package`    | `npm`         | GitHub Release and configured npm registries       |
+| `package`    | `vscode`      | GitHub Release and configured extension registries |
+| `package`    | `browser`     | GitHub Release and configured browser stores       |
 
-It owns only repository-specific concerns:
+The repository workflow passes `target-scope: repository` and `artifact-type: none` to the shared release workflow. The shared workflow validates the combination and requires a conventional repository tag. Existing callers may omit these new inputs during migration. The registry publication metadata continues to represent package archives only. Extension targets are explicitly selected by canonical workspace directory and artifact type; private extensions can be released without enabling npm publication. VS Code identity uses publisher and extension name. Browser archive identity uses the package name; built browser manifest validation remains the responsibility of the existing publisher. Root extension releases retain the conventional v-prefix unless an explicit noncolliding prefix is configured.
 
-- the `Reusable Workflows v<version>` release name;
-- the default target branch;
-- repository-level concurrency; and
-- the inputs exposed in the Actions UI.
+## Prepare and review
 
-The repository-local caller delegates draft mechanics to:
+Use **Release / Prepare Repository PR** or **Release / Prepare Files PR** with target scope `repository`, a stable version selection mode (`auto`, `bump`, `package-json`, or `exact`) and an existing reviewed changelog section, or open a normal review PR updating the root version in `package.json`, the two root version fields in `package-lock.json`, and the matching versioned section of `CHANGELOG.md`. Do not change workspace package versions merely to release workflows.
 
-```yaml
-uses: ./.github/workflows/reusable_release-drafter.yml
-```
+Automatic version selection uses published repository releases, excludes package-scoped tags and drafts, and retains an already advanced root version. The preparation workflow does not publish releases.
 
-## Publishing a repository release
+Merge after review and CI. Merging a generated `release/repository-*` preparation PR automatically verifies the exact merge revision and reconciles the root draft, without publishing it. Ensure generated `actions/` output is current, then capture the exact main commit SHA.
 
-The local [Release workflow](../../../.github/workflows/release.yml) supports `auto`, `package-json`, `bump`, and `exact`. `auto` uses the latest **published** stable GitHub Release as its patch baseline; it ignores `package.json` and drafts, and uses the configurable `initial-version` for the first release. `package-json` uses the manifest unchanged and remains the Release workflow's default. `bump` explicitly increments the manifest; `exact` selects a specified version. A non-dry-run release updates `package.json` if the selected version differs, before creating the immutable tag and publishing the GitHub Release. No npm package is published from this repository.
+## Verify, reconcile and publish
 
-## Dry run
+Run [Release / Repository](https://github.com/moyarich/reusable-workflows/actions/workflows/rw_release-repository.yml) on main with that SHA and dry-run enabled. The workflow verifies root identity, rebuilds Actions and checks for drift, runs Actionlint and shared CLI quality checks, and previews the reviewed changelog using the shared release drafter.
 
-The repository-local workflow defaults to `dry-run: true`.
+Run again with dry-run disabled to request publication. The release environment gates the write path; configure required reviewers in repository settings. The shared drafter reconciles the versioned root notes and archives replaced draft notes. The shared release workflow creates the exact version tag at the verified commit and publishes the matching GitHub Release. It never publishes the root npm package.
 
-A dry run resolves the changelog entry, release name, and draft tag name without creating or modifying a GitHub Release.
+Use `@vX.Y.Z` or an exact commit SHA in consumer workflow and Action references. Major alias updates and caller upgrades are separate deliberate operations. A branch advancing during verification or drafting blocks publication; review the new revision and rerun.
 
-## Create or reuse the draft
+## Automatic drafts
 
-To create or reuse the repository draft, run `release-drafter.yml` with `dry-run: false`.
-
-The reusable workflow creates or reuses the matching release draft.
-
-It does not create a Git tag and it does not publish the GitHub Release.
-
-If a matching draft already exists, its release-note body is preserved.
-
-## Release Drafter template
-
-`.github/release-drafter-template.yml` owns the draft-note presentation and categorization rules used by the reusable workflow.
-
-It stays outside `.github/workflows/` because files in that directory are reserved for GitHub Actions workflow definitions.
-
-## First-draft source
-
-For a first release draft, the reusable workflow prefers a matching changelog entry.
-
-If the selected changelog file does not exist, or the requested version has no matching changelog section, it falls back to Git history:
-
-- package drafts use commits scoped to that package directory;
-- repository drafts use repository-wide commits.
-
-This keeps first-draft generation working for packages that have not started maintaining a changelog yet.
-
-## Package layouts
-
-Package drafting uses the repository's root `package.json#workspaces` declarations rather than assuming every package is a direct child of `packages/`.
-
-Supported package locations include:
-
-```text
-repository/
-├── package.json
-├── packages/
-│   ├── foo/package.json
-│   └── bar/package.json
-├── plugins/
-│   └── foo2/package.json
-└── tools/
-    └── group/
-        └── bar2/package.json
-```
-
-For example, workspace declarations may include:
-
-```json
-{
-  "workspaces": ["packages/*", "plugins/*", "tools/*/*"]
-}
-```
-
-The root package can also participate when `include-root-package` is enabled and it satisfies the package filters.
-
-Package-specific changelog lookup and Git-history fallback always use the discovered package directory, regardless of nesting depth.
-
-## Drafting versus releasing
-
-Release Drafter and npm release are separate workflows with different responsibilities.
-
-```text
-reusable_release-drafter.yml  # prepares or updates GitHub Release drafts
-reusable_release-npm.yml      # performs the npm package release lifecycle
-```
-
-`reusable_release-npm.yml` is not deprecated and is not replaced by Release Drafter. Existing callers should continue using it for release operations.
-
-The Release Drafter workflows prepare release-note state only. This repository uses `release.yml` to resolve its version, publish its GitHub Release and immutable `vX.Y.Z` tag, and move the `vX` alias. It **does not publish an npm package**. For npm packages in consuming repositories, `reusable_release-npm.yml` handles package release/version/tag preparation; `reusable_npm-publish.yml` publishes the already-released package to registries and can attach artifacts to the matching GitHub Release. The npm publishing workflow does not create Git tags or new GitHub Releases.
-
-## Persistent draft contract
-
-A release draft is persistent state, not generated output.
-
-When no draft exists, the reusable workflow chooses the first available seed in this order:
-
-1. the matching changelog version;
-2. Release Drafter pull-request history;
-3. scoped Git commit history;
-4. a minimal `Initial release.` body.
-
-Once a draft exists, its body is authoritative. Maintainer-authored text is preserved.
-
-Release Drafter runs in dry-run mode to discover newly merged pull requests. Generated pull-request entries include stable hidden markers such as:
-
-```html
-<!-- moya-release:pr=123 -->
-```
-
-The reconciliation helper appends only entries whose PR marker is not already present. Existing generated entries and manual text are not removed or regenerated.
-
-The draft also records a seed SHA. Release Drafter uses that baseline so pull requests already represented by the initial seed are not replayed on later runs.
-
-For older drafts created before seed metadata existed, the workflow derives a migration baseline from the draft's last update time and then adds the persistent metadata without discarding the existing body.
+`rw_release-draft.yml` maintains the repository draft; `rw_release-drafter-auto.yml` handles workspace targets. Ordinary drafting preserves curated text. The approved preparation merge and explicit repository release paths reconcile the reviewed root changelog instead.

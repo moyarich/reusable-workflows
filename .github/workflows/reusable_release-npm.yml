@@ -772,6 +772,8 @@ jobs:
       contents: write
     uses: $/.github/workflows/reusable_release.yml
     with:
+      target-scope: package
+      artifact-type: npm
       show-input-summary: false
       version: ${{ needs.release-package.outputs.package-version }}
       release-tag: ${{ needs.release-package.outputs.release-tag }}

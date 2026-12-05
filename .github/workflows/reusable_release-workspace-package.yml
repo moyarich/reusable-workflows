@@ -238,6 +238,8 @@ jobs:
       contents: write
     uses: $/.github/workflows/reusable_release.yml
     with:
+      target-scope: package
+      artifact-type: npm
       version: ${{ matrix.version }}
       release-tag: ${{ matrix.releaseTag || format('{0}@{1}', matrix.name, matrix.version) }}
       release-name: ${{ format('{0} v{1}', matrix.name, matrix.version) }}

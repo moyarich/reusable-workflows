@@ -22,6 +22,17 @@ export default defineConfig({
           "src/release/staged-release-cli.ts",
         ),
         "release-artifact": fromPackage("src/release/release-artifact-cli.ts"),
+        "release-target": fromPackage("src/release/release-target-cli.ts"),
+        "extension-registry-policy": fromPackage(
+          "src/release/extension-registry-policy-cli.ts",
+        ),
+        "release-record": fromPackage("src/release/release-record-cli.ts"),
+        "publication-content": fromPackage(
+          "src/release/publication-content-cli.ts",
+        ),
+        "publication-guards": fromPackage(
+          "src/release/publication-guards-cli.ts",
+        ),
         "check-npm-publication": fromPackage(
           "src/release/npm-publication-check-cli.ts",
         ),
