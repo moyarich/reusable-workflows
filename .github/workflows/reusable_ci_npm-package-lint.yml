@@ -94,7 +94,14 @@ jobs:
           NODE
           fi
           npm-pkg-lint-wrapper() {
-            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint --tarball "$1")
+            local archive="$1" location="$2"
+            local config="$GITHUB_WORKSPACE/$location/npm-pkg-lint.config.mjs"
+            local args=(--tarball "$archive")
+            if [[ -f "$config" ]]; then
+              args+=(--config "$config")
+              echo "Using package lint configuration: $location/npm-pkg-lint.config.mjs"
+            fi
+            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint "${args[@]}")
           }
           validate-exports() {
             local manifest="$1"
@@ -348,7 +355,7 @@ jobs:
               continue
             fi
             record "$package" "npm pack" "PASS"
-            check "$package" "npm-pkg-lint" npm-pkg-lint-wrapper "$RUNNER_TEMP/$tarball"
+            check "$package" "npm-pkg-lint" npm-pkg-lint-wrapper "$RUNNER_TEMP/$tarball" "$location"
             echo "::endgroup::"
             echo "::group::Installation smoke tests: $package"
             check "$package" "installation smoke" smoke-install "$RUNNER_TEMP/$tarball" "$package"
