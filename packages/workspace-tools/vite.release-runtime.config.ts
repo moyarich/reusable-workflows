@@ -41,9 +41,7 @@ export default defineConfig({
         "release-package-selection": fromPackage(
           "src/prepare-release/release-package-selection-cli.ts",
         ),
-        "recover-vsix": fromPackage(
-          "src/release-publication/recover-vsix.ts",
-        ),
+        "recover-vsix": fromPackage("src/release-publication/recover-vsix.ts"),
       },
       output: {
         entryFileNames: "[name].mjs",
