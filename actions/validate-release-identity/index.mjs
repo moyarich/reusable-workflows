@@ -1,7 +1,7 @@
 import process$1 from "node:process";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-// ../cli/src/release-draft-sync/identity.ts
+// src/release-identity/release-marker.ts
 var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
 var legacyTarget = /<!--\s*release-draft-sync:target=([^\s>]+)\s*-->/;
 var legacySeed = /<!--\s*release-draft-sync:seed-sha=([^\s>]+)(?:\s+source=([^\s>]+))?\s*-->/;
@@ -44,6 +44,14 @@ function readVersionedMarker(body) {
 	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
 	return matches.length ? [matches[0][1], matches[0][2]] : null;
 }
+/** Resolve the tag from a persistent draft, including earlier tag-only markers. */
+function readDraftTag(body) {
+	const marker = readVersionedMarker(body);
+	if (marker?.[0] !== "v2") return;
+	const fields = marker[1].trim().split("\n").filter((line) => line.startsWith("tag="));
+	if (fields.length !== 1) throw new Error("Invalid release identity metadata");
+	return fields[0].slice(4);
+}
 /** Parse the canonical or legacy identity marker from release notes. */
 function parseReleaseMarker(body = "") {
 	const marker = readVersionedMarker(body);
@@ -71,13 +79,60 @@ function validateReleaseMarker(body, expected) {
 	else if (expected.target && marker.target && marker.target !== expected.target && marker.target !== expected.package) throw new Error("Legacy release target mismatch: " + marker.target);
 	return marker;
 }
-// ../cli/src/validate-release-identity/release-lookup.ts
+// src/release-publication/release-selection.ts
+/** Decide which record owns a release identity before any workflow writes it. */
+function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
+	const published = releases.find((release) => !release.draft && release.tag_name === tag);
+	if (published) return {
+		action: "skipped",
+		release: published,
+		reason: "already published"
+	};
+	const drafts = releases.filter((release) => release.draft && matchesDraft(release, tag));
+	if (drafts.length > 1) throw Error("Ambiguous release identity: " + tag);
+	if (drafts.length === 1) return {
+		action: "reused",
+		release: drafts[0]
+	};
+	return {
+		action: "create",
+		release: null
+	};
+}
+Object.freeze({
+	npm: ".tgz",
+	vscode: ".vsix",
+	browser: ".zip"
+});
+// src/release-publication/publication.ts
+var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
+function readPublication(body = "") {
+	const matches = [...(body ?? "").matchAll(marker)];
+	if (matches.length > 1) throw Error("Duplicate publication metadata");
+	if (!matches.length) return null;
+	return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
+}
+// src/release-finalize/find-canonical-release.ts
+function matchesCanonicalTag(release, tag) {
+	if (!release.draft) return release.tag_name === tag;
+	const body = release.body ?? "";
+	const tags = [readPublication(body)?.tag, readDraftTag(body)].filter(Boolean);
+	if ((release.tag_name === tag || tags.includes(tag)) && tags.some((value) => value !== tag)) throw Error("Conflicting release identity metadata: " + release.id);
+	return release.tag_name === tag || tags.includes(tag);
+}
+function selectCanonicalRelease(releases, tag) {
+	return selectRelease(releases.flat(), tag, matchesCanonicalTag);
+}
+function findCanonicalRelease(releases, tag) {
+	return selectCanonicalRelease(releases, tag).release;
+}
+// src/validate-release-identity/release-lookup.ts
 function findReleaseByTag(raw, tag) {
 	const pages = JSON.parse(raw);
 	if (!Array.isArray(pages)) throw new Error("GitHub releases response must be an array");
-	return pages.flat().find((value) => value !== null && typeof value === "object" && value.tag_name === tag);
+	return findCanonicalRelease(pages.flat().filter((value) => value !== null && typeof value === "object" && Number.isSafeInteger(value.id) && typeof value.tag_name === "string" && typeof value.draft === "boolean" && (value.body === void 0 || value.body === null || typeof value.body === "string")), tag) ?? void 0;
 }
-// ../cli/src/validate-release-identity/index.ts
+// src/validate-release-identity/index.ts
 /** GitHub release identity validation action adapter. */
 var input = (name) => {
 	const key = "INPUT_" + name.toUpperCase();
@@ -109,7 +164,7 @@ function runAction() {
 	console.log("Release " + tag + " metadata format: " + marker.format);
 	if (process$1.env.GITHUB_OUTPUT) appendFileSync(process$1.env.GITHUB_OUTPUT, "format=" + marker.format + "\n");
 }
-// ../cli/src/validate-release-identity/action-entry.ts
+// src/validate-release-identity/action-entry.ts
 /** Executable entrypoint for release identity validation action. */
 try {
 	runAction();

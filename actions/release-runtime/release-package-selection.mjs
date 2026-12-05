@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { t as require_semver } from "./semver-bynGwnWL.mjs";
-// ../workspace-tools/src/prepare-release/release-package-selection.ts
+// src/prepare-release/release-package-selection.ts
 var import_semver = /* @__PURE__ */ __toESM(require_semver(), 1);
 var fields = [
 	"dependencies",
@@ -67,7 +67,7 @@ function selectChangedDraftPackages(root, packages, bump = "patch") {
 	}
 	return packages.filter(({ name }) => selected.has(name));
 }
-// ../workspace-tools/src/prepare-release/release-package-selection-cli.ts
+// src/prepare-release/release-package-selection-cli.ts
 var { PACKAGES_JSON, VERSION_BUMP } = process.env;
 process.stdout.write(JSON.stringify(selectChangedDraftPackages(process.cwd(), JSON.parse(PACKAGES_JSON || "[]"), VERSION_BUMP || "patch")));
 export {};

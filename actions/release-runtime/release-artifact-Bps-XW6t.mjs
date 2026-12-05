@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-// ../workspace-tools/src/release-publication/release-artifact.ts
+// src/release-publication/release-artifact.ts
 function archiveChecksums(bytes) {
 	return {
 		sha1: createHash("sha1").update(bytes).digest("hex"),

@@ -6542,7 +6542,7 @@ var require_public_api = /* @__PURE__ */ __commonJSMin(((exports) => {
 	exports.parseDocument = parseDocument;
 	exports.stringify = stringify;
 }));
-// ../workspace-tools/src/release-publication/registry-policy.ts
+// src/release-publication/registry-policy.ts
 var import_dist = (/* @__PURE__ */ __commonJSMin(((exports) => {
 	var composer = require_composer();
 	var Document = require_Document();
@@ -6638,7 +6638,7 @@ function resolveRegistryPolicy(defaults, overrides, selection, urlOverride = "")
 		installScope: overrides["install-scope"] ?? defaults["install-scope"] ?? ""
 	};
 }
-// ../cli/src/release-finalize/registry-policy-cli.ts
+// src/release-finalize/registry-policy-cli.ts
 function loadRegistryPolicy(defaultPath, overridePath = "", selection = "all", urlOverride = "") {
 	return resolveRegistryPolicy((0, import_dist.parse)(readFileSync(defaultPath, "utf8")), overridePath ? (0, import_dist.parse)(readFileSync(overridePath, "utf8")) : {}, selection, urlOverride);
 }

@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
-// ../workspace-tools/src/release-publication/recover-vsix.ts
+// src/release-publication/recover-vsix.ts
 function vsixUrl(source, name, version, variant = "") {
 	if (!/^[a-z0-9-]+\.[a-z0-9-]+$/i.test(name)) throw Error("Invalid extension identity");
 	if (!/^\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?$/i.test(version)) throw Error("Invalid version");

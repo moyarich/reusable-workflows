@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
-// ../cli/src/verify-workflow-runs/select-run.ts
+// src/verify-workflow-runs/select-run.ts
 function selectRun(runs, { path, sha, branch, event }) {
 	return runs.filter((run) => run.path === path && run.head_sha === sha && run.head_branch === branch && run.event === event).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.run_attempt - b.run_attempt || a.id - b.id).at(-1);
 }
@@ -9,7 +9,7 @@ function validateRun(run, path) {
 	if (run.status !== "completed" || run.conclusion !== "success") throw new Error(`Latest run for ${path} is ${run.status}/${run.conclusion ?? "pending"}`);
 	return run;
 }
-// ../cli/src/verify-workflow-runs/index.ts
+// src/verify-workflow-runs/index.ts
 /** GitHub API and runner output adapter for workflow verification. */
 var REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 var SHA_PATTERN = /^[0-9a-f]{40}$/i;
@@ -81,6 +81,6 @@ async function runVerifyWorkflowRunsAction() {
 		process.exitCode = 1;
 	}
 }
-// ../cli/src/verify-workflow-runs/action-entry.ts
+// src/verify-workflow-runs/action-entry.ts
 await runVerifyWorkflowRunsAction();
 export {};

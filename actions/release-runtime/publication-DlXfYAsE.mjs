@@ -1,5 +1,5 @@
-import { n as artifactName } from "./release-artifact-HJKoV24i.mjs";
-// ../workspace-tools/src/release-publication/publication.ts
+import { n as artifactName } from "./release-artifact-Bps-XW6t.mjs";
+// src/release-publication/publication.ts
 var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
 function readPublication(body = "") {
 	const matches = [...(body ?? "").matchAll(marker)];
