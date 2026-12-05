@@ -42,22 +42,35 @@ function validateManifests(root, directory = root) {
     function requireArtifact(name) {
       const target = resolve(dirname(file), name);
       const rel = relative(root, target);
-      if (isAbsolute(name) || rel === ".." || rel.startsWith("../") ||
-          !existsSync(target) || !statSync(target).isFile())
-        throw Error("Missing or unsafe action runtime: " + name + " in " + file);
+      if (
+        isAbsolute(name) ||
+        rel === ".." ||
+        rel.startsWith("../") ||
+        !existsSync(target) ||
+        !statSync(target).isFile()
+      )
+        throw Error(
+          "Missing or unsafe action runtime: " + name + " in " + file,
+        );
     }
     if (runs.using.startsWith("node")) {
-      if (typeof runs.main !== "string") throw Error("Missing action main: " + file);
+      if (typeof runs.main !== "string")
+        throw Error("Missing action main: " + file);
       for (const key of ["main", "pre", "post"])
         if (typeof runs[key] === "string") requireArtifact(runs[key]);
     } else if (runs.using === "composite") {
-      if (!Array.isArray(runs.steps)) throw Error("Missing composite steps: " + file);
+      if (!Array.isArray(runs.steps))
+        throw Error("Missing composite steps: " + file);
       for (const step of runs.steps) {
-        for (const match of String(step.run ?? "").matchAll(/\$GITHUB_ACTION_PATH\/([\w./-]+\.mjs)/g))
+        for (const match of String(step.run ?? "").matchAll(
+          /\$GITHUB_ACTION_PATH\/([\w./-]+\.mjs)/g,
+        ))
           requireArtifact(match[1]);
         for (const value of Object.values(step.env ?? {})) {
           if (typeof value !== "string") continue;
-          const match = value.match(/^\$\{\{\s*github\.action_path\s*\}\}\/([\w./-]+\.mjs)$/);
+          const match = value.match(
+            /^\$\{\{\s*github\.action_path\s*\}\}\/([\w./-]+\.mjs)$/,
+          );
           if (match) requireArtifact(match[1]);
         }
       }

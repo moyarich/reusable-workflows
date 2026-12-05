@@ -45,7 +45,10 @@ function fixture(run) {
     ])
       write("packages/runtime/dist/actions/" + file);
     for (const name of ["release-runtime", "check-dist", "resolve-workspaces"])
-      write("packages/metadata/dist/actions/" + name + "/action.yml", "runs:\n  using: composite\n  steps: []\n");
+      write(
+        "packages/metadata/dist/actions/" + name + "/action.yml",
+        "runs:\n  using: composite\n  steps: []\n",
+      );
     write("actions/stale.txt", "previous");
     run(root, write);
   } finally {
@@ -83,8 +86,13 @@ test("assembly rejects missing artifacts without replacing existing output", () 
 
 test("assembly rejects missing manifest entrypoints", () => {
   fixture((root, write) => {
-    write("packages/metadata/dist/actions/example/action.yml", "runs:\n  using: node24\n  main: missing.mjs\n");
-    expect(() => assembleActions(root)).toThrow("Missing or unsafe action runtime");
+    write(
+      "packages/metadata/dist/actions/example/action.yml",
+      "runs:\n  using: node24\n  main: missing.mjs\n",
+    );
+    expect(() => assembleActions(root)).toThrow(
+      "Missing or unsafe action runtime",
+    );
     expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
   });
 });
