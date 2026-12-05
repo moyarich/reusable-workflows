@@ -65,20 +65,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: |
-          set -euo pipefail
-          sha="$(git rev-parse HEAD)"
-          live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-          node packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts verify "$sha" "$sha" refs/heads/main "$live"
-          if git diff --quiet; then
-            echo "Repository version already prepared; no PR required." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          branch="release/repository-$GITHUB_RUN_ID"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
-          git add -- package.json package-lock.json
-          git commit -m "release: prepare repository v$VERSION"
-          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
-          gh pr create --base main --head "$branch" --title "release: prepare repository v$VERSION" --body "Repository scope; no package archive or npm publication. Review root version and changelog before dispatching Release / Repository at the verified merge revision."
+        run: node packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts
