@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => {
   return {
     ssr: {
       noExternal: true,
+      external: ["oxc-parser"],
     },
     build: {
       ssr: entry,
@@ -38,7 +39,9 @@ export default defineConfig(({ mode }) => {
       sourcemap: false,
       rollupOptions: {
         external:
-          mode === "workspace-prepare-release" ? [/^@changesets\//] : [],
+          mode === "workspace-prepare-release"
+            ? [/^@changesets\//, "oxc-parser"]
+            : ["oxc-parser"],
         output: {
           entryFileNames: `${mode}.mjs`,
           banner: "#!/usr/bin/env node",
