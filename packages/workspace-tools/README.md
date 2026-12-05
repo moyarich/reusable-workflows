@@ -12,9 +12,9 @@ Node.js 24+ and npm 11+.
 npm install --save-dev @moyarich/workspace-tools
 ```
 
-## Migrating from reusable-workflows-cli
+## Combined automation CLI
 
-Install `@moyarich/workspace-tools` instead of `@moyarich/reusable-workflows-cli`. The combined executable retains its `reusable-workflows-cli` name; invoke it with `npm exec -- reusable-workflows-cli --help` after installation.
+The `@moyarich/workspace-tools` package includes the `reusable-workflows-cli` executable. After installation, run `npm exec -- reusable-workflows-cli --help` to discover its subcommands.
 
 ## Standalone development
 
