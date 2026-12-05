@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
+import { artifactName, type ArtifactType } from "../release-publication/release-artifact.ts";
 import { packageInfo, workspacePackages } from "../workspace/workspace.ts";
 
 /** Release scope is independent of the distributable artifact. */
@@ -15,43 +16,65 @@ export type ReleaseTarget =
     }
   | {
       scope: "package";
-      artifactType: "npm";
+      artifactType: ArtifactType;
       directory: string;
       name: string;
       version: string;
       tag: string;
     };
 
-/** Discover explicitly enabled repository releases and eligible npm packages. */
+/** Explicit artifact selection for an extension package, including private packages. */
+export interface ExtensionReleaseSelection {
+  directory: string;
+  artifactType: "vscode" | "browser";
+  tagPrefix?: string;
+}
+
+/** Discover repository, npm and explicitly configured extension release targets. */
 export function discoverReleaseTargets(
   root: string,
   includeRepository = false,
+  extensions: ExtensionReleaseSelection[] = [],
 ): ReleaseTarget[] {
   const manifest = packageInfo(root, ".");
-  const packages = workspacePackages(root).filter(
-    (p) => p.manifest.private !== true,
-  );
-  if (manifest.manifest.private !== true) packages.unshift(manifest);
-  const targets: ReleaseTarget[] = packages.map(
-    ({ directory, manifest: { name, version } }) => ({
-      scope: "package",
-      artifactType: "npm",
-      directory,
-      name,
-      version,
-      tag: name + "@" + version,
-    }),
-  );
+  const packages = workspacePackages(root);
+  const candidates = [manifest, ...packages];
+  const selected = new Map<string, ExtensionReleaseSelection>();
+  for (const extension of extensions) {
+    if (!["vscode", "browser"].includes(extension.artifactType))
+      throw Error("Unsupported extension artifact type");
+    const pkg = packageInfo(root, extension.directory);
+    if (pkg.directory !== extension.directory || selected.has(pkg.directory))
+      throw Error("Expected unique canonical extension directory");
+    selected.set(pkg.directory, extension);
+  }
+  const targets: ReleaseTarget[] = [];
+  for (const pkg of candidates) {
+    const { name, version, private: isPrivate } = pkg.manifest;
+    const extension = selected.get(pkg.directory);
+    if (!extension && isPrivate === true) continue;
+    const artifactType = extension?.artifactType ?? "npm";
+    let artifactIdentity = name;
+    if (artifactType === "vscode") {
+      const raw = JSON.parse(readFileSync(pkg.file, "utf8"));
+      if (typeof raw.publisher !== "string" || !raw.publisher ||
+          typeof raw.engines?.vscode !== "string" || !raw.engines.vscode || name.startsWith("@"))
+        throw Error("Invalid VS Code extension manifest: " + pkg.directory);
+      artifactIdentity = raw.publisher + "." + name;
+    }
+    if (extension) artifactName({type: artifactType, name: artifactIdentity, version});
+    const prefix = extension?.tagPrefix ?? (extension && pkg.directory === "." ? "v" : name + "@");
+    if (!prefix || /\\s/.test(prefix)) throw Error("Invalid release tag prefix");
+    targets.push({scope: "package", artifactType, directory: pkg.directory, name: artifactIdentity, version, tag: prefix + version});
+  }
   if (includeRepository) {
     const { name, version } = manifest.manifest;
-    targets.unshift({
-      scope: "repository",
-      artifactType: "none",
-      directory: ".",
-      name,
-      version,
-      tag: "v" + version,
-    });
+    targets.unshift({scope: "repository", artifactType: "none", directory: ".", name, version, tag: "v" + version});
+  }
+  const tags = new Set<string>();
+  for (const target of targets) {
+    if (tags.has(target.tag)) throw Error("Ambiguous release tag: " + target.tag);
+    tags.add(target.tag);
   }
   return targets;
 }

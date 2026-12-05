@@ -18,7 +18,7 @@ Target scope identifies what is versioned; artifact type identifies the distribu
 | `package`    | `vscode`      | GitHub Release and configured extension registries |
 | `package`    | `browser`     | GitHub Release and configured browser stores       |
 
-The repository workflow passes `target-scope: repository` and `artifact-type: none` to the shared release workflow. The shared workflow validates the combination and requires a conventional repository tag. Existing callers may omit these new inputs during migration. The registry publication metadata continues to represent package archives only.
+The repository workflow passes `target-scope: repository` and `artifact-type: none` to the shared release workflow. The shared workflow validates the combination and requires a conventional repository tag. Existing callers may omit these new inputs during migration. The registry publication metadata continues to represent package archives only. Extension targets are explicitly selected by canonical workspace directory and artifact type; private extensions can be released without enabling npm publication. VS Code identity uses publisher and extension name. Browser archive identity uses the package name; built browser manifest validation remains the responsibility of the existing publisher. Root extension releases retain the conventional v-prefix unless an explicit noncolliding prefix is configured.
 
 ## Prepare and review
 

@@ -15,6 +15,30 @@ import {
 } from "../../src/prepare-release/release-targets.ts";
 
 describe("repository release targets", () => {
+  it("discovers explicitly selected private extensions without making them npm targets", () => {
+    const root = mkdtempSync(join(tmpdir(), "release-extensions-"));
+    try {
+      mkdirSync(join(root, "packages/editor"), {recursive:true});
+      mkdirSync(join(root, "packages/browser"), {recursive:true});
+      writeFileSync(join(root, "package.json"), JSON.stringify({name:"root",version:"1.0.0",private:true,workspaces:["packages/*"]}));
+      writeFileSync(join(root, "packages/editor/package.json"), JSON.stringify({name:"editor",version:"2.0.0",private:true,publisher:"example",engines:{vscode:"^1.90.0"}}));
+      writeFileSync(join(root, "packages/browser/package.json"), JSON.stringify({name:"browser",version:"3.0.0",private:true}));
+      expect(discoverReleaseTargets(root,true)).toHaveLength(1);
+      expect(discoverReleaseTargets(root,true,[
+        {directory:"packages/editor",artifactType:"vscode"},
+        {directory:"packages/browser",artifactType:"browser"},
+      ]).map(t => [t.scope,t.artifactType,t.name,t.tag])).toEqual([
+        ["repository","none","root","v1.0.0"],
+        ["package","browser","browser","browser@3.0.0"],
+        ["package","vscode","example.editor","editor@2.0.0"],
+      ]);
+      expect(() => discoverReleaseTargets(root,true,[{directory:"packages/browser",artifactType:"vscode"}])).toThrow("Invalid VS Code");
+      expect(() => discoverReleaseTargets(root,true,[{directory:"editor",artifactType:"vscode"}])).toThrow("canonical");
+    } finally {
+      rmSync(root,{recursive:true,force:true});
+    }
+  });
+
   it("uses published repository tags and retains advanced prepared versions", () => {
     const releases = [
       { tag_name: "v1.0.0", draft: false, prerelease: false },
