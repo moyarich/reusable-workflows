@@ -48,6 +48,10 @@ jobs:
   delete-release:
     name: "job: Delete release and tag"
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-record-write-${{ github.repository }}
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: write
     outputs:
@@ -141,19 +145,24 @@ jobs:
             TAG_SHA="$(jq -r '.object.sha' <<< "$REF")"
           fi
 
-          RELEASE="$(
+          MATCHING_RELEASES="$(
             gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-              jq -c --arg tag "$RESOLVED_TAG" '
-                [.[][] | select(.tag_name == $tag)] | first // empty
-              '
+              jq -c --arg tag "$RESOLVED_TAG" '[.[][] | select(.tag_name == $tag)]'
           )"
+          if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
+            echo "::error::Several release records share $RESOLVED_TAG; cleanup requires an unambiguous release."
+            exit 1
+          fi
+          RELEASE="$(jq -c 'first // empty' <<< "$MATCHING_RELEASES")"
 
           RELEASE_EXISTS=false
           RELEASE_ID=""
           RELEASE_ASSETS=0
+          RELEASE_DRAFT=false
           if [ -n "$RELEASE" ]; then
             RELEASE_EXISTS=true
             RELEASE_ID="$(jq -r '.id' <<< "$RELEASE")"
+            RELEASE_DRAFT="$(jq -r '.draft' <<< "$RELEASE")"
             RELEASE_ASSETS="$(jq -r '.assets | length' <<< "$RELEASE")"
           fi
 
@@ -163,6 +172,7 @@ jobs:
             echo "release-exists=$RELEASE_EXISTS"
             echo "release-id=$RELEASE_ID"
             echo "release-assets=$RELEASE_ASSETS"
+            echo "release-draft=$RELEASE_DRAFT"
             echo "sha=$TAG_SHA"
             echo "match-count=$MATCH_COUNT"
           } >> "$GITHUB_OUTPUT"
@@ -254,5 +264,10 @@ jobs:
               echo "| Cleanup verified | **${{ steps.verify.outputs.deleted || 'not needed' }}** |"
             fi
 
+            if [ "${{ steps.resolve.outputs.release-draft }}" = true ] && [ "${{ steps.verify.outputs.deleted }}" = true ]; then
+              echo "| Drafts removed | 1 |"
+            else
+              echo "| Drafts removed | 0 |"
+            fi
             echo "| Result | **${{ job.status }}** |"
           } >> "$GITHUB_STEP_SUMMARY"

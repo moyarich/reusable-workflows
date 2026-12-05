@@ -1,4 +1,4 @@
-import { matchesCanonicalTag } from "./find-canonical-release.ts";
+import { selectCanonicalRelease } from "./find-canonical-release.ts";
 import {
   artifactName,
   type ReleaseAsset,
@@ -51,7 +51,7 @@ interface ReleaseAPI {
 }
 type FinalizeAPI = Pick<
   ReleaseAPI,
-  "commit" | "tagExists" | "archive" | "release" | "publish"
+  "commit" | "tagExists" | "archive" | "release" | "publish" | "listReleases"
 >;
 type BackfillAPI = Pick<
   ReleaseAPI,
@@ -212,6 +212,11 @@ export async function finalizeRelease(
 ) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
+  const selected = selectCanonicalRelease(await api.listReleases(), info.tag);
+  if (selected.action === "skipped")
+    return "skipped — canonical release already published";
+  if (selected.release?.id !== release.id)
+    throw Error("Canonical draft identity changed");
   const asset = await verifyReleasePublication(
     release,
     info,
@@ -238,6 +243,11 @@ export async function finalizeRelease(
     throw Error("Release identity or archive changed");
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
+  const latest = selectCanonicalRelease(await api.listReleases(), info.tag);
+  if (latest.action === "skipped")
+    return "skipped — canonical release already published";
+  if (latest.release?.id !== release.id)
+    throw Error("Canonical draft identity changed");
   if (dryRun) {
     progress("Dry run: all required checks passed; no release changes made");
     return "ready (preview)";
@@ -290,16 +300,14 @@ export async function recordPendingPublication(
 }
 
 function assertUniqueDraft(release: GitHubRelease, releases: GitHubRelease[]) {
-  const collisions = releases.filter(
-    (other) =>
-      other.id !== release.id && matchesCanonicalTag(other, release.tag_name),
-  );
-  if (collisions.some((other) => !other.draft))
+  const selection = selectCanonicalRelease(releases, release.tag_name);
+  if (selection.action === "skipped")
     throw Error(
       "Canonical tag already has a published GitHub release" +
         (release.assets.length ? "" : "; draft has no attached archives"),
     );
-  if (collisions.length) throw Error("Multiple drafts claim the canonical tag");
+  if (selection.release?.id !== release.id)
+    throw Error("Canonical draft identity changed");
 }
 
 function assetIdentity(assets: ReleaseAsset[]) {

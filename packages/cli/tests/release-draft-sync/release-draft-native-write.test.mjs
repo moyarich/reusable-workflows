@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   cpSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   writeFileSync,
@@ -64,6 +65,7 @@ function prepare(releases, existingId = "", notes = body) {
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
     writeFileSync(join(root, "body.md"), notes);
+    writeFileSync(join(root, "output"), "");
     const result = spawnSync(
       process.execPath,
       ["--input-type=module", "-e", script],
@@ -85,8 +87,10 @@ function prepare(releases, existingId = "", notes = body) {
     );
     return {
       result,
+      outputs: readFileSync(join(root, "output"), "utf8"),
       config:
-        result.status === 0
+        result.status === 0 &&
+        existsSync(join(root, ".github/release-drafter-write.json"))
           ? JSON.parse(
               readFileSync(
                 join(root, ".github/release-drafter-write.json"),
@@ -101,15 +105,16 @@ function prepare(releases, existingId = "", notes = body) {
 }
 
 describe("native exact-tag draft writes", () => {
-  it("delegates mutations to the native action and respects caller dry-run", () => {
-    expect(script).toBeTruthy();
+  it("keeps native rendering in preview and writes by the selected draft ID", () => {
     const write = workflow
       .split("id: write-native")[1]
-      ?.split("- name: Verify native result")[0];
-    expect(write).toContain("release-drafter/release-drafter@v7.11.0");
-    expect(write).toContain("publish: false");
-    expect(write).toContain("dry-run: ${{ inputs.dry-run }}");
-    expect(workflow).not.toMatch(/gh api\s+--method\s+(POST|PATCH)/);
+      ?.split("- name: Verify release result")[0];
+    expect(write).toContain("!inputs.dry-run");
+    expect(write).toContain('gh api --method PATCH "$endpoint/$EXISTING_ID"');
+    expect(write).toContain('gh api --method POST "$endpoint"');
+    expect(write.indexOf('[[ -z "$canonical" ]]')).toBeLessThan(
+      write.indexOf("--method POST"),
+    );
   });
 
   it("allows an exact draft alongside unrelated versions", () => {
@@ -127,9 +132,19 @@ describe("native exact-tag draft writes", () => {
     expect(restored).toBe(body.trimEnd());
   });
 
-  it("refuses published tags, duplicates and ambiguous prefix candidates", () => {
+  it("skips published versions even when several draft records claim the same tag", () => {
+    const { result, outputs, config } = prepare([
+      { ...draft(1, tag), draft: false },
+      draft(2, tag),
+      draft(3, tag),
+    ]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(outputs).toContain("reason=already published");
+    expect(config).toBeUndefined();
+  });
+
+  it("refuses duplicate drafts and ambiguous prefix candidates", () => {
     for (const releases of [
-      [{ ...draft(1, tag), draft: false }],
       [draft(1, tag), draft(2, tag)],
       [draft(1, tag + "0")],
     ]) {

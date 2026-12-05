@@ -8,3 +8,5 @@ paths:
       - 'property "workflow_(repository|sha|ref)" is not defined'
       - '^reusable workflow call "\$/'
       - '^specifying action "\$/'
+      # GitHub supports queue: max. Actionlint 1.7.12 still predates the key.
+      - '^unexpected key "queue" for "concurrency" section\. expected one of "cancel-in-progress", "group"$'

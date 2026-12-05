@@ -371,6 +371,15 @@ export async function main() {
       skipped +
       ".",
   );
+  summary("\nDrafts created: 0");
+  summary("Drafts updated: 0");
+  summary("Drafts reused and published: " + (counts.get("published") ?? 0));
+  summary(
+    "Drafts skipped: " +
+      (skipped +
+        (counts.get("skipped — canonical release already published") ?? 0)),
+  );
+  summary("Drafts removed: 0");
   for (const [status, count] of counts) summary("- " + status + ": " + count);
   if (!eligible && !failed)
     summary("No staged releases require registry verification.");
