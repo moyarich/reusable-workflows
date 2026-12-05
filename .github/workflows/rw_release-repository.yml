@@ -140,6 +140,8 @@ jobs:
     uses: ./.github/workflows/reusable_release.yml
     with:
       show-input-summary: false
+      target-scope: repository
+      artifact-type: none
       version: ${{ needs.verify.outputs.version }}
       release-tag: ${{ needs.verify.outputs.tag }}
       release-name: Reusable Workflows v${{ needs.verify.outputs.version }}
