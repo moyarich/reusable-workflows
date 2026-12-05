@@ -6,8 +6,6 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
-- **Simplified module exports (breaking):** import modules using their compiled feature paths instead of short aliases. Use `schemas/copy-config.schema.json` for the copy configuration schema and npm executables for CLI usage.
-
 ### Added
 
 - Include the combined `reusable-workflows-cli` command, repository synchronization, browser publishing and schema validation APIs previously distributed in `@moyarich/reusable-workflows-cli`.
@@ -22,14 +20,23 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [0.2.2]
 
-### Package and documentation
+### Upgrade notes
 
-- **npm workspace monorepo** — Distribute the CLI from `packages/workspace-tools` while maintaining the package's commands and dedicated documentation.
-- **Package-focused release notes** — Keep the published CLI changelog and README focused on installable command-line capabilities rather than repository workflow maintenance.
+- Workspace Tools requires Node.js 24.11.0 or later.
+- Replace short module import aliases with feature paths, such as `@moyarich/workspace-tools/workspace/discovery`. Update copy configuration schema imports to `@moyarich/workspace-tools/schemas/copy-config.schema.json`.
 
-### Maintenance
+### Added
 
-- **Updated workflow integration** — Align repository release and publication callers with the shared reusable workflow contracts.
+- Use `workspace-check-jsdoc` to audit JSDoc coverage in TypeScript and TSX. The command reports missing documentation with file locations and identifies files it cannot parse.
+
+### Changed
+
+- Install the CLI and its documentation from `@moyarich/workspace-tools`, now maintained in the reusable-workflows npm workspace.
+
+### Fixed
+
+- Validate npm release archives and package browser extensions on Windows, macOS, and Linux without installing external archive utilities or Python.
+- Reject npm companion ZIPs containing unexpected or duplicate entries, and verify their contents against the npm tarball.
 
 ## [0.2.1]
 
