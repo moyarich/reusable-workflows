@@ -103,7 +103,9 @@ export function auditSource(source: string, file: string): JsDocReport {
     preserveParens: false,
   });
   if (ast.errors.length)
-    throw new Error(`Cannot parse ${file}: ${ast.errors.map((error) => error.message).join("; ")}`);
+    throw new Error(
+      `Cannot parse ${file}: ${ast.errors.map((error) => error.message).join("; ")}`,
+    );
   const comments = ast.comments.filter(
     /** Accept JSDoc block comments, not ordinary block or line comments. */
     (comment) => source.slice(comment.start, comment.start + 3) === "/**",
@@ -155,7 +157,11 @@ export function auditSource(source: string, file: string): JsDocReport {
   function visit(node: AstNode, ancestors: AstNode[]): void {
     if (functionTypes.has(node.type)) {
       const parent = ancestors.at(-1);
-      const location = parent && ["MethodDefinition", "TSAbstractMethodDefinition"].includes(parent.type) ? parent : node;
+      const location =
+        parent &&
+        ["MethodDefinition", "TSAbstractMethodDefinition"].includes(parent.type)
+          ? parent
+          : node;
       const prefix = source.slice(0, location.start ?? 0);
       const lines = prefix.split(/\r\n|[\n\r\u2028\u2029]/);
       report.total++;
