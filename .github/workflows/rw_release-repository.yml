@@ -1,8 +1,10 @@
 name: Release / Repository
 
-run-name: Repository release · ${{ inputs.checkout-sha }} · ${{ inputs.dry-run && 'preview' || 'publish' }}
+run-name: Repository release · ${{ github.sha }} · ${{ inputs.dry-run && 'preview' || 'publish' }}
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       checkout-sha:
@@ -21,7 +23,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      sha: ${{ steps.route.outputs.sha }}
+    steps:
+      - id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_SHA: ${{ inputs.checkout-sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "sha=$REQUESTED_SHA" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for delay in 0 2 5 10; do
+            sleep "$delay"
+            matches="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" | jq -c --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '[.[][] | select(.merged_at != null and .merge_commit_sha == $sha and .base.ref == "main" and .head.repo.full_name == $repo and (.head.ref | startswith("release/repository-")))]')"
+            if [[ "$(jq length <<< "$matches")" != 0 ]]; then break; fi
+          done
+          [[ "$(jq length <<< "$matches")" -le 1 ]]
+          if [[ "$(jq length <<< "$matches")" == 1 ]]; then
+            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
   verify:
+    needs: route
+    if: ${{ needs.route.outputs.sha != '' }}
     name: Verify repository release target
     runs-on: ubuntu-latest
     permissions:
@@ -33,7 +65,7 @@ jobs:
     steps:
       - name: Require reviewed main revision
         env:
-          EXPECTED_SHA: ${{ inputs.checkout-sha }}
+          EXPECTED_SHA: ${{ needs.route.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -43,7 +75,7 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$EXPECTED_SHA"
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.checkout-sha }}
+          ref: ${{ needs.route.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Resolve root release identity
@@ -99,7 +131,7 @@ jobs:
   approve:
     name: Approve repository release
     needs: [verify, actionlint, quality]
-    if: ${{ !inputs.dry-run }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry-run }}
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -114,7 +146,7 @@ jobs:
   draft:
     name: Reconcile reviewed root changelog
     needs: [verify, actionlint, quality, approve]
-    if: ${{ always() && needs.verify.result == 'success' && needs.actionlint.result == 'success' && needs.quality.result == 'success' && (inputs.dry-run || needs.approve.result == 'success') }}
+    if: ${{ always() && needs.verify.result == 'success' && needs.actionlint.result == 'success' && needs.quality.result == 'success' && (github.event_name == 'push' || inputs.dry-run || needs.approve.result == 'success') }}
     permissions:
       contents: write
       pull-requests: read
@@ -129,12 +161,12 @@ jobs:
       changelog-path: CHANGELOG.md
       approved-changelog: true
       approved-sha: ${{ needs.verify.outputs.sha }}
-      dry-run: ${{ inputs.dry-run }}
+      dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
 
   publish:
     name: Publish verified repository release
     needs: [verify, draft]
-    if: ${{ !inputs.dry-run && needs.draft.result == 'success' && (needs.draft.outputs.draft-action == 'created' || needs.draft.outputs.draft-action == 'updated') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry-run && needs.draft.result == 'success' && (needs.draft.outputs.draft-action == 'created' || needs.draft.outputs.draft-action == 'updated') }}
     permissions:
       contents: write
     uses: ./.github/workflows/reusable_release.yml

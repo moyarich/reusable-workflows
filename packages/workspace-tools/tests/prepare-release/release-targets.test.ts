@@ -11,9 +11,22 @@ import { join } from "node:path";
 import {
   discoverReleaseTargets,
   prepareRepositoryRelease,
+  resolveRepositoryVersion,
 } from "../../src/prepare-release/release-targets.ts";
 
 describe("repository release targets", () => {
+  it("uses published repository tags and retains advanced prepared versions", () => {
+    const releases = [
+      {tag_name:"v1.0.0",draft:false,prerelease:false},
+      {tag_name:"v9.0.0",draft:true,prerelease:false},
+      {tag_name:"lib@8.0.0",draft:false,prerelease:false},
+    ];
+    const options = {mode:"auto",bump:"minor",exact:"",initial:"0.1.0"};
+    expect(resolveRepositoryVersion("1.0.0",releases,options)).toBe("1.1.0");
+    expect(resolveRepositoryVersion("1.2.0",releases,options)).toBe("1.2.0");
+    expect(() => resolveRepositoryVersion("1.0.0",releases,{...options,mode:"exact",exact:"1.0.0"})).toThrow();
+  });
+
   it("keeps private repository versioning independent of npm eligibility", () => {
     const root = mkdtempSync(join(tmpdir(), "release-targets-"));
     try {

@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       target-scope:
-        description: Release scope; repository uses exact version and reviewed root changelog
+        description: Release scope; repository uses stable version selection and reviewed root changelog
         type: choice
         options: [package, repository]
         default: package
@@ -125,8 +125,8 @@ jobs:
       FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
     steps:
       - run: |
-          if [[ "$MODE" != exact || "$BASE" != main || "$PACKAGE" != all || "$CHANGELOG" != false || "$FROM_GIT" != false || "$OUTPUT" != file || -n "$STATE" || "$FORCE_PR" != false ]]; then
-            echo "::error::Repository preparation requires exact mode, main, default package selection and no package-specific options."
+          if [[ "$BASE" != main || "$PACKAGE" != all || "$CHANGELOG" != false || "$FROM_GIT" != false || "$OUTPUT" != file || -n "$STATE" || "$FORCE_PR" != false ]]; then
+            echo "::error::Repository preparation requires main, default package selection and no package-specific options."
             exit 1
           fi
 
@@ -139,6 +139,9 @@ jobs:
     uses: ./.github/workflows/reusable_release-prepare-repository-pr.yml
     with:
       version: ${{ inputs.exact-version }}
+      version-mode: ${{ inputs.version-mode }}
+      version-bump: ${{ inputs.version-bump }}
+      initial-version: ${{ inputs.initial-version }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}

@@ -114,3 +114,40 @@ export function prepareRepositoryRelease(
     changedFiles,
   };
 }
+
+/** Resolve a stable repository version using published repository tags only. */
+export function resolveRepositoryVersion(
+  current: string,
+  releases: { tag_name: string; draft: boolean; prerelease: boolean }[],
+  options: { mode: string; bump: string; exact: string; initial: string },
+): string {
+  const stable = (value: string) =>
+    semver.valid(value) === value && !semver.prerelease(value);
+  if (!stable(current) || !stable(options.initial))
+    throw Error("Invalid stable repository version");
+  if (!["patch", "minor", "major"].includes(options.bump))
+    throw Error("Repository preparation supports stable bumps only");
+  const published = releases
+    .filter(r => !r.draft && !r.prerelease && /^v[0-9]/.test(r.tag_name))
+    .map(r => r.tag_name.slice(1))
+    .filter(stable)
+    .sort(semver.compare)
+    .at(-1);
+  let version: string;
+  switch (options.mode) {
+    case "exact": version = options.exact; break;
+    case "package-json": version = current; break;
+    case "auto":
+      version = published
+        ? (semver.gt(current, published) ? current : semver.inc(published, options.bump as "patch" | "minor" | "major")!)
+        : (semver.gt(current, options.initial) ? current : options.initial);
+      break;
+    case "bump":
+      version = semver.inc(published && semver.gt(published, current) ? published : current, options.bump as "patch" | "minor" | "major")!;
+      break;
+    default: throw Error("Unsupported repository version mode");
+  }
+  if (!stable(version) || semver.lt(version, current) || (published && !semver.gt(version, published)))
+    throw Error("Repository version must be stable, unpublished and not move backward");
+  return version;
+}
