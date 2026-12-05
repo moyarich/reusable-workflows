@@ -282,7 +282,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
           sparse-checkout: |
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Download canonical VSIX
@@ -304,9 +304,9 @@ jobs:
           manifest="${DIRECTORY%/}/package.json"
           manifest="${manifest#./}"
           git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION" '(.publisher+"."+ .name)==$name and .version==$version' >/dev/null
-          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release-runtime/release-artifact.mjs"
+          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release/release-artifact.mjs"
           filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release-runtime/find-canonical-release.mjs "$TAG")"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release/find-canonical-release.mjs "$TAG")"
           asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
           digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
           mkdir -p "$RUNNER_TEMP/canonical-extension"
@@ -468,7 +468,7 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-          sparse-checkout: actions/release-runtime
+          sparse-checkout: actions/release
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
@@ -485,7 +485,7 @@ jobs:
           REQUIRED_TARGETS: ${{ needs.extension.outputs.required-targets-json }}
         run: |
           export TARGETS="$(jq -c '[.[] | {alias,url,query}]' <<< "$REQUIRED_TARGETS")"
-          node actions/release-runtime/finalize-staged-releases.mjs mark
+          node actions/release/finalize-staged-releases.mjs mark
   finalize:
     needs: [extension, record-publication]
     if: ${{ needs.record-publication.result == 'success' }}

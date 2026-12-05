@@ -82,7 +82,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
           sparse-checkout: |
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve and reuse canonical artifact
@@ -99,9 +99,9 @@ jobs:
           else
             name="$(jq -er .name "$manifest")"
           fi
-          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release-runtime/release-artifact.mjs"
+          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release/release-artifact.mjs"
           filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release-runtime/find-canonical-release.mjs "$TAG")"
+          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release/find-canonical-release.mjs "$TAG")"
           id="$(jq -er .id <<< "$release")"
           mkdir -p "$RUNNER_TEMP/canonical-extension"
           file="$RUNNER_TEMP/canonical-extension/$filename"
@@ -164,7 +164,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          digest="$(node .github/artifact-runtime/actions/release-runtime/release-artifact.mjs verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
+          digest="$(node .github/artifact-runtime/actions/release/release-artifact.mjs verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
           if [ "$DRY_RUN" != true ] && [ "$REUSE" != true ]; then
             release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
             jq -e --arg tag "$TAG" '.tag_name==$tag and .draft==true and (.immutable!=true) and ((.body // "")|contains("<!-- release-publication:v1 ")|not)' <<< "$release" >/dev/null

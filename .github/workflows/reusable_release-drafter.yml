@@ -332,7 +332,7 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
           node --input-type=module <<'NODE'
-          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release-runtime/finalize-staged-releases.mjs";
+          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
           import { readFileSync, appendFileSync } from "node:fs";
           import { join } from "node:path";
           const e = process.env;
@@ -509,7 +509,7 @@ jobs:
           INITIAL: ${{ inputs.initial-version }}
         shell: bash
         run: |
-          node .github/reusable-workflows-runtime/actions/release-runtime/draft-release-version.mjs
+          node .github/reusable-workflows-runtime/actions/release/draft-release-version.mjs
 
       - name: Generate Release Drafter config
         id: config
@@ -520,7 +520,7 @@ jobs:
           GENERATED=".github/release-drafter-generated.yml"
 
           RUNTIME=.github/reusable-workflows-runtime
-          node "$RUNTIME/actions/release-runtime/release-drafter-config.mjs" \
+          node "$RUNTIME/actions/release/release-drafter-config.mjs" \
             "$RUNTIME/.github/release-drafter-template.yml" "$GENERATED"
 
           echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
@@ -557,7 +557,7 @@ jobs:
           fi
           EXPECTED_TAG="$NATIVE_TAG"
           RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          CANONICAL="$(node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
+          CANONICAL="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
           EXISTING="$(jq -c 'select(.draft == true)' <<< "$CANONICAL")"
 
           EXISTING_BODY_FILE="$RUNNER_TEMP/existing-release-body.md"
@@ -860,8 +860,8 @@ jobs:
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
           node --input-type=module <<'NODE'
-          import { selectCanonicalRelease } from "./.github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs";
-          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release-runtime/finalize-staged-releases.mjs";
+          import { selectCanonicalRelease } from "./.github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs";
+          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
           import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
           import { execFileSync } from "node:child_process";
           const e = process.env;
@@ -998,7 +998,7 @@ jobs:
         run: |
           set -euo pipefail
           endpoint="repos/$GH_REPO/releases"
-          canonical="$(gh api --paginate --slurp "$endpoint?per_page=100" | node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG")"
+          canonical="$(gh api --paginate --slurp "$endpoint?per_page=100" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
           if [[ -n "$EXISTING_ID" ]]; then
             jq -e --arg id "$EXISTING_ID" '.draft == true and (.id | tostring) == $id' <<< "$canonical" >/dev/null
             release="$(jq -n --arg name "$RELEASE_NAME" --rawfile body "$BODY_FILE" '{name:$name,body:$body}' |
