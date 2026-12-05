@@ -5,7 +5,15 @@ description: Use the workspace release, publish, dependency, and package-lock CL
 
 # Workspace tooling
 
-Workspace Tools provides the CLI implementation used by the reusable workflows in this monorepo.
+Workspace Tools is a standalone Node.js package providing reusable TypeScript APIs and the CLI implementation used by this monorepo's workflows. Use Node.js 24 or later.
+
+Install a published version in your project:
+
+```sh
+npm install @moyarich/workspace-tools
+```
+
+Run commands with `npm exec --` or import a supported feature module from your own Node.js code. See the [programmatic API](../05-programmatic-api/page.mdx) for examples.
 
 The CLI surface includes:
 
@@ -19,6 +27,9 @@ workspace-prepare-release
 workspace-publish
 sim-version-resolver
 issue-dependency-tree
+workspace-approved-release
+workspace-check-jsdoc
+reusable-workflows-cli
 ```
 
 The commands are built into `packages/workspace-tools/dist/bin/` and published independently as `@moyarich/workspace-tools`. Reusable workflows default to the version-matched monorepo source; the setup action lives under `actions/setup-workspace-tools`.

@@ -1,208 +1,88 @@
 ---
 title: Repository structure
-description: How docs, examples, scripts, workflows, and the playground are organized in Reusable Workflows.
+description: How documentation, standalone packages, workflows and generated action bundles are organized.
 ---
 
 # Repository structure
 
-Reusable Workflows follows the same content ownership boundary used by Console and MoyaForge:
+Reusable Workflows is an npm workspace monorepo with independently owned tooling, GitHub Actions adapters and a documentation playground.
 
 ```text
 apps/
-└── playground/   # presentation app
-
-docs/             # authoritative documentation
-
-examples/         # authoritative copyable callers
-
-src/
-├── actions/
-│   ├── discover-packages.ts
-│   ├── issue-dependency-tree.ts
-│   └── release-draft-sync.ts
-├── discover-packages/
-│   ├── discover-packages.ts
-│   └── discover-packages-cli.ts
-├── issue-dependency-tree/
-│   ├── issue-dependency-tree.ts
-│   ├── issue-dependency-tree-cli.ts
-│   └── github.ts
-├── release-draft-sync/
-│   └── release-draft-sync.ts
-├── dependency-check/
-│   ├── dependency-check.ts
-│   └── dependency-check-cli.ts
-├── package-lock/
-│   ├── package-lock.ts
-│   └── package-lock-cli.ts
-├── publish/
-│   ├── publish.ts
-│   └── publish-cli.ts
-├── release/
-│   ├── release.ts
-│   └── release-cli.ts
-├── release-identity/
-│   ├── release-identity.ts
-│   └── release-identity-cli.ts
-└── workspace/
-    └── workspace.ts
-
-tests/            # mirrors source capability directories
-
-actions/
-├── discover-packages/
-│   └── action.yml
-├── issue-dependency-tree/
-│   └── action.yml
-└── release-draft-sync/
-    └── action.yml
-
-dist/
-├── actions/
-│   ├── discover-packages/
-│   │   └── index.mjs
-│   ├── issue-dependency-tree/
-│   │   └── index.mjs
-│   └── release-draft-sync/
-│       └── index.mjs
-└── bin/
-
-scripts/          # repository tooling that is not an action runtime
-
-.github/
-└── workflows/
-    ├── ci.yml
-    ├── pages.yml
-    ├── release-draft.yml
-    ├── release.yml
-    ├── publish.yml
-    ├── self-heal.yml
-    └── reusable_*.yml
+  playground/                 # React/Vite documentation renderer
+docs/                        # workflow documentation
+examples/                    # copyable workflow callers
+packages/
+  workspace-tools/
+    src/                     # reusable TypeScript features and CLI entry points
+    tests/
+    docs/
+    examples/
+    dist/                    # generated npm library and executable bundles
+  actions/
+    src/                     # GitHub Actions adapters
+    actions/                 # authored action manifests and static assets
+    tests/
+    dist/                    # generated action distribution
+actions/                     # assembled, committed GitHub Actions distribution
+scripts/                     # repository build and assembly tooling
+tests/                       # repository-level tests
+.github/workflows/           # reusable workflows and local CI callers
 ```
 
 ## Content ownership
 
-`docs/` is the authoritative documentation source.
+The playground consumes four content collections: repository documentation, workflow examples, Workspace Tools documentation and Workspace Tools examples. Keep the original content in `docs/`, `examples/`, `packages/workspace-tools/docs/` and `packages/workspace-tools/examples/`. Navigation and search are generated from these sources by the playground's MDX registry.
 
-`examples/` contains authoritative, copyable examples. Examples are organized as first-class content rather than mirroring a consumer repository's `.github/workflows/` path.
+Examples describe the consumer's intended workflow without duplicating its physical repository structure.
 
-`apps/playground/` is presentation only. It may consume documentation and examples from outside its own directory, but it must not duplicate or become the authoritative source for that content.
+## Package boundaries
 
-The playground currently imports `examples/*/workflow.yml` directly as raw source.
+Workspace Tools is independently buildable and publishable as `@moyarich/workspace-tools`. Reusable implementations belong in its feature directories. Its TypeScript module build emits JavaScript and declarations; executable CLI bundles are generated under `packages/workspace-tools/dist/bin/`.
 
-## Workflow, action, and source boundaries
-
-`.github/workflows/reusable_*.yml` is the supported cross-repository workflow API. The concise `check-dist.yml`, `ci.yml`, `pages.yml`, `release-draft.yml`, `release.yml`, `publish.yml`, and `self-heal.yml` files are repository-local entry workflows.
-
-Standalone JavaScript actions expose reusable executable behavior beneath the workflow layer. GitHub Action adapters live under `src/actions/*.ts`, reusable feature implementations live under `src/<feature>/`, Vite auto-discovers the action entrypoints and writes committed runtimes to `dist/actions/<action>/`. Public Action manifests live under `actions/<action>/action.yml`.
-
-For example:
+The Actions package consumes Workspace Tools through its public package imports. It owns Action adapters, manifests and Vite bundling configuration. It must not create a second implementation of the same release or publication logic.
 
 ```text
-src/actions/<action>.ts
-        ↓ imports
-src/<action>/<action>.ts
-        ↓ vite build
-dist/actions/<action>/index.mjs
-        ↑
-actions/<action>/action.yml
+packages/workspace-tools/src/<feature>/
+  → public npm package exports
+  → packages/actions/src/<action>/action-entry.ts
+  → packages/actions/dist/actions/
+  → scripts/assemble-actions.mjs
+  → actions/<action>/
 ```
 
-The committed `dist/` output lets repository-local workflows use the exact action implementation at the running commit and lets external consumers pin released refs. CI rebuilds action bundles and fails when the committed runtime is stale.
+The root `actions/` directory is a committed distribution, not the authoritative TypeScript implementation. Release-specific bundled utilities live under `actions/release/`. Nested package and application build outputs are generated separately.
 
-`scripts/*` remains for repository tooling that is not the runtime implementation of a standalone action.
+## Consumer-facing surfaces
 
-## Why examples are not nested under .github/workflows
+| Surface | Consumer access |
+| --- | --- |
+| Reusable workflow | `moyarich/reusable-workflows/.github/workflows/reusable_<name>.yml@<ref>` |
+| GitHub Action | `moyarich/reusable-workflows/actions/<action>@<ref>` |
+| npm executable | Install `@moyarich/workspace-tools` and run its commands |
+| Node.js library | Import supported feature subpaths from `@moyarich/workspace-tools` |
 
-The example tree describes examples, not the physical repository layout a consumer must use. A workflow example can still explain that its destination in a consuming repository is `.github/workflows/<name>.yml` without encoding that destination path into the source tree itself.
+Reusable workflows are orchestration entry points and are not distributed in the npm package. GitHub Actions use the committed bundles corresponding to the selected Git revision. npm consumers use the package's exports and bin maps instead.
 
-This keeps the repository structure consistent with Console and MoyaForge while preserving copyable workflow content.
+## Development and verification
 
-## Dependency boundary
-
-Reusable Workflows is upstream automation infrastructure. The playground must not require MoyaForge in order to build or run, because MoyaForge may itself consume automation from this repository.
-
-## Action tests
-
-Action source is tested with Vitest under `tests/<action>/`. Keep behavioral tests against the feature-named implementation file and GitHub Actions environment/file adapter tests against `action.ts`.
+From the repository root:
 
 ```sh
-npm run test:actions
+npm install
+npm run build:workspace-tools
+npm run build:actions
+npm test
+npm run check:actions
+npm run build:playground
 ```
 
-The Vite bundle is generated separately with `npm run build:actions`; CI then verifies the committed `dist/` output matches that build.
+The root action build compiles Workspace Tools first, then builds the Actions package and assembles the root distribution. CI verifies the generated output and tests the Workspace Tools package independently.
 
-## JavaScript action convention
+Place feature tests in Workspace Tools and Action adapter or distribution tests in the Actions package. Do not introduce dependencies on the root Actions distribution into the standalone Workspace Tools package.
 
-Use the same boundary for every standalone JavaScript action:
+## Workflow convention
 
-- `<feature>.ts` contains reusable program logic and does not depend on GitHub Actions environment variables.
-- `src/actions/<action>.ts` adapts GitHub Action inputs, outputs, summaries, and files to the feature implementation.
-- `tests/<action>/` contains Vitest coverage for feature behavior; Action adapter tests import the matching `src/actions/<action>.ts` entrypoint.
-- Vite bundles every action entry point into committed `dist/actions/<action>/index.mjs`.
-- `actions/<action>/action.yml` exposes the consumer path `moyarich/reusable-workflows/actions/<action>@<ref>`.
-- Actions that also expose a terminal interface may add `<feature>-cli.ts`; the CLI delegates to the same feature implementation rather than duplicating behavior.
-- CLI bundles live under `dist/bin/` and are published through the package `bin` map.
-- Interactive terminal integrations such as `fzf` remain optional external tools and do not leak into the non-interactive Action runtime.
+Public cross-repository workflows live under `.github/workflows/reusable_*.yml`. Repository-local CI workflows use capability-specific names such as `ci_cli.yml` and `ci_workspace-tools-standalone.yml`. Local release entry workflows delegate orchestration to reusable workflows.
 
-The root `dist/` directory is intentionally committed. Nested application/package `dist/` folders remain generated build output and are ignored. Prettier ignores every `dist/` directory because bundled runtimes are generated.
-
-## Reusable workflow review
-
-Reusable workflows remain the orchestration API. A workflow should delegate to a JavaScript action when it contains substantial reusable program logic rather than ordinary command orchestration.
-
-Current action-backed workflows:
-
-| Workflow                                  | JavaScript action       | Reason                                                                                              |
-| ----------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| `reusable_release-drafter.yml`            | `release-draft-sync`    | Persistent draft reconciliation, seeding, marker deduplication, and append-only generated state.    |
-| `reusable_discover-packages.yml`          | `discover-packages`     | Workspace/direct-child discovery, package filtering, metadata normalization, and matrix generation. |
-| `reusable_show-issue-dependency-tree.yml` | `issue-dependency-tree` | Dependency graph normalization, cycle-aware traversal, Markdown rendering, and reusable CLI output. |
-
-The remaining `reusable_*.yml` workflows stay as workflows for now. Their shell/Node fragments primarily coordinate external tools, Git operations, package managers, publishing, Pages, or existing actions rather than exposing an independent reusable JavaScript capability.
-
-## Distribution surfaces
-
-Reusable Workflows has three separate consumer-facing surfaces:
-
-| Surface           | Repository location                | Consumer syntax                                                      |
-| ----------------- | ---------------------------------- | -------------------------------------------------------------------- |
-| Reusable workflow | `.github/workflows/reusable_*.yml` | `moyarich/reusable-workflows/.github/workflows/reusable_*.yml@<ref>` |
-| GitHub Action     | `actions/<action>/action.yml`      | `moyarich/reusable-workflows/actions/<action>@<ref>`                 |
-| npm CLI           | `dist/bin/*.mjs`                   | installed through `@moyarich/workspace-tools`                        |
-
-Action manifests are intentionally separate from compiled runtimes. The manifest declares the GitHub Action interface, while `dist/actions/<action>/index.mjs` is the committed Node.js bundle executed by GitHub.
-
-For example:
-
-```text
-actions/discover-packages/action.yml
-        ↓ runs.main
-../../dist/actions/discover-packages/index.mjs
-```
-
-Reusable workflows remain under `.github/workflows/` because GitHub requires reusable workflow files there. They are not distributed through the npm package.
-
-## Repository-local workflow convention
-
-Repository-local workflows use concise capability names:
-
-```text
-.github/workflows/
-├── check-dist.yml
-├── ci.yml
-├── pages.yml
-├── release-draft.yml
-├── release.yml
-├── publish.yml
-├── self-heal.yml
-└── reusable_*.yml
-```
-
-Keep implementation-oriented or cross-repository orchestration behind the `reusable_*.yml` boundary. Local entry workflows should be thin callers of those reusable workflows whenever possible.
-
-- `check-dist.yml` manually rebuilds and compares committed distribution output.
-- `release-draft.yml` prepares or updates persistent GitHub Release drafts.
-- `release.yml` drives the repository's package release flow.
-- `publish.yml` publishes an already prepared package release.
-- `reusable_*.yml` remains the public workflow API consumed by other repositories.
+Use a reusable library function for substantive program logic and an Action adapter for GitHub-specific inputs, outputs and summaries. Keep generated bundles reproducible and avoid hand-editing their contents.
