@@ -51,7 +51,7 @@ export function ensureReleaseRecord(
     )
       throw Error("Selected draft changed or disappeared");
     record = api.get(existing.id);
-    if (!record.draft || record.id !== existing.id)
+    if (!record.draft || record.id !== existing.id || !findCanonicalRelease([record], o.tag))
       throw Error("Selected draft changed or disappeared");
     verifyReviewedDraft(record, o.expectedDraftId, o.expectedDraftBody);
     if (!o.draft) {
@@ -69,6 +69,7 @@ export function ensureReleaseRecord(
       draft: o.draft,
     });
     record = api.get(existing.id);
+    if (record.id !== existing.id) throw Error("Selected release identity changed");
     action = o.draft ? "updated" : "reused";
   } else {
     record = api.create({
@@ -90,7 +91,7 @@ export function ensureReleaseRecord(
   if (
     verified.id !== record.id ||
     (!verified.draft && verified.tag_name !== o.tag) ||
-    (action !== "skipped" && verified.draft !== o.draft)
+    (verified.draft !== (action === "skipped" ? false : o.draft))
   )
     throw Error(
       "GitHub release is not associated with the expected tag or state",
