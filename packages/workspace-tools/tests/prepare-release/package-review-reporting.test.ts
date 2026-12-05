@@ -76,7 +76,7 @@ function fixture(
         [
           fileURLToPath(
             new URL(
-              "../../src/prepare-release/" + script + ".mjs",
+              "../../src/prepare-release/" + script + ".ts",
               import.meta.url,
             ),
           ),
