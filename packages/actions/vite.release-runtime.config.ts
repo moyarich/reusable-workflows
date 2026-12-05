@@ -21,11 +21,15 @@ export default defineConfig({
         "finalize-staged-releases": fromPackage(
           "src/release-runtime/staged-release-cli.ts",
         ),
-        "release-artifact": fromPackage("src/release-runtime/release-artifact-cli.ts"),
+        "release-artifact": fromPackage(
+          "src/release-runtime/release-artifact-cli.ts",
+        ),
         "check-npm-publication": fromPackage(
           "src/release-runtime/npm-publication-check-cli.ts",
         ),
-        "registry-policy": fromPackage("src/release-runtime/registry-policy-cli.ts"),
+        "registry-policy": fromPackage(
+          "src/release-runtime/registry-policy-cli.ts",
+        ),
         "release-drafter-config": fromPackage(
           "src/release-runtime/release-drafter-config-cli.ts",
         ),
