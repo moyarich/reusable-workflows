@@ -22,7 +22,7 @@ export default defineConfig({
     emptyOutDir: true,
     minify: false,
     rollupOptions: {
-      input: resolve(root, "build-input/combined-cli.ts"),
+      input: resolve(root, "src/combined-cli.ts"),
       output: { entryFileNames: "index.mjs", banner: "#!/usr/bin/env node" },
     },
   },
