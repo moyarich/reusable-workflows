@@ -41,6 +41,9 @@ export default defineConfig({
         "registry-policy": fromPackage(
           "../cli/src/release-finalize/registry-policy-cli.ts",
         ),
+        "release-drafter-config": fromPackage(
+          "../workspace-tools/src/prepare-release/release-drafter-config-cli.ts",
+        ),
         "recover-vsix": fromPackage(
           "../workspace-tools/src/release-publication/recover-vsix.ts",
         ),

@@ -1,32 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 
-const workflow = readFileSync(
+const runtime = fileURLToPath(
   new URL(
-    "../../../../.github/workflows/reusable_release-drafter.yml",
+    "../../../../actions/release-runtime/release-drafter-config.mjs",
     import.meta.url,
   ),
+);
+const template = readFileSync(
+  new URL("../../../../.github/release-drafter-template.yml", import.meta.url),
   "utf8",
 );
 
-describe("release draft version substitution", () => {
+function generate(name, source = template, version = "0.2.1") {
+  const dir = mkdtempSync(join(tmpdir(), "release-drafter-config-"));
+  try {
+    const sourceFile = join(dir, "template.yml");
+    const configFile = join(dir, "generated.yml");
+    writeFileSync(sourceFile, source);
+    execFileSync(process.execPath, [runtime, sourceFile, configFile], {
+      env: {
+        RELEASE_NAME_INPUT: name,
+        TAG_PREFIX: "@example/pkg@",
+        PACKAGE_NAME: "@example/pkg",
+        TARGET_PATH: "packages/pkg",
+        INPUT_VERSION: version,
+      },
+    });
+    return parse(readFileSync(configFile, "utf8"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+describe("shared Release Drafter rendering", () => {
   it("supports canonical and legacy release-name version placeholders", () => {
-    expect(workflow).toContain('.replaceAll("{{VERSION}}", versionToken)');
-    expect(workflow).toContain(
-      '.replaceAll("$RESOLVED_VERSION", versionToken)',
+    for (const placeholder of ["{{VERSION}}", "$RESOLVED_VERSION"]) {
+      const result = generate("Package v" + placeholder);
+      expect(result["name-template"]).toBe("Package v0.2.1");
+      expect(result["tag-template"]).toBe("@example/pkg@0.2.1");
+    }
+    expect(generate("Package v{{VERSION}}", template, "")["tag-template"]).toBe(
+      "@example/pkg@$RESOLVED_VERSION",
     );
   });
 
-  it("keeps generated package release notes free of install instructions", () => {
-    const template = readFileSync(
-      new URL(
-        "../../../../.github/release-drafter-template.yml",
-        import.meta.url,
-      ),
-      "utf8",
-    );
-    expect(template).toContain("## Release notes");
-    expect(template).not.toMatch(/INSTALL_SECTION|## Install|npm install/);
-    expect(workflow).not.toMatch(/INSTALL_SECTION|installSection/);
+  it("omits generated install instructions, including the legacy placeholder", () => {
+    for (const source of [template, template + "\n{{INSTALL_SECTION}}\n"]) {
+      const result = generate("Package v{{VERSION}}", source);
+      expect(result.template).toContain("## Release notes");
+      expect(result.template).not.toMatch(
+        /INSTALL_SECTION|## Install|npm install/,
+      );
+    }
   });
 });

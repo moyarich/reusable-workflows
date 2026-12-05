@@ -113,9 +113,21 @@ export function githubReleaseNotes(root, pkg, baseline, source) {
 export function draftNotes(body) {
   const groups = new Map();
   let category = "Changed";
+  let skippingInstall = false;
+  let installFence = "";
   for (const raw of body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
     const line = raw.trim();
-    if (/^## Install\b/i.test(line)) break;
+    if (skippingInstall) {
+      const fence = line.match(/^(`{3,}|~{3,})/)?.[1];
+      if (fence && !installFence) installFence = fence;
+      else if (fence && fence.startsWith(installFence)) installFence = "";
+      if (fence || installFence || !/^#{2,3} /.test(line)) continue;
+      skippingInstall = false;
+    }
+    if (/^## Install\b/i.test(line)) {
+      skippingInstall = true;
+      continue;
+    }
     if (/^#{2,3} /.test(line)) {
       const heading = line.replace(/^#+\s*/, "").toLowerCase();
       category =
