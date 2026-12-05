@@ -6,11 +6,11 @@ Private React/Vite application that renders documentation and workflow examples 
 
 The Moyaforge MDX registry in `registry.config.ts` reads four authoritative content collections:
 
-| Collection | Source |
-| --- | --- |
-| Documentation | `docs/` |
-| Workflow Examples | `examples/` |
-| Workspace Tools | `packages/workspace-tools/docs/` |
+| Collection               | Source                               |
+| ------------------------ | ------------------------------------ |
+| Documentation            | `docs/`                              |
+| Workflow Examples        | `examples/`                          |
+| Workspace Tools          | `packages/workspace-tools/docs/`     |
 | Workspace Tools Examples | `packages/workspace-tools/examples/` |
 
 Paths are relative to the repository root. Edit the original Markdown or MDX files; do not duplicate documentation inside the app. Navigation and search are derived from registry metadata.

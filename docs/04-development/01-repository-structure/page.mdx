@@ -55,12 +55,12 @@ The root `actions/` directory is a committed distribution, not the authoritative
 
 ## Consumer-facing surfaces
 
-| Surface | Consumer access |
-| --- | --- |
+| Surface           | Consumer access                                                           |
+| ----------------- | ------------------------------------------------------------------------- |
 | Reusable workflow | `moyarich/reusable-workflows/.github/workflows/reusable_<name>.yml@<ref>` |
-| GitHub Action | `moyarich/reusable-workflows/actions/<action>@<ref>` |
-| npm executable | Install `@moyarich/workspace-tools` and run its commands |
-| Node.js library | Import supported feature subpaths from `@moyarich/workspace-tools` |
+| GitHub Action     | `moyarich/reusable-workflows/actions/<action>@<ref>`                      |
+| npm executable    | Install `@moyarich/workspace-tools` and run its commands                  |
+| Node.js library   | Import supported feature subpaths from `@moyarich/workspace-tools`        |
 
 Reusable workflows are orchestration entry points and are not distributed in the npm package. GitHub Actions use the committed bundles corresponding to the selected Git revision. npm consumers use the package's exports and bin maps instead.
 

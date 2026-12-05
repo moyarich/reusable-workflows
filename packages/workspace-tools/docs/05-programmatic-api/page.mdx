@@ -61,17 +61,13 @@ import {
   planChangesetsRelease,
   type ChangesetsPlanOptions,
 } from "@moyarich/workspace-tools/prepare-release/changesets-engine";
-import {
-  workspacePackages,
-} from "@moyarich/workspace-tools/workspace/workspace";
+import { workspacePackages } from "@moyarich/workspace-tools/workspace/workspace";
 
 const root = process.cwd();
 const eligible = workspacePackages(root).filter(
   (pkg) => pkg.manifest.private !== true,
 );
-const selected = eligible.filter(
-  (pkg) => pkg.manifest.name === "@example/ui",
-);
+const selected = eligible.filter((pkg) => pkg.manifest.name === "@example/ui");
 
 // Example verified registry state; supply actual state for every eligible package.
 const options: ChangesetsPlanOptions = {
@@ -98,26 +94,26 @@ if (!result.valid) console.error(result.error);
 
 The following subpaths are relative to `@moyarich/workspace-tools/`. This is a selected reference, not the exhaustive exports map.
 
-| Capability | Subpath |
-| --- | --- |
-| Workspace discovery | `workspace/discovery` |
-| Dependency graph | `workspace/dependency-graph` |
-| Workspace resolution | `workspace/workspace` |
-| Release identity | `release-identity/release-identity` |
-| Version selection | `release-identity/release-versions` |
-| Draft version selection | `release-identity/draft-release-version` |
-| Release markers | `release-identity/release-marker` |
-| Release planning | `prepare-release/changesets-engine` |
-| Manifest preparation | `prepare-release/prepare-release` |
-| Git notes | `prepare-release/git-release-notes` |
-| GitHub notes | `prepare-release/github-release-notes` |
-| Changelog processing | `prepare-release/keep-a-changelog` |
-| Publication state | `prepare-release/publication-state` |
+| Capability                  | Subpath                                   |
+| --------------------------- | ----------------------------------------- |
+| Workspace discovery         | `workspace/discovery`                     |
+| Dependency graph            | `workspace/dependency-graph`              |
+| Workspace resolution        | `workspace/workspace`                     |
+| Release identity            | `release-identity/release-identity`       |
+| Version selection           | `release-identity/release-versions`       |
+| Draft version selection     | `release-identity/draft-release-version`  |
+| Release markers             | `release-identity/release-marker`         |
+| Release planning            | `prepare-release/changesets-engine`       |
+| Manifest preparation        | `prepare-release/prepare-release`         |
+| Git notes                   | `prepare-release/git-release-notes`       |
+| GitHub notes                | `prepare-release/github-release-notes`    |
+| Changelog processing        | `prepare-release/keep-a-changelog`        |
+| Publication state           | `prepare-release/publication-state`       |
 | Canonical release selection | `release-finalize/find-canonical-release` |
-| Registry policy | `release-publication/registry-policy` |
-| Artifact verification | `release-publication/release-artifact` |
-| Package publication | `publish/publish` |
-| JSDoc auditing | `check-jsdoc/check-jsdoc` |
+| Registry policy             | `release-publication/registry-policy`     |
+| Artifact verification       | `release-publication/release-artifact`    |
+| Package publication         | `publish/publish`                         |
+| JSDoc auditing              | `check-jsdoc/check-jsdoc`                 |
 
 The installed package.json exports map is authoritative for supported import paths. The public library modules compile to JavaScript with TypeScript declarations; VS Code can display available JSDoc, argument types and configuration property descriptions without running the CLI.
 
