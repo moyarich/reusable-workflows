@@ -2,6 +2,12 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 // ../workspace-tools/dist/workspace/discovery.js
+/**
+* Compile a workspace path glob into an anchored regular expression.
+* @param glob - Slash-separated pattern supporting *, **, and ?.
+* @returns A regular expression matching the entire relative path.
+* @remarks Other regular expression metacharacters are treated literally.
+*/
 function globRegex(glob) {
 	let pattern = "^";
 	for (let i = 0; i < glob.length; i++) {
@@ -32,7 +38,12 @@ function globRegex(glob) {
 	}
 	return new RegExp(pattern + "$");
 }
-/** Enumerate declared workspace manifests from the working tree, not Git's index. */
+/**
+* Discover declared workspace manifests from the working tree, including untracked files.
+* @param root - Repository root directory.
+* @param patterns - Inclusion globs and exclusion globs prefixed with !.
+* @returns Sorted absolute package.json paths; generated and dependency directories are skipped.
+*/
 function workspaceManifestFiles(root, patterns) {
 	const normalized = patterns.map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""));
 	const include = normalized.filter((p) => p && !p.startsWith("!")).map(globRegex);
@@ -57,6 +68,12 @@ function workspaceManifestFiles(root, patterns) {
 	walk(path.resolve(root));
 	return result.sort();
 }
+/**
+* Read workspace declarations from the root package.json.
+* @param root - Directory containing the root manifest.
+* @returns String patterns from array or object-form workspaces, or undefined when unavailable.
+* @throws SyntaxError when the root manifest contains invalid JSON.
+*/
 function declaredWorkspacePatterns(root) {
 	const file = path.join(root, "package.json");
 	if (!existsSync(file)) return void 0;
@@ -65,7 +82,12 @@ function declaredWorkspacePatterns(root) {
 	return Array.isArray(patterns) ? patterns.filter((p) => typeof p === "string") : void 0;
 }
 // ../workspace-tools/dist/workspace/dependency-graph.js
-/** Return the selected nodes and their transitive local dependencies. */
+/**
+* Return local roots and all reachable local dependencies, ignoring names absent from the graph.
+* @param roots - Starting package names.
+* @param dependencies - Lookup returning local edges, or undefined for external packages.
+* @returns Unique local package names in traversal order.
+*/
 function dependencyClosure(roots, dependencies) {
 	const selected = /* @__PURE__ */ new Set();
 	function include(name) {
@@ -78,7 +100,13 @@ function dependencyClosure(roots, dependencies) {
 	for (const root of roots) include(root);
 	return selected;
 }
-/** Build dependency-first levels. Map insertion order is the depth-first publish order. */
+/**
+* Compute dependency-first levels using depth-first traversal.
+* @param dependencies - Local nodes and outgoing dependency names.
+* @param cycleMessage - Builds an error message for the node involved in a cycle.
+* @returns Map of node names to levels, with leaves at level zero and dependencies inserted before dependents.
+* @throws Error when a local dependency cycle is detected.
+*/
 function dependencyLevels(dependencies, cycleMessage) {
 	const levels = /* @__PURE__ */ new Map();
 	const visiting = /* @__PURE__ */ new Set();

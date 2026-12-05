@@ -4,6 +4,12 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 // ../workspace-tools/dist/copy-files-to-another-repository/index.js
+/**
+* Validate synchronization inputs before performing Git operations.
+*
+* @param o - Source, destination, credentials, and copy options.
+* @throws Error for unsafe paths, invalid references, missing credentials, or invalid modes.
+*/
 function validateOptions(o) {
 	if (!/^[\w.-]+\/[\w.-]+$/.test(o.sourceRepository) || o.sourceRepository.split("/").some((part) => part === "." || part === "..")) throw new Error("Invalid source repository");
 	if (!/^[\w.-][\w./-]*$/.test(o.sourceRef) || o.sourceRef.includes("..") || o.sourceRef.includes("//")) throw new Error("Invalid source ref");
@@ -17,6 +23,15 @@ function validateOptions(o) {
 	for (const file of o.deleteFiles ?? []) if (typeof file !== "string" || !file || /[\\:*?[\]]/.test(file) || [...file].some((character) => character.charCodeAt(0) < 32) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) throw new Error("Unsafe delete-files path: " + file);
 	if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length) throw new Error("Source directory is empty");
 }
+/**
+* Synchronize prepared files into a destination GitHub repository.
+*
+* @param options - Source files, destination, credentials, and publication strategy.
+* @returns Change and commit status, summary, and optional pull request details.
+* @throws Error for invalid options, conflicts, or failed Git/GitHub operations.
+* @remarks Requires git and gh on PATH. Defaults to pull-request mode;
+* dry runs do not commit, push, or create pull requests.
+*/
 function copyFiles(options) {
 	validateOptions(options);
 	const temp = mkdtempSync(join(tmpdir(), "copy-repository-"));

@@ -1,7 +1,12 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 // ../workspace-tools/dist/workspace/dependency-graph.js
-/** Return the selected nodes and their transitive local dependencies. */
+/**
+* Return local roots and all reachable local dependencies, ignoring names absent from the graph.
+* @param roots - Starting package names.
+* @param dependencies - Lookup returning local edges, or undefined for external packages.
+* @returns Unique local package names in traversal order.
+*/
 function dependencyClosure(roots, dependencies) {
 	const selected = /* @__PURE__ */ new Set();
 	function include(name) {
@@ -14,7 +19,13 @@ function dependencyClosure(roots, dependencies) {
 	for (const root of roots) include(root);
 	return selected;
 }
-/** Build dependency-first levels. Map insertion order is the depth-first publish order. */
+/**
+* Compute dependency-first levels using depth-first traversal.
+* @param dependencies - Local nodes and outgoing dependency names.
+* @param cycleMessage - Builds an error message for the node involved in a cycle.
+* @returns Map of node names to levels, with leaves at level zero and dependencies inserted before dependents.
+* @throws Error when a local dependency cycle is detected.
+*/
 function dependencyLevels(dependencies, cycleMessage) {
 	const levels = /* @__PURE__ */ new Map();
 	const visiting = /* @__PURE__ */ new Set();
@@ -33,6 +44,11 @@ function dependencyLevels(dependencies, cycleMessage) {
 	return levels;
 }
 // ../workspace-tools/dist/workspace/workspace.js
+/**
+* Collect unique runtime and optional dependency names for publication ordering.
+* @param manifest - Package manifest to inspect.
+* @returns Dependency names; development and peer dependencies are excluded.
+*/
 function publishDependencyNames(manifest) {
 	return [.../* @__PURE__ */ new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})])];
 }

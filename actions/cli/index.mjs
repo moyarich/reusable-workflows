@@ -16410,7 +16410,18 @@ var require__2020 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 }));
 var import_dist = require_dist();
 var import__2020 = /* @__PURE__ */ __toESM(require__2020(), 1);
-/** Return a JSON-serializable validation result without changing the data. */
+/**
+* Validate configuration against a JSON Schema using Ajv 2020.
+*
+* @param schema - JSON Schema to compile.
+* @param data - Value to validate; it is not modified.
+* @param label - Human-readable configuration name used in error messages.
+* @returns A valid result or a failure with a message and available Ajv errors.
+* Compilation failures are returned as invalid results rather than thrown.
+* @example
+* const result = validateSchema({ type: "string" }, "hello");
+* if (!result.valid) console.error(result.error);
+*/
 var validateSchema = (schema, data, label = "configuration") => {
 	const ajv = new import__2020.default({
 		allErrors: true,
@@ -16458,7 +16469,16 @@ var createValidateSchemaCommand = () => {
 		}
 	});
 };
-/** Parse and validate workspace-tools installation source syntax. */
+/**
+* Parse an explicit Workspace Tools installation source.
+*
+* @param source - Registry version, current checkout, or upstream Git reference.
+* @returns The source mode and normalized version or ref.
+* @throws InvalidArgumentError when the source syntax or reference is invalid.
+* @example
+* parseWorkspaceToolsSource("registry:npm:latest");
+* parseWorkspaceToolsSource("checkout:upstream;branch:main");
+*/
 function parseWorkspaceToolsSource(source) {
 	if (source === "checkout:current") return {
 		mode: "current",
@@ -16488,14 +16508,27 @@ function parseWorkspaceToolsSource(source) {
 	}
 	throw new InvalidArgumentError(`Invalid workspace-tools source: ${source}`);
 }
-/** Resolve the executable directory for a workspace-tools installation mode. */
+/**
+* Resolve the directory containing the Workspace Tools executables.
+*
+* @param mode - Validated installation mode.
+* @param paths - Checkout location, runner temporary directory, and optional
+* installed workspace-release executable path.
+* @returns The directory containing the CLI bundles.
+* @throws Error when registry mode lacks an executable path.
+*/
 function resolveBinDir(mode, paths) {
 	if (mode === "current") return join(paths.workspace, "packages/workspace-tools/dist/bin");
 	if (mode === "upstream") return join(paths.runnerTemp, "workspace-tools-upstream/packages/workspace-tools/dist/bin");
 	if (!paths.releaseBin) throw new Error("registry source requires the workspace-release executable path");
 	return dirname(resolve(paths.releaseBin));
 }
-/** Verify that the required workspace-tools executable files exist. */
+/**
+* Verify that workspace-release and workspace-publish bundles exist.
+*
+* @param dir - Directory containing the installed CLI bundles.
+* @throws Error when either required executable is missing.
+*/
 function validateBinDir(dir) {
 	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
 }
@@ -16571,8 +16604,13 @@ function validateManifest(manifest, registry, firefoxId = "") {
 		name: manifest.name
 	};
 }
-/** Public store API. */
-/** Public safe dir API. */
+/**
+* Resolve a directory relative to the current working directory.
+*
+* @param value - Relative or absolute directory path.
+* @returns Absolute path within the current workspace (lexical containment).
+* @throws Error when the resolved path is outside the workspace.
+*/
 function safeDir(value) {
 	const root = process$1.cwd();
 	const absolute = resolve(root, value);
@@ -16580,7 +16618,15 @@ function safeDir(value) {
 	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
 	return absolute;
 }
-/** Public validate API. */
+/**
+* Read and validate a browser extension manifest for the selected store.
+*
+* @param directory - Extension directory containing manifest.json.
+* @param registry - Target browser extension store.
+* @param firefoxId - Optional Firefox extension identifier.
+* @returns Validated manifest information with the absolute directory path.
+* @throws Error when the directory, manifest, or store-specific metadata is invalid.
+*/
 function validate(directory, registry, firefoxId = "") {
 	const dir = safeDir(directory);
 	return {
@@ -17082,7 +17128,18 @@ var copyWorkflow = (opts) => {
 function createCopyWorkflowCommand() {
 	return new Command("copy-workflow").option("--config <path>", "copier config file", ".github/copy-files-config.yml").option("--schema <path>", "JSON schema for the config").option("--repository <name>", "destination repository (must be allowlisted; empty or all selects all during planning)").option("--plan", "emit the job matrix instead of generating files").option("--output <path>", "output directory for generated files").option("--existing-files <path>", "JSON array of existing destination filenames").option("--source-root <path>", "source repository root", ".").option("--workflow <name>", "workflow name or all", "").action(copyWorkflow);
 }
-/** Apply declarative updates to existing YAML keys while retaining unrelated content. */
+/**
+* Synchronize selected YAML properties while retaining unrelated content.
+*
+* @param options - File, property updates, and optional check-only behavior.
+* @returns True if the file was rewritten; false if already synchronized.
+* @throws Error for invalid paths, malformed YAML, missing keys, or drift in check mode.
+* @example
+* syncYamlValues({
+*   file: "config.yml",
+*   updates: [{ path: ["release", "enabled"], value: true }],
+* });
+*/
 function syncYamlValues({ file, updates, check = false, createMissing = false }) {
 	if (!/\.ya?ml$/.test(file) || file.startsWith("/") || file.includes("\\") || file.split("/").includes("..")) throw new Error("Invalid YAML file path");
 	if (!updates.length) throw new Error("At least one YAML update is required");

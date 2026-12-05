@@ -73,8 +73,13 @@ function validateManifest(manifest, registry, firefoxId = "") {
 	};
 }
 // ../workspace-tools/dist/browser-extension-publish/manifest.js
-/** Public store API. */
-/** Public safe dir API. */
+/**
+* Resolve a directory relative to the current working directory.
+*
+* @param value - Relative or absolute directory path.
+* @returns Absolute path within the current workspace (lexical containment).
+* @throws Error when the resolved path is outside the workspace.
+*/
 function safeDir(value) {
 	const root = process.cwd();
 	const absolute = resolve(root, value);
@@ -82,7 +87,15 @@ function safeDir(value) {
 	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
 	return absolute;
 }
-/** Public validate API. */
+/**
+* Read and validate a browser extension manifest for the selected store.
+*
+* @param directory - Extension directory containing manifest.json.
+* @param registry - Target browser extension store.
+* @param firefoxId - Optional Firefox extension identifier.
+* @returns Validated manifest information with the absolute directory path.
+* @throws Error when the directory, manifest, or store-specific metadata is invalid.
+*/
 function validate(directory, registry, firefoxId = "") {
 	const dir = safeDir(directory);
 	return {

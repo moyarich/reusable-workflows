@@ -13556,7 +13556,18 @@ var require__2020 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 // ../workspace-tools/dist/validate-schema/validate-schema.js
 var import_dist = require_dist();
 var import__2020 = /* @__PURE__ */ __toESM(require__2020(), 1);
-/** Return a JSON-serializable validation result without changing the data. */
+/**
+* Validate configuration against a JSON Schema using Ajv 2020.
+*
+* @param schema - JSON Schema to compile.
+* @param data - Value to validate; it is not modified.
+* @param label - Human-readable configuration name used in error messages.
+* @returns A valid result or a failure with a message and available Ajv errors.
+* Compilation failures are returned as invalid results rather than thrown.
+* @example
+* const result = validateSchema({ type: "string" }, "hello");
+* if (!result.valid) console.error(result.error);
+*/
 var validateSchema = (schema, data, label = "configuration") => {
 	const ajv = new import__2020.default({
 		allErrors: true,

@@ -2,17 +2,31 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 // ../workspace-tools/dist/release-publication/release-artifact.js
+/**
+* Compute npm-compatible checksums for archive bytes.
+* @param bytes - Complete archive contents.
+* @returns Hexadecimal SHA-1 and base64 SHA-512 subresource integrity string.
+*/
 function archiveChecksums(bytes) {
 	return {
 		sha1: createHash("sha1").update(bytes).digest("hex"),
 		integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64")
 	};
 }
+/**
+* Supported release artifact types and their canonical filename extensions.
+*/
 var artifactTypes = Object.freeze({
 	npm: ".tgz",
 	vscode: ".vsix",
 	browser: ".zip"
 });
+/**
+* Construct a canonical artifact filename from validated package identity.
+* @param identity - Artifact type, package name, version, and optional variant.
+* @returns Filename with the correct extension and normalized npm scope.
+* @throws Error for unsupported formats or malformed identity fields.
+*/
 function artifactName({ type, name, version, variant = "" }) {
 	if (!Object.hasOwn(artifactTypes, type)) throw Error("Unsupported artifact type");
 	if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._-]*$/i.test(name)) throw Error("Invalid artifact identity");
@@ -20,6 +34,14 @@ function artifactName({ type, name, version, variant = "" }) {
 	if (variant && !/^[a-z0-9][a-z0-9-]*$/.test(variant)) throw Error("Invalid artifact variant");
 	return name.replace(/^@/, "").replace("/", "-") + "-" + version + (variant ? "-" + variant : "") + artifactTypes[type];
 }
+/**
+* Plan attachment of an archive to an already published release without replacing existing assets.
+* @param release - Published release metadata, including assets and mutability.
+* @param filename - Expected canonical asset name.
+* @param digest - Independently recorded SHA-256 digest prefixed with sha256:.
+* @returns A reuse action with the existing asset ID, or an attach action.
+* @throws Error for ambiguous assets, mismatched digests, drafts, or unknown or immutable release state when attachment is needed.
+*/
 function planPublishedAssetBackfill(release, filename, digest) {
 	if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw Error("An independently recorded SHA-256 digest is required");
 	if (release.draft !== false) throw Error("Published asset backfill requires a published release");
@@ -36,6 +58,15 @@ function planPublishedAssetBackfill(release, filename, digest) {
 	if (release.immutable !== false) throw Error("Release is immutable or mutability is unknown");
 	return { action: "attach" };
 }
+/**
+* Verify archive digest and embedded manifest identity without unpacking to disk.
+* @param file - Archive path.
+* @param identity - Expected artifact type, name, and version.
+* @param digest - Optional independently recorded SHA-256 digest.
+* @returns Actual SHA-256 digest prefixed with sha256:.
+* @throws Error for mismatched identity, digest, invalid manifest, or archive command failure.
+* @remarks Requires tar for npm archives or unzip for VSIX and browser archives.
+*/
 function verifyArtifact(file, identity, digest) {
 	const actual = "sha256:" + createHash("sha256").update(readFileSync(file)).digest("hex");
 	if (digest && actual !== digest) throw Error("Canonical artifact digest mismatch");
@@ -56,7 +87,13 @@ function verifyArtifact(file, identity, digest) {
 	if (identity.type === "browser" && (!manifest.manifest_version || typeof manifest.name !== "string")) throw Error("Invalid browser manifest");
 	return actual;
 }
-/** Compare the companion ZIP to the registry-verified npm package without extracting files. */
+/**
+* Compare the companion ZIP against the registry-verified npm tarball without extracting files.
+* @param tarball - Canonical npm .tgz path.
+* @param zip - Companion ZIP path, with the package/ prefix removed.
+* @throws Error if paths, contents, or archive structure differ, or Python execution fails.
+* @remarks Requires python3 on PATH.
+*/
 function verifyNpmZip(tarball, zip) {
 	try {
 		execFileSync("python3", [

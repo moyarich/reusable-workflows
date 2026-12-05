@@ -80,7 +80,15 @@ function validateReleaseMarker(body, expected) {
 	return marker;
 }
 // ../workspace-tools/dist/release-publication/release-selection.js
-/** Decide which record owns a release identity before any workflow writes it. */
+/**
+* Select the release record that owns a tag before writing release metadata.
+* @typeParam T - Release record type, including caller-specific fields.
+* @param releases - Candidate release records.
+* @param tag - Expected exact tag.
+* @param matchesDraft - Optional draft identity matcher, defaulting to exact tag equality.
+* @returns Published, reusable draft, or creation decision.
+* @throws Error when multiple drafts match and no published release owns the tag.
+*/
 function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
 	const published = releases.find((release) => !release.draft && release.tag_name === tag);
 	if (published) return {
@@ -106,6 +114,14 @@ Object.freeze({
 });
 // ../workspace-tools/dist/release-publication/publication.js
 var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
+/**
+* Decode the publication metadata marker from GitHub release notes.
+*
+* @param body - Release body, or null when notes are absent.
+* @returns Decoded metadata, or null when no marker exists.
+* @throws Error if markers are duplicated or the encoded JSON is malformed.
+* @remarks Decoding alone does not validate the publication contract.
+*/
 function readPublication(body = "") {
 	const matches = [...(body ?? "").matchAll(marker)];
 	if (matches.length > 1) throw Error("Duplicate publication metadata");
@@ -113,6 +129,15 @@ function readPublication(body = "") {
 	return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
 }
 // ../workspace-tools/dist/release-finalize/find-canonical-release.js
+/**
+* Match the exact tag or a draft's canonical identity metadata.
+* Published releases are matched only by their actual tag.
+*
+* @param release - Release record to inspect.
+* @param tag - Expected canonical release tag.
+* @returns Whether the record claims the requested tag.
+* @throws Error for conflicting identity metadata.
+*/
 function matchesCanonicalTag(release, tag) {
 	if (!release.draft) return release.tag_name === tag;
 	const body = release.body ?? "";
@@ -120,9 +145,29 @@ function matchesCanonicalTag(release, tag) {
 	if ((release.tag_name === tag || tags.includes(tag)) && tags.some((value) => value !== tag)) throw Error("Conflicting release identity metadata: " + release.id);
 	return release.tag_name === tag || tags.includes(tag);
 }
+/**
+* Select the canonical release from records or paginated GitHub responses.
+*
+* @typeParam T - Release record type, including any additional caller fields.
+* @param releases - Release records or arrays of release records.
+* @param tag - Expected canonical tag.
+* @returns Selection details, including the matching release or no match.
+* @throws Error when identity metadata conflicts or selection is ambiguous.
+*/
 function selectCanonicalRelease(releases, tag) {
 	return selectRelease(releases.flat(), tag, matchesCanonicalTag);
 }
+/**
+* Find the canonical release for a tag, preferring an existing published release.
+*
+* @typeParam T - Release record type.
+* @param releases - Flat or paginated GitHub release records.
+* @param tag - Expected canonical tag.
+* @returns The original matching record, or null if no release matches.
+* @throws Error when identity metadata conflicts or selection is ambiguous.
+* @example
+* findCanonicalRelease([{ id: 1, tag_name: "v1.0.0", draft: false }], "v1.0.0");
+*/
 function findCanonicalRelease(releases, tag) {
 	return selectCanonicalRelease(releases, tag).release;
 }
