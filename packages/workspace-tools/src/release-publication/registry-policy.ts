@@ -1,5 +1,8 @@
 import type { PublicationTarget } from "./publication.ts";
-import { selectRegistryEntries, requireRegistryUrl } from "./registry-selection.ts";
+import {
+  selectRegistryEntries,
+  requireRegistryUrl,
+} from "./registry-selection.ts";
 
 interface RegistryEntry {
   backend?: string;
@@ -39,7 +42,12 @@ export function resolveRegistryPolicy(
   selection: string,
   urlOverride = "",
 ) {
-  const { enabled, selected, required } = selectRegistryEntries("npm", defaults?.registries, overrides.registries ?? {}, selection);
+  const { enabled, selected, required } = selectRegistryEntries(
+    "npm",
+    defaults?.registries,
+    overrides.registries ?? {},
+    selection,
+  );
   if (urlOverride && selected.length !== 1)
     throw Error("URL override requires a single registry");
   if (urlOverride && enabled.length > 1)
@@ -48,7 +56,11 @@ export function resolveRegistryPolicy(
     );
   const allTargets = enabled.map(([alias, entry]): PublicationTarget => {
     const value = requireRegistryUrl(urlOverride || entry.url || "", alias);
-    if (!["staged", "direct"].some(mode => mode === (entry["publish-mode"] ?? "direct")))
+    if (
+      !["staged", "direct"].some(
+        (mode) => mode === (entry["publish-mode"] ?? "direct"),
+      )
+    )
       throw Error("Invalid publish mode for " + alias);
     const backend = entry.backend ?? "custom";
     if (typeof backend !== "string" || !/^[a-z][a-z0-9_-]*$/.test(backend))
@@ -58,7 +70,8 @@ export function resolveRegistryPolicy(
       registry: backend,
       url: value,
       query: (entry.query ?? {}) as PublicationTarget["query"],
-      tokenSource: (entry["token-source"] ?? "custom-registry-token") as PublicationTarget["tokenSource"],
+      tokenSource: (entry["token-source"] ??
+        "custom-registry-token") as PublicationTarget["tokenSource"],
     };
   });
   const targets = allTargets.filter((target) =>
@@ -67,8 +80,8 @@ export function resolveRegistryPolicy(
   if (!targets.length) throw Error("Selected registry is disabled");
   return {
     targets,
-    requiredTargets: allTargets.filter(
-      (target) => required.some(([alias]) => alias === target.alias),
+    requiredTargets: allTargets.filter((target) =>
+      required.some(([alias]) => alias === target.alias),
     ),
     installRegistry:
       overrides["install-registry"] ?? defaults["install-registry"] ?? "",

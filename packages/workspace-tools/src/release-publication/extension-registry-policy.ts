@@ -1,4 +1,7 @@
-import { selectRegistryEntries, requireRegistryUrl } from "./registry-selection.ts";
+import {
+  selectRegistryEntries,
+  requireRegistryUrl,
+} from "./registry-selection.ts";
 
 /** Resolve extension registry aliases while preserving artifact-specific override restrictions. */
 export function resolveExtensionRegistries(
@@ -7,10 +10,14 @@ export function resolveExtensionRegistries(
   overrides: unknown,
   selection: string,
 ) {
-  const {entries:configured,selected,required} = selectRegistryEntries(type,defaults,overrides,selection);
-  for (const [alias,entry] of configured) {
+  const {
+    entries: configured,
+    selected,
+    required,
+  } = selectRegistryEntries(type, defaults, overrides, selection);
+  for (const [alias, entry] of configured) {
     if (type === "vscode") {
-      requireRegistryUrl(entry.url,alias);
+      requireRegistryUrl(entry.url, alias);
       if (
         typeof entry.backend !== "string" ||
         typeof entry["publish-command"] !== "string" ||
