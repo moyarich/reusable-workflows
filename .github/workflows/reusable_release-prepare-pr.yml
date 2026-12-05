@@ -145,7 +145,7 @@ jobs:
           esac
           git diff --check
           # Summarize the actual prepared tree, excluding the nested tooling checkout.
-          node .release-tools/packages/workspace-tools/src/prepare-release/preparation-summary-cli.mjs
+          node .release-tools/packages/workspace-tools/src/prepare-release/preparation-summary-cli.ts
       - name: Upload proposed release manifest
         uses: actions/upload-artifact@v7
         with:
@@ -200,7 +200,7 @@ jobs:
           # Review eligibility is independent of the presence of a version diff.
           # Stable Changesets plans already carry verified publication state.
           # For package-json, verify the declared versions against the registry.
-          node .release-tools/packages/workspace-tools/src/prepare-release/package-review-selection-cli.mjs
+          node .release-tools/packages/workspace-tools/src/prepare-release/package-review-selection-cli.ts
           review_count="$(node -p 'JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/release-preparation/review-selection.json", "utf8")).length')"
           if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]] && { [[ "$review_count" == 0 ]] || [[ "$MODE" != package-json && ! -f "$RUNNER_TEMP/release-preparation/report.json" ]]; }; then
             echo "::notice title=No release changes::No eligible release review or staged file changes."
@@ -215,7 +215,7 @@ jobs:
             git add -- .github/release-review.md
           fi
           node "$pr_cli" push "$branch" "release: prepare selected workspace versions"
-          node .release-tools/packages/workspace-tools/src/prepare-release/package-review-body-cli.mjs
+          node .release-tools/packages/workspace-tools/src/prepare-release/package-review-body-cli.ts
           node "$pr_cli" open "$branch" "release: prepare packages"
           pr="$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')"
           echo "number=$pr" >> "$GITHUB_OUTPUT"

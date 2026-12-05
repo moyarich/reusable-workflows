@@ -1,3 +1,4 @@
+import type { PreparationManifest, PreparationReport } from "./preparation-report-types.ts";
 import { execFileSync } from "node:child_process";
 import {
   readFileSync,
@@ -6,9 +7,9 @@ import {
   writeFileSync,
 } from "node:fs";
 const dir = process.env.RUNNER_TEMP + "/release-preparation";
-const read = (file) => JSON.parse(readFileSync(dir + "/" + file, "utf8"));
-const manifest = read("manifest.json");
-const report = existsSync(dir + "/report.json") ? read("report.json") : null;
+const read = (file: string) => JSON.parse(readFileSync(dir + "/" + file, "utf8"));
+const manifest: PreparationManifest = read("manifest.json");
+const report: PreparationReport | null = existsSync(dir + "/report.json") ? read("report.json") : null;
 const details = new Map((report?.packages ?? []).map((p) => [p.name, p]));
 const env = process.env;
 const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
@@ -23,7 +24,7 @@ const sources = !enabled
     ? "Unreleased, reviewed, dependency and Git notes"
     : "Curated, draft, scoped history fallback and dependency notes";
 const effectiveEngine = report ? "changesets" : "native";
-const cell = (value) =>
+const cell = (value: unknown) =>
   String(value ?? "—")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -31,13 +32,13 @@ const cell = (value) =>
     .replace(/\|/g, "&#124;")
     .replace(/\x60/g, "&#96;")
     .replace(/[\r\n]/g, " ");
-const table = (head, rows) =>
+const table = (head: string[], rows: unknown[][]) =>
   [
     "| " + head.join(" | ") + " |",
     "| " + head.map(() => "---").join(" | ") + " |",
     ...rows.map((row) => "| " + row.map(cell).join(" | ") + " |"),
   ].join("\n");
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
 const tracked = git("diff", "--name-only", "-z", "HEAD", "--")
   .split("\0")
   .filter(Boolean);
@@ -49,7 +50,7 @@ const files = [...new Set([...tracked, ...untracked])]
     (file) => file !== ".release-tools" && !file.startsWith(".release-tools/"),
   )
   .sort();
-const count = (pattern) => files.filter((file) => pattern.test(file)).length;
+const count = (pattern: RegExp) => files.filter((file) => pattern.test(file)).length;
 const lines = [
   "## Release preparation",
   "",
@@ -130,8 +131,8 @@ if (baselines.length)
       ["Package", "Published tag(s)", "History range"],
       baselines.map((p) => [
         p.name,
-        p.gitBaseline.tags.join(", ") || "First release (no tag)",
-        p.gitBaseline.range,
+        p.gitBaseline!.tags.join(", ") || "First release (no tag)",
+        p.gitBaseline!.range,
       ]),
     ),
     "",
@@ -161,7 +162,7 @@ if (files.length)
   );
 else lines.push("No repository file changes.", "");
 if (existsSync(dir + "/release-notes.json")) {
-  const { changelogs } = read("release-notes.json");
+  const { changelogs }: { changelogs: { name: string; markdown: string }[] } = read("release-notes.json");
   if (!Array.isArray(changelogs))
     throw new Error("Missing structured changelog output");
   writeFileSync(
@@ -203,4 +204,5 @@ lines.push(
   "Retention: 30 days.",
   "",
 );
+if (!env.GITHUB_STEP_SUMMARY) throw Error("Missing GITHUB_STEP_SUMMARY");
 appendFileSync(env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
