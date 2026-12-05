@@ -14,7 +14,6 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 
 - **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
 - **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Intermediate development-only short aliases are not supported. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
-- **Consolidated CLI distribution:** Install `@moyarich/workspace-tools` instead of `@moyarich/reusable-workflows-cli` for the combined automation CLI. Continue to invoke `npm exec -- reusable-workflows-cli --help`.
 - **Runtime requirements:** The package declares Node.js >=24.11.0 and npm 11 as its package manager. The JSDoc checker now requires an Oxc native binding for the host platform, installed through npm's optional dependencies.
 
 ### Added
@@ -40,7 +39,7 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 #### CLI and programmatic APIs
 
 - **JSDoc coverage:** Run `npm exec -- workspace-check-jsdoc src` to identify undocumented TypeScript functions, methods, callbacks and signatures, with file, line and column diagnostics. Use `--json --no-assert` for machine-readable, report-only results. Coverage measures comment presence, not documentation quality.
-- **Combined automation CLI:** Access schema validation, Workspace Tools setup and source selection, release validation, browser extension publishing, workflow copying and workflow/release choice or summary synchronization through `reusable-workflows-cli`.
+- **New combined automation CLI:** Run `npm exec -- reusable-workflows-cli --help` to discover commands. Access schema validation, Workspace Tools setup and source selection, release validation, browser extension publishing, workflow copying and workflow/release choice or summary synchronization through `reusable-workflows-cli`.
 - **Typed feature APIs:** Publish compiled JavaScript modules, TypeScript declarations and JSON schemas. Reuse workspace discovery, dependency planning, release identity, canonical release lookup, registry verification, release preparation and schema validation directly from the npm package.
 - **Release verification APIs:** Share canonical archive identity, registry publication checks, required/optional registry policy and release finalization logic across consumers. Support metadata-only recovery using verified publication information without treating recovery as a new publication.
 
