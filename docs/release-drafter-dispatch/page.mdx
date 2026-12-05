@@ -5,6 +5,10 @@ description: Version selection and manual dispatch reference for reusable releas
 
 The Release Drafter workflow supports reusable calls and manual runs. Manual runs default to a dry-run preview, so you can inspect the resolved draft before enabling writes.
 
+## Changed package selection
+
+For reusable all-package manual drafts, `changed-packages-only: true` filters candidates against their latest package-scoped Git tags, including automatic version mode. Untagged packages and packages with release-relevant file or dependency changes remain eligible. Version-only manifest edits, changelog edits and package lockfile changes do not qualify by themselves. The selector also includes incompatible local dependents for stable bump selections. Explicit package selections and unfiltered runs retain their existing behavior; push-triggered runs continue to use native Release Drafter evaluation.
+
 ## Version selection
 
 The proposed compact dispatch syntax groups related version settings into one `version` field. The manual workflow now accepts typed version selection through `version-selection`. Reusable callers still have separate version parameters while the `workflow_call` migration is completed.

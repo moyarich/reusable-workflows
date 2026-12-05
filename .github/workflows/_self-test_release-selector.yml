@@ -94,7 +94,7 @@ jobs:
       contents: read
     uses: $/.github/workflows/reusable_release-select-packages.yml
     with:
-      packages-json: '{"included":[{"name":"example","directory":"packages/example"}],"filtered":[],"total":1}'
+      packages-json: '{"included":[{"name":"release-selector-self-test-unpublished","directory":"packages/workspace-tools"}],"filtered":[],"total":1}'
       package: all
       changed-packages-only: true
       event-name: workflow_dispatch
@@ -107,7 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Verify native auto selection
+      - name: Verify filtered auto selection
         env:
           COUNT: ${{ needs.manual-auto.outputs.count }}
           MODE: ${{ needs.manual-auto.outputs.version-mode }}
