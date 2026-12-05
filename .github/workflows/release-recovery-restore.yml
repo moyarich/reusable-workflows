@@ -1,4 +1,4 @@
-name: Restore Release
+name: "Release Recovery / Restore"
 
 run-name: >-
   Restore release · ${{ inputs.package }} · ${{ inputs.restore-source }} · dry-run=${{
@@ -7,6 +7,10 @@ run-name: >-
 on:
   workflow_dispatch:
     inputs:
+      show-input-summary:
+        description: Show workflow input parameters
+        type: boolean
+        default: true
       package:
         description: Select a publishable workspace package
         required: true
@@ -14,6 +18,7 @@ on:
         default: all
         options:
           - all
+          - packages/workspace-tools
       target-branch:
         description: Branch used to resolve the package path and changelog
         required: true
@@ -54,12 +59,14 @@ permissions: {}
 
 jobs:
   dispatch-input-summary:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.show-input-summary }}
     name: "job: Workflow parameters"
     permissions:
       contents: read
-    uses: $/.github/workflows/reusable_dispatch-input-summary.yml
+    uses: ./.github/workflows/reusable_dispatch-input-summary.yml
     with:
       parameters-json: ${{ toJSON(inputs) }}
+      exclude-inputs: '["show-input-summary"]'
       heading: "restore release · Dispatch parameters"
   restore:
     permissions:
@@ -67,7 +74,7 @@ jobs:
       contents: write
       packages: read
       pull-requests: read
-    uses: $/.github/workflows/reusable_release-bulk-restore.yml
+    uses: ./.github/workflows/reusable_release-bulk-restore.yml
     with:
       package: ${{ inputs.package }}
       target-branch: ${{ inputs.target-branch }}

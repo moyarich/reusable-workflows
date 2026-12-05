@@ -1,8 +1,16 @@
-name: 'Release: Create Pull Request (review versions)'
+name: "Release / Prepare Files PR"
+
+run-name: >-
+  Release Create PR · ${{ inputs.package }} · ${{ inputs.version-mode }} ·
+  ${{ inputs.dry-run && 'preview only' || 'open PR' }}
 
 on:
   workflow_dispatch:
     inputs:
+      show-input-summary:
+        description: "Show selected workflow inputs in the job summary (excludes release state JSON)."
+        type: boolean
+        default: true
       package:
         description: "Publishable package name, workspace directory, directory basename, or all."
         type: string
@@ -19,7 +27,7 @@ on:
         type: string
         default: "0.1.0"
       version-bump:
-        description: "SemVer increment for auto/bump; Changesets supports stable patch, minor and major."
+        description: "SemVer increment for auto/bump."
         type: choice
         options: [patch, minor, major, prepatch, preminor, premajor, prerelease]
         required: true
@@ -33,7 +41,7 @@ on:
         type: string
         default: ""
       changelog:
-        description: "Generate release notes from existing Unreleased, reviewed and dependency notes, without Git commit notes. Requires stable Changesets mode."
+        description: "Generate release notes from existing Unreleased, reviewed and dependency notes, without Git commit notes. Requires stable auto/bump mode."
         type: boolean
         default: false
       changelog-from-git:
@@ -45,6 +53,11 @@ on:
         type: choice
         options: [file, stdout, json]
         default: file
+      target-branch:
+        description: "Base branch to prepare and open the release review PR against."
+        type: string
+        required: true
+        default: main
       create-pr-without-version-changes:
         description: "Open an editable review PR even if preparation produces no file changes."
         type: boolean
@@ -59,6 +72,17 @@ permissions:
   contents: read
 
 jobs:
+  workflow-call-input-summary:
+    name: "job: Reusable workflow parameters"
+    if: ${{ inputs.show-input-summary && github.event_name == 'workflow_dispatch' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable_dispatch-input-summary.yml
+    with:
+      parameters-json: ${{ toJSON(inputs) }}
+      exclude-inputs: '["show-input-summary", "changesets-state"]'
+      heading: "Workflow inputs"
+
   prepare:
     permissions:
       contents: write
@@ -74,7 +98,7 @@ jobs:
       changelog: ${{ inputs.changelog }}
       changelog-from-git: ${{ inputs.changelog-from-git }}
       changelog-output: ${{ inputs.changelog-output }}
-      target-branch: main
+      target-branch: ${{ inputs.target-branch }}
       create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
