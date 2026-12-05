@@ -1,18 +1,42 @@
 import { n as artifactName } from "./release-artifact-CDfz8ZGl.mjs";
 // ../workspace-tools/dist/release-publication/publication.js
 var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
+/**
+* Decode the publication metadata marker from GitHub release notes.
+*
+* @param body - Release body, or null when notes are absent.
+* @returns Decoded metadata, or null when no marker exists.
+* @throws Error if markers are duplicated or the encoded JSON is malformed.
+* @remarks Decoding alone does not validate the publication contract.
+*/
 function readPublication(body = "") {
 	const matches = [...(body ?? "").matchAll(marker)];
 	if (matches.length > 1) throw Error("Duplicate publication metadata");
 	if (!matches.length) return null;
 	return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
 }
+/**
+* Append publication metadata without replacing an existing identity.
+*
+* @param body - Existing release notes.
+* @param info - Publication metadata to record.
+* @returns Original notes when metadata matches, otherwise notes with a new marker.
+* @throws Error when existing metadata differs.
+*/
 function writePublication(body, info) {
 	const prior = readPublication(body);
 	if (prior && JSON.stringify(prior) !== JSON.stringify(info)) throw Error("Publication metadata differs; reconcile explicitly");
 	if (prior) return body;
 	return body + "\n\n<!-- release-publication:v1 " + Buffer.from(JSON.stringify(info)).toString("base64") + " -->\n";
 }
+/**
+* Validate a release's publication identity and registry policy.
+*
+* @param info - Publication metadata to validate.
+* @param release - GitHub release draft status and actual tag.
+* @returns The validated metadata.
+* @throws Error for invalid identity, artifact, or registry configuration.
+*/
 function validatePublication(info, release) {
 	const type = info.artifactType ?? "npm";
 	artifactName({
@@ -34,7 +58,15 @@ function validatePublication(info, release) {
 	}
 	return info;
 }
-/** Verify npm view dist metadata, which may be wrapped in a singleton array. */
+/**
+* Verify npm registry distribution metadata against a local archive.
+*
+* @param dist - Registry metadata, optionally wrapped in a singleton array.
+* @param archive - Expected SHA-1 and integrity checksums.
+* @param alias - Registry identifier used in diagnostics.
+* @returns True when the published archive matches.
+* @throws Error for ambiguous responses, missing checksums, or mismatched content.
+*/
 function verifyRegistryDist(dist, archive, alias) {
 	if (Array.isArray(dist)) {
 		if (dist.length !== 1) throw Error("Ambiguous registry response: " + alias);
