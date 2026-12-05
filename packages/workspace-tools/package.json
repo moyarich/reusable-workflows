@@ -35,12 +35,15 @@
   "files": [
     "dist/bin",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/release-identity",
+    "src/release-identity/release-marker.ts"
   ],
   "scripts": {
-    "build": "vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
+    "build": "npm run build:release-marker && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
     "test": "vitest run --root ../.. packages/workspace-tools/tests",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --outDir dist/release-identity src/release-identity/release-marker.ts"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -67,7 +70,12 @@
     "commander": "^15.0.0",
     "yaml": "^2.9.1"
   },
-  "exports": {},
+  "exports": {
+    "./release-marker": {
+      "types": "./src/release-identity/release-marker.ts",
+      "import": "./dist/release-identity/release-marker.js"
+    }
+  },
   "devDependencies": {
     "@babel/parser": "^8.0.7"
   }

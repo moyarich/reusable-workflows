@@ -1,5 +1,5 @@
 import { selectRelease } from "../release-publication/release-selection.ts";
-import { readDraftTag } from "../../../cli/src/release-draft-sync/identity.ts";
+import { readDraftTag } from "../release-identity/release-marker.ts";
 import { readPublication } from "../release-publication/publication.ts";
 
 interface ReleaseCandidate {

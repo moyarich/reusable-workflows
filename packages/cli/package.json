@@ -22,12 +22,16 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "test": "vitest run",
     "test:copy-workflows": "vitest run tests/copy-files-to-another-repository/copy-workflow-generation.",
-    "build:workflow-runtime": "vite build --config vite.workflow.config.ts"
+    "build:workflow-runtime": "vite build --config vite.workflow.config.ts",
+    "prebuild": "npm run build:release-marker --workspace @moyarich/workspace-tools",
+    "prebuild:workflow-runtime": "npm run build:release-marker --workspace @moyarich/workspace-tools",
+    "pretest": "npm run build:release-marker --workspace @moyarich/workspace-tools"
   },
   "dependencies": {
     "ajv": "^8.17.1",
     "commander": "^14.0.0",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@moyarich/workspace-tools": "0.2.2"
   },
   "engines": {
     "node": ">=24"
