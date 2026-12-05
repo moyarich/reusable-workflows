@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { list } from "tar";
+import { unzipSync } from "fflate";
 
 /**
  * Compute npm-compatible checksums for archive bytes.
@@ -110,6 +111,37 @@ export function planPublishedAssetBackfill(
   return { action: "attach" };
 }
 
+/** Read regular npm package entries without extracting them to disk. */
+function readNpmEntries(file: string): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  list({
+    file,
+    sync: true,
+    strict: true,
+    onReadEntry(entry) {
+      if (entry.type === "Directory") return;
+      if (entry.type !== "File" && entry.type !== "OldFile")
+        throw Error("Unsupported npm archive entry");
+      if (!entry.path.startsWith("package/"))
+        throw Error("Invalid npm archive path");
+      const name = entry.path.slice("package/".length);
+      if (
+        !name ||
+        name.includes("\\") ||
+        name
+          .split("/")
+          .some((part) => !part || part === "." || part === "..") ||
+        files.has(name)
+      )
+        throw Error("Invalid or duplicate npm archive path");
+      const chunks: Buffer[] = [];
+      entry.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+      entry.on("end", () => files.set(name, Buffer.concat(chunks)));
+    },
+  });
+  return files;
+}
+
 /**
  * Verify archive digest and embedded manifest identity without unpacking to disk.
  * @param file - Archive path.
@@ -117,7 +149,7 @@ export function planPublishedAssetBackfill(
  * @param digest - Optional independently recorded SHA-256 digest.
  * @returns Actual SHA-256 digest prefixed with sha256:.
  * @throws Error for mismatched identity, digest, invalid manifest, or archive command failure.
- * @remarks Requires tar for npm archives or unzip for VSIX and browser archives.
+ * @remarks Archives are read in-process without external commands.
  */
 export function verifyArtifact(
   file: string,
@@ -136,8 +168,12 @@ export function verifyArtifact(
         : "manifest.json";
   const bytes =
     identity.type === "npm"
-      ? execFileSync("tar", ["-xOzf", file, entry])
-      : execFileSync("unzip", ["-p", file, entry]);
+      ? (readNpmEntries(file).get("package.json") ?? Buffer.alloc(0))
+      : Buffer.from(
+          unzipSync(readFileSync(file), {
+            filter: (item) => item.name === entry,
+          })[entry] ?? [],
+        );
   const manifest = JSON.parse(bytes.toString("utf8"));
   if (manifest.version !== identity.version)
     throw Error("Artifact version mismatch");
@@ -157,40 +193,32 @@ export function verifyArtifact(
 }
 
 /**
- * Compare the companion ZIP against the registry-verified npm tarball without extracting files.
+ * Compare a companion ZIP against a registry-verified npm tarball.
  * @param tarball - Canonical npm .tgz path.
  * @param zip - Companion ZIP path, with the package/ prefix removed.
- * @throws Error if paths, contents, or archive structure differ, or Python execution fails.
- * @remarks Requires python3 on PATH.
+ * @throws Error if paths, contents, or archive structure differ.
  */
 export function verifyNpmZip(tarball: string, zip: string) {
   try {
-    execFileSync(
-      "python3",
-      [
-        "-c",
-        `
-import sys
-import tarfile
-import zipfile
-
-with tarfile.open(sys.argv[1], "r:gz") as tar, zipfile.ZipFile(sys.argv[2]) as archive:
-    members = [entry for entry in tar if not entry.isdir()]
-    zipped = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
-    if any(not entry.isfile() or not entry.name.startswith("package/") for entry in members):
-        sys.exit(1)
-    names = [entry.name.removeprefix("package/") for entry in members]
-    if len(set(names)) != len(names) or sorted(names) != sorted(zipped):
-        sys.exit(1)
-    for entry, name in zip(members, names):
-        if tar.extractfile(entry).read() != archive.read(name):
-            sys.exit(1)
-`,
-        tarball,
-        zip,
-      ],
-      { stdio: "pipe" },
-    );
+    const expected = readNpmEntries(tarball);
+    const seen = new Set<string>();
+    const actual = unzipSync(readFileSync(zip), {
+      filter(entry) {
+        if (entry.name.endsWith("/")) return false;
+        if (seen.has(entry.name)) throw Error("Duplicate ZIP entry");
+        seen.add(entry.name);
+        const bytes = expected.get(entry.name);
+        if (!bytes || bytes.length !== entry.originalSize)
+          throw Error("Unexpected ZIP entry");
+        return true;
+      },
+    });
+    if (seen.size !== expected.size)
+      throw Error("Companion ZIP entries differ");
+    for (const [name, bytes] of expected) {
+      if (!Object.hasOwn(actual, name) || !bytes.equals(actual[name]))
+        throw Error("Companion ZIP contents differ");
+    }
   } catch (error) {
     throw Error(
       "Companion ZIP contents could not be matched to the npm tarball",
