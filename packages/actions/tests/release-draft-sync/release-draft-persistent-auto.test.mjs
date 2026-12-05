@@ -171,7 +171,6 @@ test("opaque staged draft identities prevent reusing an already staged version",
   expect(result.output).toMatch(/version=0\.2\.1$/);
 });
 
-
 test("an ordinary temporary draft retains its canonical version", () => {
   const draft = {
     ...release("0.1.1"),
