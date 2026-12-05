@@ -11,6 +11,14 @@ const fields = [
   "optionalDependencies",
 ] as const;
 
+/**
+ * Determine whether changed files warrant release preparation.
+ * @param directory - Workspace-relative package directory.
+ * @param files - Changed repository-relative paths.
+ * @param previousManifest - Loads the prior manifest for a changed package.json.
+ * @param currentManifest - Loads the current manifest.
+ * @returns True for source changes or dependency changes; lockfile, changelog, and other manifest-only changes are ignored.
+ */
 export function hasReleaseFileChanges(
   directory: string,
   files: string[],
@@ -32,6 +40,12 @@ export function hasReleaseFileChanges(
   });
 }
 
+/**
+ * Detect dependencies whose declared semantic-version ranges exclude planned local versions.
+ * @param manifest - Package manifest to inspect.
+ * @param plannedVersions - Map of local package names to proposed versions.
+ * @returns True when a valid semver range excludes a planned version.
+ */
 export function hasIncompatibleWorkspaceDependency(
   manifest: WorkspaceManifest,
   plannedVersions: ReadonlyMap<string, string>,
@@ -54,6 +68,15 @@ interface DraftCandidate {
   directory: string;
 }
 
+/**
+ * Select packages changed since their latest package-scoped tag and expand stable bump selections to affected dependents.
+ * @typeParam T - Package candidate type.
+ * @param root - Git checkout root.
+ * @param packages - Candidates to consider.
+ * @param bump - Version bump used to detect incompatible dependents; defaults to patch.
+ * @returns Selected candidates in input order.
+ * @throws Error when Git history or a required manifest cannot be read.
+ */
 export function selectChangedDraftPackages<T extends DraftCandidate>(
   root: string,
   packages: T[],

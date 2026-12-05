@@ -1,4 +1,9 @@
-/** Return the selected nodes and their transitive local dependencies. */
+/**
+ * Return local roots and all reachable local dependencies, ignoring names absent from the graph.
+ * @param roots - Starting package names.
+ * @param dependencies - Lookup returning local edges, or undefined for external packages.
+ * @returns Unique local package names in traversal order.
+ */
 export function dependencyClosure(
   roots: Iterable<string>,
   dependencies: (name: string) => readonly string[] | undefined,
@@ -15,7 +20,13 @@ export function dependencyClosure(
   return selected;
 }
 
-/** Build dependency-first levels. Map insertion order is the depth-first publish order. */
+/**
+ * Compute dependency-first levels using depth-first traversal.
+ * @param dependencies - Local nodes and outgoing dependency names.
+ * @param cycleMessage - Builds an error message for the node involved in a cycle.
+ * @returns Map of node names to levels, with leaves at level zero and dependencies inserted before dependents.
+ * @throws Error when a local dependency cycle is detected.
+ */
 export function dependencyLevels(
   dependencies: ReadonlyMap<string, readonly string[]>,
   cycleMessage: (name: string) => string,

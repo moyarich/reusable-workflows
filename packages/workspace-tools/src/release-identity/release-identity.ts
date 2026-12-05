@@ -1,19 +1,29 @@
 import type { WorkspacePackage } from "../workspace/workspace.ts";
 
+/**
+ * Derived package identity, Git tag, and display name for a release.
+ */
 export interface ReleaseIdentity {
+  /** Package manifest name. */
   packageName: string;
+  /** Normalized workspace-relative directory. */
   packageDirectory: string;
+  /** Selected release version. */
   version: string;
+  /** Full canonical Git tag. */
   tagName: string;
+  /** Package-specific tag prefix, including the @ separator. */
   tagPrefix: string;
+  /** Human-readable GitHub release title. */
   releaseName: string;
 }
 
 /**
- * Build the canonical release identity for a workspace package.
- *
- * Release tags are package-directory scoped so independently versioned
- * monorepo packages can safely share the same semantic version.
+ * Derive a canonical directory-scoped release identity. Root packages use their package name as the tag scope.
+ * @param pkg - Workspace package directory and manifest identity.
+ * @param version - Target version; defaults to the manifest version.
+ * @returns Normalized package identity, tag name, tag prefix, and display name.
+ * @throws Error when the package name, directory, or version is empty.
  */
 export function releaseIdentity(
   pkg: Pick<WorkspacePackage, "directory" | "manifest">,

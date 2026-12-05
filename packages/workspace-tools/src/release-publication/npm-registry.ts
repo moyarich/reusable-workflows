@@ -3,6 +3,15 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+/**
+ * Query a specific package version from an npm-compatible registry using an isolated temporary npm configuration.
+ * @param identity - Package name and exact version.
+ * @param registry - Registry URL and optional authentication token.
+ * @param field - Version existence or distribution metadata to query.
+ * @returns True for a successful version query, parsed distribution metadata for dist, or null for a not-found response.
+ * @throws Error for other npm failures or invalid distribution JSON.
+ * @remarks Requires npm on PATH. Authentication is supplied through the subprocess environment.
+ */
 export function queryNpmField(
   identity: { name: string; version: string },
   registry: { url: string; token?: string },

@@ -7,6 +7,9 @@ import {
 } from "./discovery.js";
 import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
+/**
+ * Package manifest fields used by workspace discovery and publication planning.
+ */
 export interface WorkspaceManifest {
   name?: string;
   version?: string;
@@ -20,16 +23,30 @@ export interface WorkspaceManifest {
   files?: string[];
 }
 
+/**
+ * Discovered package with a validated name and version, its manifest path, and workspace-relative directory.
+ */
 export interface WorkspacePackage {
   directory: string;
   file: string;
   manifest: WorkspaceManifest & { name: string; version: string };
 }
 
+/**
+ * Read the declared workspace glob patterns.
+ * @param root - Workspace root directory.
+ * @returns Patterns, or an empty array when no declaration exists.
+ */
 export function workspacePatterns(root: string): string[] {
   return declaredWorkspacePatterns(root) ?? [];
 }
 
+/**
+ * Discover packages with string names and versions from declared workspace directories.
+ * @param root - Workspace root directory.
+ * @returns Validly identified packages in manifest-path order.
+ * @throws Error when a discovered manifest cannot be read or parsed.
+ */
 export function workspacePackages(root: string): WorkspacePackage[] {
   return workspaceManifestFiles(root, workspacePatterns(root))
     .map((file) => {
@@ -46,6 +63,13 @@ export function workspacePackages(root: string): WorkspacePackage[] {
     );
 }
 
+/**
+ * Resolve a package selector against the workspace.
+ * @param root - Workspace root directory.
+ * @param selector - Package name, relative directory, directory basename, or . for the root package.
+ * @returns The first matching package with its manifest.
+ * @throws Error for an invalid selector, missing package, or invalid root identity.
+ */
 export function packageInfo(root: string, selector: string): WorkspacePackage {
   const normalized = selector?.replace(/^\.\//, "");
 
@@ -94,6 +118,11 @@ export function packageInfo(root: string, selector: string): WorkspacePackage {
   return pkg;
 }
 
+/**
+ * Resolve the Git working tree root for the current process.
+ * @returns Absolute repository root reported by git rev-parse.
+ * @throws Error outside a Git checkout or when Git fails.
+ */
 export function repositoryRoot(): string {
   return execFileSync("git", ["rev-parse", "--show-toplevel"], {
     encoding: "utf8",
@@ -101,6 +130,11 @@ export function repositoryRoot(): string {
   }).trim();
 }
 
+/**
+ * Collect unique runtime and optional dependency names for publication ordering.
+ * @param manifest - Package manifest to inspect.
+ * @returns Dependency names; development and peer dependencies are excluded.
+ */
 export function publishDependencyNames(manifest: WorkspaceManifest): string[] {
   return [
     ...new Set([
@@ -110,6 +144,12 @@ export function publishDependencyNames(manifest: WorkspaceManifest): string[] {
   ];
 }
 
+/**
+ * Find direct publish dependencies that are also declared workspace packages.
+ * @param root - Workspace root directory.
+ * @param pkg - Package whose dependencies are inspected.
+ * @returns Matching local packages; external dependencies are omitted.
+ */
 export function workspaceDependencies(
   root: string,
   pkg: WorkspacePackage,
@@ -122,6 +162,13 @@ export function workspaceDependencies(
     .filter((pkg): pkg is WorkspacePackage => pkg !== undefined);
 }
 
+/**
+ * Resolve a package and its transitive local publish dependencies in dependency-first order.
+ * @param root - Workspace root directory.
+ * @param pkg - Requested package.
+ * @returns Ordered packages, including the requested package.
+ * @throws Error when a circular local dependency is detected.
+ */
 export function workspacePublishOrder(
   root: string,
   pkg: WorkspacePackage,

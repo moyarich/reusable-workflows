@@ -11,6 +11,14 @@ var fields = [
 	"peerDependencies",
 	"optionalDependencies"
 ];
+/**
+* Determine whether changed files warrant release preparation.
+* @param directory - Workspace-relative package directory.
+* @param files - Changed repository-relative paths.
+* @param previousManifest - Loads the prior manifest for a changed package.json.
+* @param currentManifest - Loads the current manifest.
+* @returns True for source changes or dependency changes; lockfile, changelog, and other manifest-only changes are ignored.
+*/
 function hasReleaseFileChanges(directory, files, previousManifest, currentManifest) {
 	const prefix = directory === "." ? "" : directory + "/";
 	return files.some((file) => {
@@ -21,12 +29,27 @@ function hasReleaseFileChanges(directory, files, previousManifest, currentManife
 		return fields.some((field) => JSON.stringify(Object.entries(previous[field] ?? {}).sort()) !== JSON.stringify(Object.entries(current[field] ?? {}).sort()));
 	});
 }
+/**
+* Detect dependencies whose declared semantic-version ranges exclude planned local versions.
+* @param manifest - Package manifest to inspect.
+* @param plannedVersions - Map of local package names to proposed versions.
+* @returns True when a valid semver range excludes a planned version.
+*/
 function hasIncompatibleWorkspaceDependency(manifest, plannedVersions) {
 	return fields.some((field) => Object.entries(manifest[field] ?? {}).some(([name, range]) => {
 		const version = plannedVersions.get(name);
 		return version !== void 0 && typeof range === "string" && import_semver.default.validRange(range) !== null && !import_semver.default.satisfies(version, range);
 	}));
 }
+/**
+* Select packages changed since their latest package-scoped tag and expand stable bump selections to affected dependents.
+* @typeParam T - Package candidate type.
+* @param root - Git checkout root.
+* @param packages - Candidates to consider.
+* @param bump - Version bump used to detect incompatible dependents; defaults to patch.
+* @returns Selected candidates in input order.
+* @throws Error when Git history or a required manifest cannot be read.
+*/
 function selectChangedDraftPackages(root, packages, bump = "patch") {
 	const git = (...args) => execFileSync("git", args, {
 		cwd: root,

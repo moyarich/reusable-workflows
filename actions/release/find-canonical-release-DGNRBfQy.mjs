@@ -1,6 +1,14 @@
-import { t as readPublication } from "./publication--JdgkEeE.mjs";
+import { t as readPublication } from "./publication-Cu1kgY9b.mjs";
 // ../workspace-tools/dist/release-publication/release-selection.js
-/** Decide which record owns a release identity before any workflow writes it. */
+/**
+* Select the release record that owns a tag before writing release metadata.
+* @typeParam T - Release record type, including caller-specific fields.
+* @param releases - Candidate release records.
+* @param tag - Expected exact tag.
+* @param matchesDraft - Optional draft identity matcher, defaulting to exact tag equality.
+* @returns Published, reusable draft, or creation decision.
+* @throws Error when multiple drafts match and no published release owns the tag.
+*/
 function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
 	const published = releases.find((release) => !release.draft && release.tag_name === tag);
 	if (published) return {
@@ -26,7 +34,12 @@ function readVersionedMarker(body) {
 	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
 	return matches.length ? [matches[0][1], matches[0][2]] : null;
 }
-/** Resolve the tag from a persistent draft, including earlier tag-only markers. */
+/**
+* Read the canonical tag from a version-two draft marker, including earlier tag-only markers.
+* @param body - GitHub release notes containing optional metadata.
+* @returns Tag string, or undefined when no version-two marker is present.
+* @throws Error when markers are duplicated or the tag field is missing or duplicated.
+*/
 function readDraftTag(body) {
 	const marker = readVersionedMarker(body);
 	if (marker?.[0] !== "v2") return;
