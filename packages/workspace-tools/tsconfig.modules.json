@@ -9,7 +9,8 @@
     "skipLibCheck": true,
     "declaration": true,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true
   },
   "files": [
     "src/release-identity/release-marker.ts",
@@ -56,6 +57,16 @@
     "src/validate-release-identity/release-lookup.ts",
     "src/validate-schema/validate-schema-cli.ts",
     "src/validate-schema/validate-schema.ts",
-    "src/index.ts"
+    "src/index.ts",
+    "src/release-finalize/canonical-release-cli.ts",
+    "src/release-finalize/staged-release-cli.ts",
+    "src/release-publication/release-artifact-cli.ts",
+    "src/release-publication/npm-publication-check-cli.ts",
+    "src/release-finalize/registry-policy-cli.ts",
+    "src/prepare-release/release-drafter-config-cli.ts",
+    "src/publish/bulk-publish-plan-cli.ts",
+    "src/release-identity/draft-release-version-cli.ts",
+    "src/prepare-release/release-package-selection-cli.ts",
+    "src/release-publication/recover-vsix.ts"
   ]
 }

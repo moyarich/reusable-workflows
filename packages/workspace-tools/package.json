@@ -55,14 +55,16 @@
     "dist/index.js",
     "dist/index.d.ts",
     "dist/release-finalize",
-    "dist/release-publication"
+    "dist/release-publication",
+    "dist/prepare-release",
+    "dist/publish"
   ],
   "scripts": {
     "build": "npm run build:modules && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc && vite build --config vite.cli.config.ts --mode reusable-workflows-cli",
-    "test": "vitest run --root ../.. packages/workspace-tools/tests",
+    "test": "vitest run",
     "pack:check": "npm pack --dry-run",
     "build:actions": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist/actions', { recursive: true, force: true });\" && vite build --config vite.actions.config.ts && vite build --config vite.release-runtime.config.ts && vite build --config vite.workflow.config.ts",
-    "build:modules": "tsc -p tsconfig.modules.json"
+    "build:modules": "tsc -p tsconfig.modules.json && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/schemas', 'dist/schemas', { recursive: true });\""
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -282,9 +284,54 @@
       "types": "./dist/validate-schema/validate-schema.d.ts",
       "import": "./dist/validate-schema/validate-schema.js"
     },
-    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs"
+    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs",
+    "./runtime/canonical-release-cli": {
+      "types": "./dist/release-finalize/canonical-release-cli.d.ts",
+      "import": "./dist/release-finalize/canonical-release-cli.js"
+    },
+    "./runtime/staged-release-cli": {
+      "types": "./dist/release-finalize/staged-release-cli.d.ts",
+      "import": "./dist/release-finalize/staged-release-cli.js"
+    },
+    "./runtime/release-artifact-cli": {
+      "types": "./dist/release-publication/release-artifact-cli.d.ts",
+      "import": "./dist/release-publication/release-artifact-cli.js"
+    },
+    "./runtime/npm-publication-check-cli": {
+      "types": "./dist/release-publication/npm-publication-check-cli.d.ts",
+      "import": "./dist/release-publication/npm-publication-check-cli.js"
+    },
+    "./runtime/registry-policy-cli": {
+      "types": "./dist/release-finalize/registry-policy-cli.d.ts",
+      "import": "./dist/release-finalize/registry-policy-cli.js"
+    },
+    "./runtime/release-drafter-config-cli": {
+      "types": "./dist/prepare-release/release-drafter-config-cli.d.ts",
+      "import": "./dist/prepare-release/release-drafter-config-cli.js"
+    },
+    "./runtime/bulk-publish-plan-cli": {
+      "types": "./dist/publish/bulk-publish-plan-cli.d.ts",
+      "import": "./dist/publish/bulk-publish-plan-cli.js"
+    },
+    "./runtime/draft-release-version-cli": {
+      "types": "./dist/release-identity/draft-release-version-cli.d.ts",
+      "import": "./dist/release-identity/draft-release-version-cli.js"
+    },
+    "./runtime/release-package-selection-cli": {
+      "types": "./dist/prepare-release/release-package-selection-cli.d.ts",
+      "import": "./dist/prepare-release/release-package-selection-cli.js"
+    },
+    "./runtime/recover-vsix": {
+      "types": "./dist/release-publication/recover-vsix.d.ts",
+      "import": "./dist/release-publication/recover-vsix.js"
+    }
   },
   "devDependencies": {
-    "@babel/parser": "^8.0.7"
+    "@babel/parser": "^8.0.7",
+    "vite": "^8.3.4",
+    "vitest": "^3.2.4",
+    "typescript": "^5.9.2",
+    "@types/node": "^24.3.1",
+    "@types/semver": "^7.8.0"
   }
 }

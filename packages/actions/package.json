@@ -8,6 +8,7 @@
     "build:actions": "node --input-type=module -e \"import { cpSync, rmSync } from 'node:fs'; rmSync('dist/actions', { recursive: true, force: true }); cpSync('actions', 'dist/actions', { recursive: true });\""
   },
   "dependencies": {
-    "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git"
+    "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git",
+    "@moyarich/workspace-tools": "0.2.2"
   }
 }
