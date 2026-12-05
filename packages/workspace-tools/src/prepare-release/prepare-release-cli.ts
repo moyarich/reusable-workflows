@@ -2,14 +2,14 @@ import { Command, Option } from "commander";
 import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
-import { planChangesetsRelease } from "./changesets-engine.mjs";
-import { gitReleaseNotes } from "./git-release-notes.mjs";
-import { githubReleaseNotes } from "./github-release-notes.mjs";
+import { planChangesetsRelease } from "./changesets-engine.ts";
+import { gitReleaseNotes } from "./git-release-notes.ts";
+import { githubReleaseNotes } from "./github-release-notes.ts";
 import {
   finalizeChangelog,
   releaseChangelogEntry,
-} from "./keep-a-changelog.mjs";
-import { discoverPublishedVersions } from "./publication-state.mjs";
+} from "./keep-a-changelog.ts";
+import { discoverPublishedVersions } from "./publication-state.ts";
 import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
 import { execFileSync } from "node:child_process";
 const command = new Command("workspace-prepare-release")

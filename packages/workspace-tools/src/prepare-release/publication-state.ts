@@ -1,10 +1,30 @@
 import { execFileSync } from "node:child_process";
 import semver from "semver";
+import type { WorkspacePackage } from "../workspace/workspace.ts";
+
+/** Verified stable registry versions; null represents a verified first release. */
+export type PublishedVersions = Record<string, string | null>;
+/** Package name and declared version used for reconciliation. */
+export interface DeclaredRelease {
+  name: string;
+  version: string;
+}
+/** Injectable npm command runner for registry discovery. */
+export type RegistryCommand = (
+  command: string,
+  args: string[],
+  options: { cwd: string; encoding: "utf8"; stdio: ["ignore", "pipe", "pipe"] },
+) => string;
 
 // Query actual registry versions rather than assuming a local tag was published.
 // Registry/network/authentication failures are never treated as first releases.
-export function discoverPublishedVersions(root, packages, run = execFileSync) {
-  const published = Object.create(null);
+/** Query stable versions from configured registries; never infer first releases from failed requests. */
+export function discoverPublishedVersions(
+  root: string,
+  packages: WorkspacePackage[],
+  run: RegistryCommand = execFileSync,
+): PublishedVersions {
+  const published: PublishedVersions = Object.create(null);
   for (const pkg of packages) {
     const name = pkg.manifest.name;
     const args = [
@@ -35,7 +55,7 @@ export function discoverPublishedVersions(root, packages, run = execFileSync) {
         { cause: error },
       );
     }
-    let versions;
+    let versions: unknown;
     try {
       versions = JSON.parse(raw);
     } catch {
@@ -64,7 +84,10 @@ export function discoverPublishedVersions(root, packages, run = execFileSync) {
 }
 
 /** Select declared stable versions that are ahead of verified publication. */
-export function pendingDeclaredReleases(packages, published) {
+export function pendingDeclaredReleases<T extends DeclaredRelease>(
+  packages: T[],
+  published: PublishedVersions,
+): T[] {
   return packages.filter(({ name, version }) => {
     if (!Object.hasOwn(published, name))
       throw new Error("Missing verified publication state for " + name);

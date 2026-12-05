@@ -1,13 +1,25 @@
 import { execFileSync } from "node:child_process";
 
-// Resolve the published baseline rather than a newer prepared tag.
+/** Package-scoped Git history used for release notes. */
+export interface GitReleaseBaseline {
+  tags: string[];
+  commit: string | null;
+  range: string;
+}
+/** Identify the package whose notes are requested. */
+export interface NotesPackage {
+  name: string;
+  directory: string;
+}
+
+/** Generate package-scoped notes from the published baseline rather than a newer prepared tag. */
 export function gitReleaseNotes(
-  root,
-  pkg,
-  publishedVersion,
-  reportBaseline = () => {},
+  root: string,
+  pkg: NotesPackage,
+  publishedVersion: string | null,
+  reportBaseline: (baseline: GitReleaseBaseline) => void = () => {},
 ) {
-  const git = (...args) =>
+  const git = (...args: string[]) =>
     execFileSync("git", args, {
       cwd: root,
       encoding: "utf8",
@@ -18,7 +30,7 @@ export function gitReleaseNotes(
       "Git changelog requires full history; fetch tags and unshallow the checkout",
     );
   let range = "HEAD";
-  let baseline = { tags: [], commit: null, range };
+  let baseline: GitReleaseBaseline = { tags: [], commit: null, range };
   if (publishedVersion !== null) {
     const prefixes = [
       ...new Set([pkg.name, pkg.directory === "." ? pkg.name : pkg.directory]),
@@ -62,7 +74,7 @@ export function gitReleaseNotes(
     ":(exclude)" + dir + "CHANGELOG.md",
     ":(exclude)" + dir + "package-lock.json",
   );
-  const groups = new Map();
+  const groups = new Map<string, Set<string>>();
   for (const subject of subjects.split("\n").filter(Boolean)) {
     const match =
       /^(feat|fix|perf|refactor|revert|docs|style|test|build|ci|chore)(?:\([^)]*\))?(!)?:\s*(.+)$/i.exec(
@@ -70,8 +82,8 @@ export function gitReleaseNotes(
       );
     const type = match?.[1].toLowerCase();
     if (
-      ["docs", "style", "test", "build", "ci", "chore"].includes(type) &&
-      !match[2]
+      ["docs", "style", "test", "build", "ci", "chore"].includes(type ?? "") &&
+      !match?.[2]
     )
       continue;
     if (/^(release|bump version|merge )\b/i.test(subject)) continue;
@@ -85,7 +97,7 @@ export function gitReleaseNotes(
     const message = (match ? match[3] : subject).trim();
     if (!message) continue;
     if (!groups.has(category)) groups.set(category, new Set());
-    groups.get(category).add("- " + message);
+    groups.get(category)!.add("- " + message);
   }
   return [...groups]
     .map(

@@ -1,5 +1,5 @@
-import { finalizeChangelog } from "../../../workspace-tools/src/prepare-release/keep-a-changelog.mjs";
-import { draftNotes } from "../../../workspace-tools/src/prepare-release/github-release-notes.mjs";
+import { finalizeChangelog } from "../../../workspace-tools/src/prepare-release/keep-a-changelog.ts";
+import { draftNotes } from "../../../workspace-tools/src/prepare-release/github-release-notes.ts";
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

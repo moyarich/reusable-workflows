@@ -9,7 +9,7 @@ const categories = [
   "Security",
 ];
 
-function sections(markdown) {
+function sections(markdown: string) {
   const matches = [...markdown.matchAll(/^## (.+)$/gm)];
   return matches.map((match, index) => ({
     heading: match[1].trim(),
@@ -22,10 +22,10 @@ function sections(markdown) {
   }));
 }
 
-function notes(body) {
-  const result = new Map();
-  let category;
-  let entry;
+function notes(body: string) {
+  const result = new Map<string, string[]>();
+  let category: string | undefined;
+  let entry: string[] | undefined;
   for (const line of body.trim().split("\n")) {
     if (!line.trim()) continue;
     if (line.startsWith("### ")) {
@@ -35,7 +35,7 @@ function notes(body) {
         throw new Error("Unsupported note category: " + category);
       if (!result.has(category)) result.set(category, []);
     } else if (category && line.startsWith("- ")) {
-      entry = result.get(category);
+      entry = result.get(category)!;
       entry.push(line);
     } else if (entry && /^ {2,}\S/.test(line)) {
       entry[entry.length - 1] += "\n" + line;
@@ -48,11 +48,19 @@ function notes(body) {
 
 // generatedNotes is extracted from Changesets output by the caller. Explicit
 // categories are supplied by the release request, not inferred from bump type.
+/** Optional GitHub comparison link context. */
+export interface ChangelogLinks {
+  repository: string;
+  tag: string;
+  previousTag?: string;
+}
+
+/** Finalize the unreleased section while preserving historical entries. */
 export function finalizeChangelog(
-  original,
-  version,
+  original: string,
+  version: string,
   generatedNotes = "",
-  links,
+  links?: ChangelogLinks,
   date = new Date().toISOString().slice(0, 10),
 ) {
   if (
@@ -88,7 +96,7 @@ export function finalizeChangelog(
   }
   for (const [category, lines] of generated) {
     if (!pending.has(category)) pending.set(category, []);
-    pending.get(category).push(...lines);
+    pending.get(category)!.push(...lines);
   }
   const body = categories
     .filter((category) => pending.get(category)?.length)
@@ -145,7 +153,8 @@ export function finalizeChangelog(
 }
 
 // Extract the target entry only, excluding historical entries and link definitions.
-export function releaseChangelogEntry(markdown, version) {
+/** Extract the selected release entry and structured notes. */
+export function releaseChangelogEntry(markdown: string, version: string) {
   const target = sections(markdown).find(
     (entry) =>
       entry.heading === "[" + version + "]" ||
