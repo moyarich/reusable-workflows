@@ -44,6 +44,8 @@
     "src/copy-workflows/copy-workflows.ts",
     "src/copy-workflows/sync-copy-workflow-choices-cli.ts",
     "src/copy-workflows/sync-copy-workflow-choices.ts",
+    "src/copy-workflows/workflow-release-pin.ts",
+    "src/copy-workflows/workflow-release-pin-cli.ts",
     "src/release-draft-sync/commit-rules.ts",
     "src/release-draft-sync/index.ts",
     "src/release-draft-sync/reconcile-rules.ts",
