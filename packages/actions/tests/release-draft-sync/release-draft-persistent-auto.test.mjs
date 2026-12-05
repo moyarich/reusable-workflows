@@ -38,6 +38,18 @@ function select(version, releases) {
     cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
       recursive: true,
     });
+    const markerDirectory = join(
+      root,
+      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
+    );
+    mkdirSync(markerDirectory, { recursive: true });
+    cpSync(
+      new URL(
+        "../../../workspace-tools/src/release-identity/release-marker.ts",
+        import.meta.url,
+      ),
+      join(markerDirectory, "release-marker.ts"),
+    );
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init");
@@ -157,4 +169,16 @@ test("opaque staged draft identities prevent reusing an already staged version",
   expect(result.status).toBe(0);
   expect(result.output).toMatch(/baseline-tag=@example\/pkg@0\.2\.0/);
   expect(result.output).toMatch(/version=0\.2\.1$/);
+});
+
+test("an ordinary temporary draft retains its canonical version", () => {
+  const draft = {
+    ...release("0.1.1"),
+    tag_name: "untagged-example",
+    body: "<!-- release-draft-sync:v2\ntag=@example/pkg@0.1.1\n-->",
+  };
+  expect(select("0.1.0", [release("0.1.0", false), draft])).toEqual({
+    status: 0,
+    output: "version=0.1.1",
+  });
 });

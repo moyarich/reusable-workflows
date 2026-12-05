@@ -240,6 +240,7 @@ jobs:
           sparse-checkout: |
             actions
             .github/release-drafter-template.yml
+            packages/workspace-tools/src/release-identity/release-marker.ts
           sparse-checkout-cone-mode: false
       - name: Parse typed dispatch inputs
         id: typed
@@ -333,13 +334,14 @@ jobs:
           export RELEASES_FILE
           node --input-type=module <<'NODE'
           import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
+          import { readDraftTag } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-marker.ts";
           import { readFileSync, appendFileSync } from "node:fs";
           import { join } from "node:path";
           const e = process.env;
           const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
           const prefix = e.TAG_PREFIX;
           const publication = r => readPublication(r.body);
-          const canonicalTag = r => (r.draft && publication(r)?.tag) || r.tag_name;
+          const canonicalTag = r => (r.draft && (publication(r)?.tag || readDraftTag(r.body ?? ""))) || r.tag_name;
           const versionOf = r => canonicalTag(r).startsWith(prefix) ? canonicalTag(r).slice(prefix.length) : "";
           const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
           const staged = r => {
@@ -549,6 +551,7 @@ jobs:
           RESOLVED_VERSION: ${{ steps.native.outputs.resolved_version }}
           TARGET_KEY: ${{ steps.history.outputs.target-key }}
           NATIVE_TAG: ${{ steps.native.outputs.tag_name }}
+          NATIVE_NAME: ${{ steps.native.outputs.name }}
         run: |
           set -euo pipefail
           if [ -z "$RESOLVED_VERSION" ] && [ -z "$RELEASE_TAG_INPUT" ]; then
@@ -559,6 +562,13 @@ jobs:
           RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
           CANONICAL="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
           EXISTING="$(jq -c 'select(.draft == true)' <<< "$CANONICAL")"
+          # An old opaque draft without canonical metadata cannot safely be adopted.
+          # Block competing records with the same release name instead of creating a duplicate.
+          legacy="$(jq -c --arg name "$NATIVE_NAME" --arg id "$(jq -r '.id // empty' <<< "$EXISTING")" '[.[][] | select(.draft and (.tag_name | startswith("untagged-")) and .name == $name and (.id | tostring) != $id)]' <<< "$RELEASES")"
+          if [ "$(jq length <<< "$legacy")" != "0" ]; then
+            echo "::error::Unresolved competing draft(s) for $EXPECTED_TAG: $(jq -r 'map(.id | tostring) | join(", ")' <<< "$legacy"). Reconcile draft identity metadata before retrying."
+            exit 1
+          fi
 
           EXISTING_BODY_FILE="$RUNNER_TEMP/existing-release-body.md"
           : > "$EXISTING_BODY_FILE"
@@ -577,7 +587,7 @@ jobs:
             jq -r '.body // ""' <<< "$EXISTING" > "$EXISTING_BODY_FILE"
 
             SEED_SHA="$(
-              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p'                 "$EXISTING_BODY_FILE" |
+              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p; s/^seed-sha=\(.*\)$/\1/p'                 "$EXISTING_BODY_FILE" |
                 head -n 1
             )"
 
@@ -597,7 +607,7 @@ jobs:
             printf '%s' "$SEED_BODY_BASE64" | base64 --decode > "$EXISTING_BODY_FILE"
 
             SEED_SHA="$(
-              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p' "$EXISTING_BODY_FILE" |
+              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p; s/^seed-sha=\(.*\)$/\1/p' "$EXISTING_BODY_FILE" |
                 head -n 1
             )"
 
@@ -786,6 +796,8 @@ jobs:
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
           RELEASE_NAME: ${{ steps.identity.outputs.name }}
           RELEASE_VERSION: ${{ steps.identity.outputs.version }}
+          TARGET_KEY: ${{ steps.history.outputs.target-key }}
+          SEED_SHA: ${{ steps.reconcile-inputs.outputs.seed-sha }}
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
@@ -861,6 +873,7 @@ jobs:
           export RELEASES_FILE
           node --input-type=module <<'NODE'
           import { selectCanonicalRelease } from "./.github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs";
+          import { writeReleaseMarker } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-marker.ts";
           import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
           import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
           import { execFileSync } from "node:child_process";
@@ -878,19 +891,18 @@ jobs:
             appendFileSync(e.GITHUB_OUTPUT, "eligible=false\nreason=already staged\n");
             process.exit(0);
           }
-          if (existing?.tag_name && existing.tag_name !== tag)
-            throw Error("Matching draft uses a temporary tag; refusing a competing draft");
-          if (releases.some(r => r.draft && r.tag_name !== tag && r.tag_name.startsWith(tag)))
-            throw Error("Ambiguous native draft selection for " + tag);
           if (String(existing?.id ?? "") !== e.EXISTING_ID)
             throw Error("Draft identity changed during reconciliation; rerun");
           if (existing && (existing.body ?? "").trimEnd() !== readFileSync(e.EXISTING_BODY_FILE, "utf8").trimEnd())
             throw Error("Draft notes changed during reconciliation; rerun");
-          // Release Drafter v7.11.0 only reads its first 1000 releases.
-          // Never risk creating a duplicate if the selected draft is older.
-          if (existing && releases.indexOf(existing) >= 1000)
-            throw Error("Draft is outside the native release lookup window");
-          const body = readFileSync(e.BODY_FILE, "utf8").trimEnd();
+          const body = writeReleaseMarker(readFileSync(e.BODY_FILE, "utf8"), {
+            package: e.PACKAGE_NAME || e.TARGET_KEY,
+            version: e.RELEASE_VERSION,
+            tag,
+            target: e.TARGET_KEY,
+            "seed-sha": e.SEED_SHA,
+          });
+          writeFileSync(e.BODY_FILE, body + "\n");
           // The native renderer expands version variables in its second pass.
           // Fail closed on literal reserved tokens rather than altering curated notes.
           const reserved = /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;
@@ -947,15 +959,15 @@ jobs:
             exit 1
           fi
           RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          MATCHES="$(jq -c --arg tag "$EXPECTED_TAG" '[.[][] | select(.tag_name | startswith($tag))]' <<< "$RELEASES")"
+          MATCHES="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
           if [ -n "$EXISTING_ID" ]; then
-            jq -e --arg tag "$EXPECTED_TAG" --arg id "$EXISTING_ID" 'length == 1 and .[0].draft and .[0].tag_name == $tag and (.[0].id | tostring) == $id' <<< "$MATCHES" >/dev/null
-            if [ "$(jq -r '.[0].body // ""' <<< "$MATCHES")" != "$(cat "$EXISTING_BODY_FILE")" ]; then
+            jq -e --arg id "$EXISTING_ID" '.draft and (.id | tostring) == $id' <<< "$MATCHES" >/dev/null || { echo "::error::Canonical draft identity changed for $EXPECTED_TAG (expected ID $EXISTING_ID)."; exit 1; }
+            if [ "$(jq -r '.body // ""' <<< "$MATCHES")" != "$(cat "$EXISTING_BODY_FILE")" ]; then
               echo "::error::Existing draft was edited during preview; rerun."
               exit 1
             fi
           else
-            jq -e 'length == 0' <<< "$MATCHES" >/dev/null
+            [[ -z "$MATCHES" ]] || { echo "::error::Canonical release appeared for $EXPECTED_TAG."; exit 1; }
           fi
 
       - name: Archive previous release notes before replacement
@@ -978,12 +990,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')" == "$EXPECTED_HEAD" ]] || { echo "::error::Target branch advanced; rerun drafting"; exit 1; }
-          matches="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name | startswith($tag))]')"
+          matches="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
           if [[ -n "$EXISTING_ID" ]]; then
-            jq -e --arg id "$EXISTING_ID" --arg tag "$RELEASE_TAG" 'length == 1 and .[0].draft == true and .[0].tag_name == $tag and (.[0].id | tostring) == $id' <<< "$matches" >/dev/null
-            [[ "$(jq -r '.[0].body // ""' <<< "$matches")" == "$(cat "$EXISTING_BODY_FILE")" ]] || { echo "::error::Draft changed during backup; rerun drafting"; exit 1; }
+            jq -e --arg id "$EXISTING_ID" '.draft and (.id | tostring) == $id' <<< "$matches" >/dev/null || { echo "::error::Canonical draft identity changed for $RELEASE_TAG (expected ID $EXISTING_ID)."; exit 1; }
+            [[ "$(jq -r '.body // ""' <<< "$matches")" == "$(cat "$EXISTING_BODY_FILE")" ]] || { echo "::error::Draft changed during backup; rerun drafting"; exit 1; }
           else
-            jq -e 'length == 0' <<< "$matches" >/dev/null
+            [[ -z "$matches" ]] || { echo "::error::Canonical release appeared for $RELEASE_TAG."; exit 1; }
           fi
 
       - name: Create or update the selected GitHub draft
@@ -1051,7 +1063,11 @@ jobs:
             exit 1
           fi
           RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-          jq -e --arg tag "$RELEASE_TAG" '.draft == true and .tag_name == $tag' <<< "$RELEASE" >/dev/null
+          verified="$(jq -c '[.]' <<< "$RELEASE" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
+          if ! jq -e --arg id "$RELEASE_ID" '.draft == true and (.id | tostring) == $id' <<< "$verified" >/dev/null; then
+            echo "::error::Draft verification failed: release ID $RELEASE_ID, canonical tag $RELEASE_TAG, returned tag $(jq -r .tag_name <<< "$RELEASE")."
+            exit 1
+          fi
           if [ "$(jq -r '.body // ""' <<< "$RELEASE")" != "$(cat "$BODY_FILE")" ]; then
             echo "::error::Stored release notes differ from the reconciled body."
             exit 1

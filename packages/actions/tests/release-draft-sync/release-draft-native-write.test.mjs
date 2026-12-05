@@ -60,6 +60,18 @@ function prepare(releases, existingId = "", notes = body) {
     cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
       recursive: true,
     });
+    const markerDirectory = join(
+      root,
+      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
+    );
+    mkdirSync(markerDirectory, { recursive: true });
+    cpSync(
+      new URL(
+        "../../../workspace-tools/src/release-identity/release-marker.ts",
+        import.meta.url,
+      ),
+      join(markerDirectory, "release-marker.ts"),
+    );
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
     writeFileSync(join(root, "body.md"), notes);
@@ -76,6 +88,9 @@ function prepare(releases, existingId = "", notes = body) {
           RELEASE_TAG: tag,
           RELEASE_VERSION: "0.1.1",
           RELEASE_NAME: "MDX v0.1.1",
+          PACKAGE_NAME: "@example/mdx",
+          TARGET_KEY: "packages/mdx",
+          SEED_SHA: "abc123",
           EXISTING_ID: existingId,
           EXISTING_BODY_FILE: join(root, "existing.md"),
           BODY_FILE: join(root, "body.md"),
@@ -127,7 +142,9 @@ describe("native exact-tag draft writes", () => {
       config.replacers[0].search,
       "$",
     );
-    expect(restored).toBe(body.trimEnd());
+    expect(restored).toContain("<!-- release-draft-sync:v2\n");
+    expect(restored).toContain("tag=" + tag + "\n");
+    expect(restored.endsWith(body.trimEnd())).toBe(true);
   });
 
   it("skips published versions even when several draft records claim the same tag", () => {
@@ -141,13 +158,10 @@ describe("native exact-tag draft writes", () => {
     expect(config).toBeUndefined();
   });
 
-  it("refuses duplicate drafts and ambiguous prefix candidates", () => {
-    for (const releases of [
-      [draft(1, tag), draft(2, tag)],
-      [draft(1, tag + "0")],
-    ]) {
-      expect(prepare(releases).result.status).not.toBe(0);
-    }
+  it("refuses duplicate canonical drafts but ignores unrelated tag prefixes", () => {
+    expect(prepare([draft(1, tag), draft(2, tag)]).result.status).not.toBe(0);
+    const unrelated = prepare([draft(1, tag + "0")]);
+    expect(unrelated.result.status, unrelated.result.stderr).toBe(0);
   });
 
   it("refuses changed draft identities, edited notes and literal version tokens", () => {
