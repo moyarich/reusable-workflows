@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
-import { declaredWorkspacePatterns, workspaceManifestFiles } from "./discovery.js";
+import {
+  declaredWorkspacePatterns,
+  workspaceManifestFiles,
+} from "./discovery.js";
 import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
 export interface WorkspaceManifest {
@@ -31,7 +34,9 @@ export function workspacePackages(root: string): WorkspacePackage[] {
   return workspaceManifestFiles(root, workspacePatterns(root))
     .map((file) => {
       const directory = relative(root, dirname(file)).split(sep).join("/");
-      const manifest = JSON.parse(readFileSync(file, "utf8")) as WorkspaceManifest;
+      const manifest = JSON.parse(
+        readFileSync(file, "utf8"),
+      ) as WorkspaceManifest;
       return { directory, file, manifest };
     })
     .filter(

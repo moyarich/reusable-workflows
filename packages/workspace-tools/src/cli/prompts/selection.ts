@@ -1,7 +1,10 @@
 /** Interactive CLI prompting utilities. @module */
 import { readFileSync } from "node:fs";
 import { basename, dirname, relative, sep } from "node:path";
-import { declaredWorkspacePatterns, workspaceManifestFiles } from "../../workspace/discovery.js";
+import {
+  declaredWorkspacePatterns,
+  workspaceManifestFiles,
+} from "../../workspace/discovery.js";
 import { spawnSync } from "node:child_process";
 import { assertInteractive, chooseOne } from "./index.js";
 
@@ -10,10 +13,16 @@ export function packageChoices(
   root = process.cwd(),
 ): { name: string; value: string }[] {
   const choices = [{ name: "Root package (.)", value: "." }];
-  for (const file of workspaceManifestFiles(root, declaredWorkspacePatterns(root) ?? [])) {
+  for (const file of workspaceManifestFiles(
+    root,
+    declaredWorkspacePatterns(root) ?? [],
+  )) {
     const directory = relative(root, dirname(file)).split(sep).join("/");
     const pkg = JSON.parse(readFileSync(file, "utf8"));
-    choices.push({ name: `${pkg.name ?? basename(directory)} (${directory})`, value: directory });
+    choices.push({
+      name: `${pkg.name ?? basename(directory)} (${directory})`,
+      value: directory,
+    });
   }
   return choices;
 }

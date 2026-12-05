@@ -1,5 +1,8 @@
 import type { Manifest } from "./workspace-rules.js";
-import { declaredWorkspacePatterns, workspaceManifestFiles } from "../discovery.js";
+import {
+  declaredWorkspacePatterns,
+  workspaceManifestFiles,
+} from "../discovery.js";
 import { resolveWorkspaceManifests } from "./resolve-manifests.js";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -25,11 +28,13 @@ export async function resolveWorkspaces({
   const root = path.resolve(cwd);
   const patterns = declaredWorkspacePatterns(root);
   if (!patterns) throw new Error("No npm workspaces declared");
-  const all = await Promise.all(workspaceManifestFiles(root, patterns).map(async (file) => ({
-    directory: slash(path.relative(root, path.dirname(file))),
-    absolute: path.dirname(file),
-    pkg: await read(file),
-  })));
+  const all = await Promise.all(
+    workspaceManifestFiles(root, patterns).map(async (file) => ({
+      directory: slash(path.relative(root, path.dirname(file))),
+      absolute: path.dirname(file),
+      pkg: await read(file),
+    })),
+  );
   const { result, graph, batches } = resolveWorkspaceManifests(
     all,
     packageSelector,
