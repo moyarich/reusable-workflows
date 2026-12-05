@@ -4,11 +4,11 @@ on:
     branches: [main]
     paths:
       - "packages/workspace-tools/**"
-      - ".github/workflows/ci_workspace-tools-standalone.yml"
+      - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   pull_request:
     paths:
       - "packages/workspace-tools/**"
-      - ".github/workflows/ci_workspace-tools-standalone.yml"
+      - ".github/workflows/rw_ci_workspace-tools-standalone.yml"
   workflow_dispatch:
 permissions:
   contents: read
