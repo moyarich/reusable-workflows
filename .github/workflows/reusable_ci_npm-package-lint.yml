@@ -94,7 +94,9 @@ jobs:
           NODE
           fi
           npm-pkg-lint-wrapper() {
-            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint --tarball "$1")
+            # Parser libraries may be runtime dependencies of developer-facing CLIs.
+            # Keep the packed installation checks; do not move runtime imports to devDependencies.
+            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint --allow-dependency @babel/parser --tarball "$1")
           }
           validate-exports() {
             local manifest="$1"
