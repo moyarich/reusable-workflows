@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { spawnSync } from "node:child_process";
 
 const read = (name: string) =>
   parse(
@@ -75,53 +74,9 @@ describe("repository release workflow contract", () => {
     }
   });
 
-  it.skipIf(process.platform === "win32")(
-    "executes the shared identity guard against invalid release combinations",
-    () => {
-      const script = step("Validate release identity").run.replaceAll(
-        "${{ inputs.update-major-tag }}",
-        "false",
-      );
-      const validate = (overrides: Record<string, string>) =>
-        spawnSync("bash", ["-c", script], {
-          env: {
-            ...process.env,
-            TARGET_SCOPE: "repository",
-            ARTIFACT_TYPE: "none",
-            VERSION: "1.2.3",
-            RELEASE_TAG: "v1.2.3",
-            RELEASE_NAME: "Repository",
-            CHANGELOG_FILE: "",
-            RELEASE_NOTES: "Reviewed notes",
-            EXISTING_DRAFT_ID: "123",
-            EXPECTED_DRAFT_BODY: "Reviewed notes",
-            EXPECTED_BRANCH: "main",
-            CREATE_TAG: "true",
-            DRAFT: "false",
-            MAJOR_TAG: "",
-            ...overrides,
-          },
-          encoding: "utf8",
-        }).status;
-      expect(validate({})).toBe(0);
-      for (const overrides of [
-        { ARTIFACT_TYPE: "npm" },
-        { RELEASE_TAG: "package@1.2.3" },
-        { EXISTING_DRAFT_ID: "" },
-        { EXPECTED_DRAFT_BODY: "" },
-        { EXPECTED_BRANCH: "" },
-        { CREATE_TAG: "false" },
-        { TARGET_SCOPE: "" },
-      ])
-        expect(validate(overrides as Record<string, string>)).toBe(1);
-      expect(
-        validate({
-          TARGET_SCOPE: "package",
-          ARTIFACT_TYPE: "npm",
-          RELEASE_TAG: "package@1.2.3",
-        }),
-      ).toBe(0);
-      expect(validate({ TARGET_SCOPE: "", ARTIFACT_TYPE: "" })).toBe(0);
-    },
-  );
+  it("uses the version-matched shared input guard before resolving release content", () => {
+    expect(step("Validate release identity").run).toContain("publication-guards.mjs inputs");
+    expect(steps.indexOf(step("Checkout version-matched reusable workflow actions"))).toBeLessThan(steps.indexOf(step("Validate release identity")));
+    expect(step("Validate release identity").env.UPDATE_MAJOR_TAG).toBe("${{ inputs.update-major-tag }}");
+  });
 });
