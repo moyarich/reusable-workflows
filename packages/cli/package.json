@@ -2,10 +2,7 @@
   "name": "@moyarich/reusable-workflows-cli",
   "version": "0.2.2",
   "type": "module",
-  "description": "Commander CLI for reusable workflows",
-  "bin": {
-    "reusable-workflows-cli": "dist/bin/cli.mjs"
-  },
+  "description": "Compatibility exports for @moyarich/workspace-tools",
   "files": [
     "dist",
     "README.md",
@@ -15,16 +12,14 @@
     "index.d.ts"
   ],
   "scripts": {
-    "build": "vite build --config vite.config.ts && tsc -p tsconfig.modules.json",
+    "build": "tsc -p tsconfig.modules.json && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/schemas', 'dist/schemas', { recursive: true });\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:pack": "npm run build && npm pack --dry-run",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "test": "vitest run",
     "test:copy-workflows": "vitest run tests/copy-files-to-another-repository/copy-workflow-generation.",
-    "build:workflow-runtime": "vite build --config vite.workflow.config.ts",
     "prebuild": "npm run build:release-marker --workspace @moyarich/workspace-tools",
-    "prebuild:workflow-runtime": "npm run build:release-marker --workspace @moyarich/workspace-tools",
     "pretest": "npm run build:release-marker --workspace @moyarich/workspace-tools"
   },
   "dependencies": {

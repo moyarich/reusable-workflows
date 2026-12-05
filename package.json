@@ -10,10 +10,10 @@
   "scripts": {
     "dev": "npm run dev --workspace @moyarich/reusable-workflows-playground",
     "build:playground": "npm run build --workspace @moyarich/reusable-workflows-playground",
-    "build:cli": "npm run build -w @moyarich/reusable-workflows-cli",
+    "build:cli": "npm run build:workspace-tools && npm run build -w @moyarich/reusable-workflows-cli",
     "check:pack": "npm run check:pack --workspace @moyarich/reusable-workflows-cli && npm run pack:check --workspace @moyarich/workspace-tools",
     "build:actions": "npm run build:actions --workspace @moyarich/workspace-tools && npm run build:actions --workspace @moyarich/reusable-workflows-actions && npm run assemble:actions",
-    "build:all": "npm run build:cli && npm run build:actions && npm run build:workspace-tools",
+    "build:all": "npm run build:cli && npm run build:actions",
     "check:actions": "npm run build:actions && node --input-type=module -e \"import { execFileSync } from 'node:child_process'; const changes = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'actions/'], { encoding: 'utf8' }); if (changes.trim()) { console.error(changes); process.exitCode = 1; }\"",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.tests.json --noEmit",
     "lint": "eslint . --max-warnings 0",
