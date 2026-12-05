@@ -1,6 +1,12 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
+/**
+ * Compile a workspace path glob into an anchored regular expression.
+ * @param glob - Slash-separated pattern supporting *, **, and ?.
+ * @returns A regular expression matching the entire relative path.
+ * @remarks Other regular expression metacharacters are treated literally.
+ */
 export function globRegex(glob: string) {
   let pattern = "^";
   for (let i = 0; i < glob.length; i++) {
@@ -35,7 +41,12 @@ export function globRegex(glob: string) {
   return new RegExp(pattern + "$");
 }
 
-/** Enumerate declared workspace manifests from the working tree, not Git's index. */
+/**
+ * Discover declared workspace manifests from the working tree, including untracked files.
+ * @param root - Repository root directory.
+ * @param patterns - Inclusion globs and exclusion globs prefixed with !.
+ * @returns Sorted absolute package.json paths; generated and dependency directories are skipped.
+ */
 export function workspaceManifestFiles(
   root: string,
   patterns: string[],
@@ -74,6 +85,12 @@ export function workspaceManifestFiles(
   return result.sort();
 }
 
+/**
+ * Read workspace declarations from the root package.json.
+ * @param root - Directory containing the root manifest.
+ * @returns String patterns from array or object-form workspaces, or undefined when unavailable.
+ * @throws SyntaxError when the root manifest contains invalid JSON.
+ */
 export function declaredWorkspacePatterns(root: string): string[] | undefined {
   const file = path.join(root, "package.json");
   if (!existsSync(file)) return undefined;

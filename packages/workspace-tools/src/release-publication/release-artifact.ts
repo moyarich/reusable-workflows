@@ -2,6 +2,11 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
+/**
+ * Compute npm-compatible checksums for archive bytes.
+ * @param bytes - Complete archive contents.
+ * @returns Hexadecimal SHA-1 and base64 SHA-512 subresource integrity string.
+ */
 export function archiveChecksums(bytes: Buffer) {
   return {
     sha1: createHash("sha1").update(bytes).digest("hex"),
@@ -9,6 +14,9 @@ export function archiveChecksums(bytes: Buffer) {
   };
 }
 
+/**
+ * Canonical package or extension identity used for naming and verifying release archives.
+ */
 export interface ArtifactIdentity {
   type: ArtifactType;
   name: string;
@@ -16,6 +24,9 @@ export interface ArtifactIdentity {
   variant?: string;
 }
 
+/**
+ * GitHub release asset metadata used to decide whether an existing archive can be reused.
+ */
 export interface ReleaseAsset {
   id: number;
   name: string;
@@ -24,14 +35,26 @@ export interface ReleaseAsset {
   state: string;
 }
 
+/**
+ * Supported release artifact types and their canonical filename extensions.
+ */
 export const artifactTypes = Object.freeze({
   npm: ".tgz",
   vscode: ".vsix",
   browser: ".zip",
 });
 
+/**
+ * Artifact format accepted by the release publication pipeline.
+ */
 export type ArtifactType = keyof typeof artifactTypes;
 
+/**
+ * Construct a canonical artifact filename from validated package identity.
+ * @param identity - Artifact type, package name, version, and optional variant.
+ * @returns Filename with the correct extension and normalized npm scope.
+ * @throws Error for unsupported formats or malformed identity fields.
+ */
 export function artifactName({
   type,
   name,
@@ -55,6 +78,14 @@ export function artifactName({
   );
 }
 
+/**
+ * Plan attachment of an archive to an already published release without replacing existing assets.
+ * @param release - Published release metadata, including assets and mutability.
+ * @param filename - Expected canonical asset name.
+ * @param digest - Independently recorded SHA-256 digest prefixed with sha256:.
+ * @returns A reuse action with the existing asset ID, or an attach action.
+ * @throws Error for ambiguous assets, mismatched digests, drafts, or unknown or immutable release state when attachment is needed.
+ */
 export function planPublishedAssetBackfill(
   release: { draft: boolean; assets?: ReleaseAsset[]; immutable?: boolean },
   filename: string,
@@ -79,6 +110,15 @@ export function planPublishedAssetBackfill(
   return { action: "attach" };
 }
 
+/**
+ * Verify archive digest and embedded manifest identity without unpacking to disk.
+ * @param file - Archive path.
+ * @param identity - Expected artifact type, name, and version.
+ * @param digest - Optional independently recorded SHA-256 digest.
+ * @returns Actual SHA-256 digest prefixed with sha256:.
+ * @throws Error for mismatched identity, digest, invalid manifest, or archive command failure.
+ * @remarks Requires tar for npm archives or unzip for VSIX and browser archives.
+ */
 export function verifyArtifact(
   file: string,
   identity: ArtifactIdentity,
@@ -116,7 +156,13 @@ export function verifyArtifact(
   return actual;
 }
 
-/** Compare the companion ZIP to the registry-verified npm package without extracting files. */
+/**
+ * Compare the companion ZIP against the registry-verified npm tarball without extracting files.
+ * @param tarball - Canonical npm .tgz path.
+ * @param zip - Companion ZIP path, with the package/ prefix removed.
+ * @throws Error if paths, contents, or archive structure differ, or Python execution fails.
+ * @remarks Requires python3 on PATH.
+ */
 export function verifyNpmZip(tarball: string, zip: string) {
   try {
     execFileSync(

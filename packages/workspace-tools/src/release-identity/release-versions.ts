@@ -1,12 +1,18 @@
 import { execFileSync } from "node:child_process";
 import semver from "semver";
 
+/**
+ * Package identity and current manifest version supplied to version resolution.
+ */
 export interface VersionedPackage {
   name: string;
   directory: string;
   version: string;
   [key: string]: unknown;
 }
+/**
+ * Version selection policy for automatic, explicit bump, manifest, or exact-version releases.
+ */
 export interface ReleaseVersionOptions {
   mode: "auto" | "bump" | "package-json" | "exact";
   bump?:
@@ -22,8 +28,13 @@ export interface ReleaseVersionOptions {
 }
 
 /**
- * Resolve versions for any package workspace; package scoped Git tags are
- * canonical, and auto increments the latest stable release tag by one patch.
+ * Resolve release versions without changing package manifests. Automatic mode uses the latest stable package-scoped tag and current manifest as a baseline.
+ * @typeParam T - Package record type, including caller-specific fields.
+ * @param packages - Nonempty list of selected packages.
+ * @param options - Version selection policy, initial version, and optional bump or exact target.
+ * @param listTags - Tag lookup callback; defaults to querying Git in the current directory.
+ * @returns Package records with resolved version, previous manifest version, and major version string.
+ * @throws Error for empty selection, invalid mode, or invalid semantic versions.
  */
 export function resolveReleaseVersions<T extends VersionedPackage>(
   packages: T[],
