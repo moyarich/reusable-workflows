@@ -128,26 +128,44 @@ export function resolveRepositoryVersion(
   if (!["patch", "minor", "major"].includes(options.bump))
     throw Error("Repository preparation supports stable bumps only");
   const published = releases
-    .filter(r => !r.draft && !r.prerelease && /^v[0-9]/.test(r.tag_name))
-    .map(r => r.tag_name.slice(1))
+    .filter((r) => !r.draft && !r.prerelease && /^v[0-9]/.test(r.tag_name))
+    .map((r) => r.tag_name.slice(1))
     .filter(stable)
     .sort(semver.compare)
     .at(-1);
   let version: string;
   switch (options.mode) {
-    case "exact": version = options.exact; break;
-    case "package-json": version = current; break;
+    case "exact":
+      version = options.exact;
+      break;
+    case "package-json":
+      version = current;
+      break;
     case "auto":
       version = published
-        ? (semver.gt(current, published) ? current : semver.inc(published, options.bump as "patch" | "minor" | "major")!)
-        : (semver.gt(current, options.initial) ? current : options.initial);
+        ? semver.gt(current, published)
+          ? current
+          : semver.inc(published, options.bump as "patch" | "minor" | "major")!
+        : semver.gt(current, options.initial)
+          ? current
+          : options.initial;
       break;
     case "bump":
-      version = semver.inc(published && semver.gt(published, current) ? published : current, options.bump as "patch" | "minor" | "major")!;
+      version = semver.inc(
+        published && semver.gt(published, current) ? published : current,
+        options.bump as "patch" | "minor" | "major",
+      )!;
       break;
-    default: throw Error("Unsupported repository version mode");
+    default:
+      throw Error("Unsupported repository version mode");
   }
-  if (!stable(version) || semver.lt(version, current) || (published && !semver.gt(version, published)))
-    throw Error("Repository version must be stable, unpublished and not move backward");
+  if (
+    !stable(version) ||
+    semver.lt(version, current) ||
+    (published && !semver.gt(version, published))
+  )
+    throw Error(
+      "Repository version must be stable, unpublished and not move backward",
+    );
   return version;
 }
