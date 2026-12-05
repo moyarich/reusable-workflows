@@ -11,12 +11,12 @@ The private root manifest is the repository release version, not an npm publicat
 
 Target scope identifies what is versioned; artifact type identifies the distributable produced by that target. Publication destinations are a separate concern.
 
-| Target scope | Artifact type | Publication |
-| --- | --- | --- |
-| `repository` | `none` | GitHub Release and source tag |
-| `package` | `npm` | GitHub Release and configured npm registries |
-| `package` | `vscode` | GitHub Release and configured extension registries |
-| `package` | `browser` | GitHub Release and configured browser stores |
+| Target scope | Artifact type | Publication                                        |
+| ------------ | ------------- | -------------------------------------------------- |
+| `repository` | `none`        | GitHub Release and source tag                      |
+| `package`    | `npm`         | GitHub Release and configured npm registries       |
+| `package`    | `vscode`      | GitHub Release and configured extension registries |
+| `package`    | `browser`     | GitHub Release and configured browser stores       |
 
 The repository workflow passes `target-scope: repository` and `artifact-type: none` to the shared release workflow. The shared workflow validates the combination and requires a conventional repository tag. Existing callers may omit these new inputs during migration. The registry publication metadata continues to represent package archives only.
 
