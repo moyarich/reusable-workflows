@@ -33,6 +33,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
+  packages: read
 jobs:
   playwright:
     uses: $/.github/workflows/reusable_ci_playwright.yml

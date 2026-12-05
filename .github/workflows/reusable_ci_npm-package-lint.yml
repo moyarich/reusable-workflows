@@ -375,9 +375,9 @@ jobs:
           // support CommonJS require() in TypeScript's Node16 mode.
           const exportEntries = Object.entries(manifest.exports ?? {})
             .filter(([subpath, target]) =>
-              !(subpath.endsWith('.css') &&
-                typeof target === 'string' &&
-                target.endsWith('.css')))
+              !(typeof target === 'string' &&
+                ((subpath.endsWith('.css') && target.endsWith('.css')) ||
+                 (subpath.startsWith('./schemas/') && target.startsWith('./dist/schemas/')))))
             .map(([, target]) => target);
           // A type-only subpath is not a CommonJS runtime entry point.
           // Derive support from JavaScript export conditions, not filenames.
