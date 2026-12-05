@@ -187,7 +187,9 @@ jobs:
       contents: write
       pull-requests: read
     concurrency:
-      group: release-record-write-${{ github.repository }}
+      # Read-only previews must not compete with the repository-wide write lock.
+      # Actual release mutations remain serialized across workflow callers.
+      group: ${{ inputs.dry-run && format('release-draft-preview-{0}-{1}-{2}-{3}', github.repository, github.run_id, github.run_attempt, inputs.target-key || inputs.package-directory || 'root') || format('release-record-write-{0}', github.repository) }}
       cancel-in-progress: false
       queue: max
     outputs:
