@@ -2,6 +2,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
+import {
+  hasReleaseFileChanges,
+  hasIncompatibleWorkspaceDependency,
+} from "./release-package-selection.ts";
 import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
 import {
   resolveReleaseVersions,
@@ -62,31 +66,18 @@ export function hasChangesSinceRelease(
       .trim()
       .split("\n")
       .filter(Boolean);
-    const base = directory === "." ? "" : directory + "/";
-    return files.some((file) => {
-      const local = file.startsWith(base) ? file.slice(base.length) : file;
-      if (local === "package.json") {
-        const previous = JSON.parse(
+    return hasReleaseFileChanges(
+      directory,
+      files,
+      (file) =>
+        JSON.parse(
           execFileSync("git", ["show", `${latest}:${file}`], {
             cwd: root,
             encoding: "utf8",
           }),
-        );
-        const current = JSON.parse(readFileSync(pkg.file, "utf8"));
-        const fields = [
-          "dependencies",
-          "devDependencies",
-          "peerDependencies",
-          "optionalDependencies",
-        ];
-        return fields.some(
-          (field) =>
-            JSON.stringify(Object.entries(previous[field] ?? {}).sort()) !==
-            JSON.stringify(Object.entries(current[field] ?? {}).sort()),
-        );
-      }
-      return !["package-lock.json", "CHANGELOG.md"].includes(local);
-    });
+        ),
+      () => JSON.parse(readFileSync(pkg.file, "utf8")),
+    );
   } catch {
     return true;
   }
@@ -123,12 +114,6 @@ export function prepareRelease(
     return { schemaVersion: 1, packages: [], changedFiles: [] };
 
   const releaseSet = new Map(selected.map((pkg) => [pkg.manifest.name, pkg]));
-  const fields = [
-    "dependencies",
-    "devDependencies",
-    "optionalDependencies",
-    "peerDependencies",
-  ];
   // Expand the release set until every incompatible workspace dependent is included.
   // Semver-compatible dependents can continue using their existing range.
   let resolved: ReturnType<typeof resolveReleaseVersions>;
@@ -145,16 +130,7 @@ export function prepareRelease(
     let added = false;
     for (const pkg of eligible) {
       if (releaseSet.has(pkg.manifest.name)) continue;
-      const incompatible = fields.some((field) =>
-        Object.entries(pkg.manifest[field] ?? {}).some(
-          ([name, range]) =>
-            versions.has(name) &&
-            typeof range === "string" &&
-            semver.validRange(range) !== null &&
-            !semver.satisfies(versions.get(name)!, range),
-        ),
-      );
-      if (incompatible) {
+      if (hasIncompatibleWorkspaceDependency(pkg.manifest, versions)) {
         releaseSet.set(pkg.manifest.name, pkg);
         added = true;
       }

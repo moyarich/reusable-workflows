@@ -44,6 +44,15 @@ export default defineConfig({
         "release-drafter-config": fromPackage(
           "../workspace-tools/src/prepare-release/release-drafter-config-cli.ts",
         ),
+        "bulk-publish-plan": fromPackage(
+          "../workspace-tools/src/publish/bulk-publish-plan-cli.ts",
+        ),
+        "draft-release-version": fromPackage(
+          "../workspace-tools/src/release-identity/draft-release-version-cli.ts",
+        ),
+        "release-package-selection": fromPackage(
+          "../workspace-tools/src/prepare-release/release-package-selection-cli.ts",
+        ),
         "recover-vsix": fromPackage(
           "../workspace-tools/src/release-publication/recover-vsix.ts",
         ),

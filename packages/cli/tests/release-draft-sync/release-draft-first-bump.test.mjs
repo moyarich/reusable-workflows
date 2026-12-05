@@ -10,21 +10,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const workflow = readFileSync(
+import { fileURLToPath } from "node:url";
+
+const runtime = fileURLToPath(
   new URL(
-    "../../../../.github/workflows/reusable_release-drafter.yml",
+    "../../../../actions/release-runtime/draft-release-version.mjs",
     import.meta.url,
   ),
-  "utf8",
 );
-const section = workflow
-  .split("id: resolve-version")[1]
-  ?.split("      - name:")[0];
-const script = section
-  ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1]
-  ?.split("\n")
-  .map((line) => line.replace(/^ {10}/, ""))
-  .join("\n");
 
 describe("release-draft version selection", () => {
   it.each([
@@ -35,7 +28,6 @@ describe("release-draft version selection", () => {
   ])(
     "resolves %s/%s with previous tag %s to %s",
     (mode, bump, previous, expected) => {
-      expect(script).toBeTruthy();
       const root = mkdtempSync(join(tmpdir(), "draft-first-bump-"));
       try {
         mkdirSync(join(root, "packages/lib"), { recursive: true });
@@ -47,26 +39,22 @@ describe("release-draft version selection", () => {
           }),
         );
         const output = join(root, "output");
-        const run = spawnSync(
-          process.execPath,
-          ["--input-type=module", "-e", script],
-          {
-            cwd: root,
-            encoding: "utf8",
-            env: {
-              ...process.env,
-              MODE: mode,
-              BUMP: bump,
-              EXACT: "",
-              EXPLICIT: "",
-              PREVIOUS_TAG: previous,
-              PREFIX: "@example/lib@",
-              DIRECTORY: "packages/lib",
-              INITIAL: "0.1.0",
-              GITHUB_OUTPUT: output,
-            },
+        const run = spawnSync(process.execPath, [runtime], {
+          cwd: root,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            MODE: mode,
+            BUMP: bump,
+            EXACT: "",
+            EXPLICIT: "",
+            PREVIOUS_TAG: previous,
+            PREFIX: "@example/lib@",
+            DIRECTORY: "packages/lib",
+            INITIAL: "0.1.0",
+            GITHUB_OUTPUT: output,
           },
-        );
+        });
         expect(run.status, run.stderr).toBe(0);
         expect(readFileSync(output, "utf8")).toContain(
           "version=" + expected + "\n",

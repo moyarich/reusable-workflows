@@ -100,6 +100,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Checkout version-matched release runtime
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/release-runtime
+          persist-credentials: false
+          sparse-checkout: actions/release-runtime
+          sparse-checkout-cone-mode: false
       - name: Plan dependency levels
         id: plan
         env:
@@ -108,53 +117,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const packages = JSON.parse(process.env.PACKAGES_JSON).included;
-          const byName = new Map(packages.map(pkg => [pkg.name, pkg]));
-          const byDirectory = new Map(packages.map(pkg => [pkg.directory, pkg]));
-          const selector = process.env.SELECTOR;
-          const roots = selector === 'all' ? packages : [byName.get(selector) ?? byDirectory.get(selector)].filter(Boolean);
-          if (!roots.length) throw new Error('Unknown publishable package selector: ' + selector);
-          const selected = new Map();
-          function include(pkg) {
-            if (selected.has(pkg.name)) return;
-            selected.set(pkg.name, pkg);
-            const manifest = JSON.parse(fs.readFileSync(pkg.directory + '/package.json', 'utf8'));
-            for (const name of Object.keys({...manifest.dependencies, ...manifest.optionalDependencies}).sort()) {
-              if (byName.has(name)) include(byName.get(name));
-            }
-          }
-          for (const pkg of roots) include(pkg);
-          const levels = new Map(), visiting = new Set();
-          function level(pkg) {
-            if (levels.has(pkg.name)) return levels.get(pkg.name);
-            if (visiting.has(pkg.name)) throw new Error('Workspace dependency cycle involving ' + pkg.name);
-            visiting.add(pkg.name);
-            const manifest = JSON.parse(fs.readFileSync(pkg.directory + '/package.json', 'utf8'));
-            const dependencyNames = Object.keys({...manifest.dependencies, ...manifest.optionalDependencies});
-            const dependencies = dependencyNames.filter(name => selected.has(name)).map(name => selected.get(name));
-            const depth = dependencies.length ? Math.max(...dependencies.map(level)) + 1 : 0;
-            visiting.delete(pkg.name);
-            levels.set(pkg.name, depth);
-            return depth;
-          }
-          for (const pkg of selected.values()) level(pkg);
-          const depth = Math.max(...levels.values()) + 1;
-          if (depth > 8) throw new Error('Dependency graph has ' + depth + ' levels; bulk workflow supports 8. Extend staged jobs before publishing.');
-          const output = fs.createWriteStream(process.env.GITHUB_OUTPUT, {flags:'a'});
-          output.write('count=' + selected.size + '\n');
-          output.write('depth=' + depth + '\n');
-          for (let i=0; i<8; i++) {
-            const entries = [...selected.values()].filter(p => levels.get(p.name) === i).sort((a,b)=>a.name.localeCompare(b.name));
-            output.write('level-' + i + '=' + JSON.stringify({include: entries}) + '\n');
-          }
-          output.end();
-          const summary = fs.createWriteStream(process.env.GITHUB_STEP_SUMMARY, {flags:'a'});
-          summary.write('# npm publish dependency plan\n\nSelected ' + selected.size + ' package(s) in ' + depth + ' stage(s).\n\n');
-          for (let i=0; i<depth; i++) summary.write('Stage ' + (i+1) + ': ' + [...selected.values()].filter(p=>levels.get(p.name)===i).map(p=>p.name).join(', ') + '\n\n');
-          summary.end();
-          NODE
+          node .github/release-runtime/actions/release-runtime/bulk-publish-plan.mjs
+
   stage-0:
     name: "Stage 1 · ${{ matrix.name }}"
     needs: plan

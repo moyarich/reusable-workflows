@@ -101,3 +101,14 @@ reuses a single matching draft by ID, and rejects ambiguous draft matches.
 The finalizer rechecks the selection before publishing. Draft reconciliation
 leaves duplicates in place for review. Explicit cleanup reports verified
 draft removals.
+
+## Package and version planning
+
+Workspace Tools owns release dependency ordering, changed-package selection,
+and requested draft versions. The bulk publish, package selection, and draft
+workflows run version-matched bundles from `actions/release-runtime/`. GitHub
+Actions still owns job dependencies, matrix limits, permissions, and workflow
+outputs. Draft selection intentionally compares the latest versioned tag with
+`HEAD`; local release preparation can include working-tree changes and uses
+its existing tag-date baseline. Both use the same dependency-range and
+release-file rules.
