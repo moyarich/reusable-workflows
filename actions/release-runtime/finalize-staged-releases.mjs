@@ -456,4 +456,6 @@ async function main() {
 	if (failed) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
-export {};
+// build-input/staged-release-cli.ts
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+export { readPublication };
