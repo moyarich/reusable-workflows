@@ -231,7 +231,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/reusable-configurations/package-registries.yml
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
 
       - name: Resolve registry configuration
@@ -241,7 +241,7 @@ jobs:
           CONFIG_FILE: ${{ inputs.registries-file }}
           SELECTION: ${{ inputs.registry }}
           URL_OVERRIDE: ${{ inputs.registry-url }}
-        run: node .github/reusable-registry-config/actions/release-runtime/registry-policy.mjs .github/reusable-registry-config/.github/reusable-configurations/package-registries.yml
+        run: node .github/reusable-registry-config/actions/release/registry-policy.mjs .github/reusable-registry-config/.github/reusable-configurations/package-registries.yml
 
       - uses: actions/setup-node@v7 # v7
         with:
@@ -267,7 +267,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             actions
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -487,7 +487,7 @@ jobs:
 
           RELEASE="$(
             gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
+              node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           VALID=true
@@ -585,7 +585,7 @@ jobs:
             exit 1
           fi
 
-          contract=".github/reusable-workflows-runtime/actions/release-runtime/release-artifact.mjs"
+          contract=".github/reusable-workflows-runtime/actions/release/release-artifact.mjs"
           EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
           RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
           ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[] | select(.name == $name)]' <<< "$RELEASE")"
@@ -639,9 +639,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/release-runtime
+          path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release-runtime
+          sparse-checkout: actions/release
           sparse-checkout-cone-mode: false
       - name: Download canonical package artifact
         uses: actions/download-artifact@v8
@@ -696,7 +696,7 @@ jobs:
           # treat versions as immutable. Report a warning and skip this target.
           pkg_name="$EXPECTED_PACKAGE_NAME"
           pkg_version="$EXPECTED_PACKAGE_VERSION"
-          if ! registry_state="$(node .github/release-runtime/actions/release-runtime/check-npm-publication.mjs "$pkg_name" "$pkg_version" "${files[0]}")"; then
+          if ! registry_state="$(node .github/release/actions/release/check-npm-publication.mjs "$pkg_name" "$pkg_version" "${files[0]}")"; then
             echo "::error::Cannot verify the canonical artifact or inspect $pkg_name@$pkg_version on $REGISTRY_ALIAS."
             exit 1
           fi
@@ -875,7 +875,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           sparse-checkout: |
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:
@@ -890,7 +890,7 @@ jobs:
           RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
           PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
           PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
-        run: node actions/release-runtime/finalize-staged-releases.mjs mark
+        run: node actions/release/finalize-staged-releases.mjs mark
 
   finalize-github-release:
     name: "job: Verify required registries and finalize GitHub Release"

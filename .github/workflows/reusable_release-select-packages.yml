@@ -90,9 +90,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/release-runtime
+          path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release-runtime
+          sparse-checkout: actions/release
           sparse-checkout-cone-mode: false
 
       - name: Select affected packages
@@ -119,7 +119,7 @@ jobs:
                 SELECTED="$PACKAGES_JSON"
               elif [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
                 SELECTED="$(
-                  PACKAGES_JSON="$PACKAGES_JSON" node .github/release-runtime/actions/release-runtime/release-package-selection.mjs
+                  PACKAGES_JSON="$PACKAGES_JSON" node .github/release/actions/release/release-package-selection.mjs
                 )"
               else
                 SELECTED="$PACKAGES_JSON"

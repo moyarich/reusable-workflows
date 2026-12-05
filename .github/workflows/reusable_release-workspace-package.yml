@@ -122,7 +122,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             actions
-            actions/release-runtime
+            actions/release
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         if: ${{ inputs.selection-source == 'manual' }}
@@ -146,7 +146,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
-          import { findCanonicalRelease } from './.github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs';
+          import { findCanonicalRelease } from './.github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs';
           const e = process.env;
           const packages = JSON.parse(e.DISCOVERED).included;
           if (!Array.isArray(packages)) throw Error('Invalid package inventory');
@@ -280,8 +280,8 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/release-runtime
-          sparse-checkout: actions/release-runtime
+          path: .github/release
+          sparse-checkout: actions/release
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve canonical release source
@@ -295,7 +295,7 @@ jobs:
             test "$(git rev-parse "refs/tags/$TAG^{commit}")" = "$commit"
           fi
           releases="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100")"
-          release="$(node .github/release-runtime/actions/release-runtime/find-canonical-release.mjs "$TAG" <<< "$releases")"
+          release="$(node .github/release/actions/release/find-canonical-release.mjs "$TAG" <<< "$releases")"
           id="$(jq -r '.id // empty' <<< "$release")"
           if [ "${{ inputs.dry-run }}" != true ]; then test -n "$id"; fi
           {
@@ -329,7 +329,7 @@ jobs:
             exit 1
           fi
 
-          contract=".github/release-runtime/actions/release-runtime/release-artifact.mjs"
+          contract=".github/release/actions/release/release-artifact.mjs"
           EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
           RELEASE="{}"
           if [ -n "$RELEASE_ID" ]; then RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"; fi

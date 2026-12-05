@@ -4,12 +4,24 @@ import { dirname, join, resolve } from "node:path";
 
 /** Validated workspace-tools source mode and reference. */
 export type WorkspaceToolsSource = {
+  /** Installation source: npm registry, current checkout, or upstream checkout. */
   mode: "registry" | "current" | "upstream";
+  /** npm version or resolved Git ref; empty for the current checkout. */
   value: string;
+  /** Original, validated source expression. */
   source: string;
 };
 
-/** Parse and validate workspace-tools installation source syntax. */
+/**
+ * Parse an explicit Workspace Tools installation source.
+ *
+ * @param source - Registry version, current checkout, or upstream Git reference.
+ * @returns The source mode and normalized version or ref.
+ * @throws InvalidArgumentError when the source syntax or reference is invalid.
+ * @example
+ * parseWorkspaceToolsSource("registry:npm:latest");
+ * parseWorkspaceToolsSource("checkout:upstream;branch:main");
+ */
 export function parseWorkspaceToolsSource(
   source: string,
 ): WorkspaceToolsSource {
@@ -45,7 +57,15 @@ export function parseWorkspaceToolsSource(
   throw new InvalidArgumentError(`Invalid workspace-tools source: ${source}`);
 }
 
-/** Resolve the executable directory for a workspace-tools installation mode. */
+/**
+ * Resolve the directory containing the Workspace Tools executables.
+ *
+ * @param mode - Validated installation mode.
+ * @param paths - Checkout location, runner temporary directory, and optional
+ * installed workspace-release executable path.
+ * @returns The directory containing the CLI bundles.
+ * @throws Error when registry mode lacks an executable path.
+ */
 export function resolveBinDir(
   mode: WorkspaceToolsSource["mode"],
   paths: { workspace: string; runnerTemp: string; releaseBin?: string },
@@ -64,7 +84,12 @@ export function resolveBinDir(
   return dirname(resolve(paths.releaseBin));
 }
 
-/** Verify that the required workspace-tools executable files exist. */
+/**
+ * Verify that workspace-release and workspace-publish bundles exist.
+ *
+ * @param dir - Directory containing the installed CLI bundles.
+ * @throws Error when either required executable is missing.
+ */
 export function validateBinDir(dir: string): void {
   for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) {
     if (!existsSync(join(dir, cli)))

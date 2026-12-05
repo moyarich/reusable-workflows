@@ -1,8 +1,12 @@
 import { artifactName, type ArtifactType } from "./release-artifact.js";
 
+/** Registry destination recorded in release publication metadata. */
 export interface PublicationTarget {
+  /** Unique human-readable registry identifier. */
   alias: string;
+  /** Optional registry name. */
   registry?: string;
+  /** HTTPS registry endpoint. */
   url: string;
   query?: {
     type?: string;
@@ -10,10 +14,13 @@ export interface PublicationTarget {
     publisherId?: string;
     extensionId?: string;
   };
+  /** Credential source identifier, not the credential itself. */
   tokenSource?: string;
+  /** Whether publication must be verified before finalization. Defaults to required. */
   required?: boolean;
 }
 
+/** Versioned identity and registry policy for a staged release artifact. */
 export interface Publication {
   schemaVersion: number;
   tag: string;
@@ -37,12 +44,28 @@ export interface ArchiveChecksums {
 }
 
 const marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
+/**
+ * Decode the publication metadata marker from GitHub release notes.
+ *
+ * @param body - Release body, or null when notes are absent.
+ * @returns Decoded metadata, or null when no marker exists.
+ * @throws Error if markers are duplicated or the encoded JSON is malformed.
+ * @remarks Decoding alone does not validate the publication contract.
+ */
 export function readPublication(body: string | null = ""): Publication | null {
   const matches = [...(body ?? "").matchAll(marker)];
   if (matches.length > 1) throw Error("Duplicate publication metadata");
   if (!matches.length) return null;
   return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
 }
+/**
+ * Append publication metadata without replacing an existing identity.
+ *
+ * @param body - Existing release notes.
+ * @param info - Publication metadata to record.
+ * @returns Original notes when metadata matches, otherwise notes with a new marker.
+ * @throws Error when existing metadata differs.
+ */
 export function writePublication(body: string, info: Publication) {
   const prior = readPublication(body);
   if (prior && JSON.stringify(prior) !== JSON.stringify(info))
@@ -55,6 +78,14 @@ export function writePublication(body: string, info: Publication) {
     " -->\n"
   );
 }
+/**
+ * Validate a release's publication identity and registry policy.
+ *
+ * @param info - Publication metadata to validate.
+ * @param release - GitHub release draft status and actual tag.
+ * @returns The validated metadata.
+ * @throws Error for invalid identity, artifact, or registry configuration.
+ */
 export function validatePublication(
   info: Publication,
   release: { draft: boolean; tag_name: string },
@@ -115,7 +146,15 @@ export function validatePublication(
   }
   return info;
 }
-/** Verify npm view dist metadata, which may be wrapped in a singleton array. */
+/**
+ * Verify npm registry distribution metadata against a local archive.
+ *
+ * @param dist - Registry metadata, optionally wrapped in a singleton array.
+ * @param archive - Expected SHA-1 and integrity checksums.
+ * @param alias - Registry identifier used in diagnostics.
+ * @returns True when the published archive matches.
+ * @throws Error for ambiguous responses, missing checksums, or mismatched content.
+ */
 export function verifyRegistryDist(
   dist: RegistryResult | null,
   archive: ArchiveChecksums,

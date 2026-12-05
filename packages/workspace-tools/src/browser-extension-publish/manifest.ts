@@ -1,11 +1,16 @@
 import { readFileSync } from "node:fs";
 import { resolve, relative, join } from "node:path";
 import process from "node:process";
-/** Public store API. */
 import { validateManifest } from "./manifest-rules.js";
 import type { Store } from "./manifest-rules.js";
 export type { Store } from "./manifest-rules.js";
-/** Public safe dir API. */
+/**
+ * Resolve a directory relative to the current working directory.
+ *
+ * @param value - Relative or absolute directory path.
+ * @returns Absolute path within the current workspace (lexical containment).
+ * @throws Error when the resolved path is outside the workspace.
+ */
 export function safeDir(value: string) {
   const root = process.cwd();
   const absolute = resolve(root, value);
@@ -19,7 +24,15 @@ export function safeDir(value: string) {
     throw new Error("Directory must be inside the workspace");
   return absolute;
 }
-/** Public validate API. */
+/**
+ * Read and validate a browser extension manifest for the selected store.
+ *
+ * @param directory - Extension directory containing manifest.json.
+ * @param registry - Target browser extension store.
+ * @param firefoxId - Optional Firefox extension identifier.
+ * @returns Validated manifest information with the absolute directory path.
+ * @throws Error when the directory, manifest, or store-specific metadata is invalid.
+ */
 export function validate(directory: string, registry: Store, firefoxId = "") {
   const dir = safeDir(directory);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));

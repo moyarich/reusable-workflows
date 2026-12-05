@@ -105,9 +105,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/release-runtime
+          path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release-runtime
+          sparse-checkout: actions/release
           sparse-checkout-cone-mode: false
       - name: Plan dependency levels
         id: plan
@@ -117,7 +117,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node .github/release-runtime/actions/release-runtime/bulk-publish-plan.mjs
+          node .github/release/actions/release/bulk-publish-plan.mjs
 
   stage-0:
     name: "Stage 1 · ${{ matrix.name }}"

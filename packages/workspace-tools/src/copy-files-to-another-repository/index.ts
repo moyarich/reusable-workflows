@@ -14,18 +14,35 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 
+/** Source and destination settings for synchronizing prepared repository files. */
 export interface CopyOptions {
+  /** Source repository in owner/name format. */
   sourceRepository: string;
+  /** Source Git reference recorded in synchronization metadata. */
   sourceRef: string;
+  /** Local directory containing the prepared files. */
   sourceDirectory: string;
+  /** Destination repository in owner/name format. */
   repository: string;
+  /** Destination base branch. */
   branch: string;
+  /** GitHub credential with destination access; keep private. */
   token: string;
+  /** Preview changes without committing, pushing, or creating pull requests. */
   dryRun: boolean;
+  /** Commit message for synchronized changes. */
   message: string;
+  /** Explicit destination-relative files to delete; directories are not allowed. */
   deleteFiles?: string[];
+  /** Publication strategy. Defaults to pull-request. */
   mode?: "pull-request" | "update-branch";
 }
+/**
+ * Validate synchronization inputs before performing Git operations.
+ *
+ * @param o - Source, destination, credentials, and copy options.
+ * @throws Error for unsafe paths, invalid references, missing credentials, or invalid modes.
+ */
 export function validateOptions(o: CopyOptions): void {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(o.sourceRepository) ||
@@ -85,6 +102,15 @@ export function validateOptions(o: CopyOptions): void {
   if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length)
     throw new Error("Source directory is empty");
 }
+/**
+ * Synchronize prepared files into a destination GitHub repository.
+ *
+ * @param options - Source files, destination, credentials, and publication strategy.
+ * @returns Change and commit status, summary, and optional pull request details.
+ * @throws Error for invalid options, conflicts, or failed Git/GitHub operations.
+ * @remarks Requires git and gh on PATH. Defaults to pull-request mode;
+ * dry runs do not commit, push, or create pull requests.
+ */
 export function copyFiles(options: CopyOptions): {
   changed: boolean;
   committed: boolean;

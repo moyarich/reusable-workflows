@@ -33,36 +33,15 @@
   },
   "packageManager": "npm@11",
   "files": [
-    "dist/bin",
+    "dist",
     "README.md",
-    "CHANGELOG.md",
-    "dist/release-identity",
-    "dist/cli/prompts",
-    "dist/workspace",
-    "dist/copy-files-to-another-repository",
-    "dist/sync-yaml-values",
-    "dist/sync",
-    "dist/verify-workflow-runs",
-    "dist/workflow-dispatch",
-    "dist/browser-extension-publish",
-    "dist/check-dist",
-    "dist/copy-workflows",
-    "dist/release-draft-sync",
-    "dist/setup-workspace-tools",
-    "dist/validate-release-identity",
-    "dist/validate-schema",
-    "dist/schemas",
-    "dist/index.js",
-    "dist/index.d.ts",
-    "dist/release-finalize",
-    "dist/release-publication"
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "npm run build:modules && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc && vite build --config vite.cli.config.ts --mode reusable-workflows-cli",
-    "test": "vitest run --root ../.. packages/workspace-tools/tests",
+    "test": "vitest run",
     "pack:check": "npm pack --dry-run",
-    "build:actions": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist/actions', { recursive: true, force: true });\" && vite build --config vite.actions.config.ts && vite build --config vite.release-runtime.config.ts && vite build --config vite.workflow.config.ts",
-    "build:modules": "tsc -p tsconfig.modules.json"
+    "build:modules": "tsc -p tsconfig.modules.json && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/schemas', 'dist/schemas', { recursive: true });\""
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -89,7 +68,8 @@
     "semver": "^7.8.5",
     "commander": "^15.0.0",
     "yaml": "^2.9.1",
-    "ajv": "^8.17.1"
+    "ajv": "^8.17.1",
+    "@babel/parser": "^8.0.7"
   },
   "exports": {
     ".": {
@@ -282,9 +262,229 @@
       "types": "./dist/validate-schema/validate-schema.d.ts",
       "import": "./dist/validate-schema/validate-schema.js"
     },
-    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs"
+    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs",
+    "./release-finalize/canonical-release-cli": {
+      "types": "./dist/release-finalize/canonical-release-cli.d.ts",
+      "import": "./dist/release-finalize/canonical-release-cli.js"
+    },
+    "./release-finalize/staged-release-cli": {
+      "types": "./dist/release-finalize/staged-release-cli.d.ts",
+      "import": "./dist/release-finalize/staged-release-cli.js"
+    },
+    "./release-publication/release-artifact-cli": {
+      "types": "./dist/release-publication/release-artifact-cli.d.ts",
+      "import": "./dist/release-publication/release-artifact-cli.js"
+    },
+    "./release-publication/npm-publication-check-cli": {
+      "types": "./dist/release-publication/npm-publication-check-cli.d.ts",
+      "import": "./dist/release-publication/npm-publication-check-cli.js"
+    },
+    "./release-finalize/registry-policy-cli": {
+      "types": "./dist/release-finalize/registry-policy-cli.d.ts",
+      "import": "./dist/release-finalize/registry-policy-cli.js"
+    },
+    "./prepare-release/release-drafter-config-cli": {
+      "types": "./dist/prepare-release/release-drafter-config-cli.d.ts",
+      "import": "./dist/prepare-release/release-drafter-config-cli.js"
+    },
+    "./publish/bulk-publish-plan-cli": {
+      "types": "./dist/publish/bulk-publish-plan-cli.d.ts",
+      "import": "./dist/publish/bulk-publish-plan-cli.js"
+    },
+    "./release-identity/draft-release-version-cli": {
+      "types": "./dist/release-identity/draft-release-version-cli.d.ts",
+      "import": "./dist/release-identity/draft-release-version-cli.js"
+    },
+    "./prepare-release/release-package-selection-cli": {
+      "types": "./dist/prepare-release/release-package-selection-cli.d.ts",
+      "import": "./dist/prepare-release/release-package-selection-cli.js"
+    },
+    "./release-publication/recover-vsix": {
+      "types": "./dist/release-publication/recover-vsix.d.ts",
+      "import": "./dist/release-publication/recover-vsix.js"
+    },
+    "./check-jsdoc/check-jsdoc": {
+      "types": "./dist/check-jsdoc/check-jsdoc.d.ts",
+      "import": "./dist/check-jsdoc/check-jsdoc.js"
+    },
+    "./cli/prompts/index": {
+      "types": "./dist/cli/prompts/index.d.ts",
+      "import": "./dist/cli/prompts/index.js"
+    },
+    "./cli/prompts/selection": {
+      "types": "./dist/cli/prompts/selection.d.ts",
+      "import": "./dist/cli/prompts/selection.js"
+    },
+    "./dependency-check/dependency-check": {
+      "types": "./dist/dependency-check/dependency-check.d.ts",
+      "import": "./dist/dependency-check/dependency-check.js"
+    },
+    "./discover-packages/discover-packages": {
+      "types": "./dist/discover-packages/discover-packages.d.ts",
+      "import": "./dist/discover-packages/discover-packages.js"
+    },
+    "./index": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./issue-dependency-tree/github": {
+      "types": "./dist/issue-dependency-tree/github.d.ts",
+      "import": "./dist/issue-dependency-tree/github.js"
+    },
+    "./issue-dependency-tree/issue-dependency-tree": {
+      "types": "./dist/issue-dependency-tree/issue-dependency-tree.d.ts",
+      "import": "./dist/issue-dependency-tree/issue-dependency-tree.js"
+    },
+    "./package-lock/package-lock": {
+      "types": "./dist/package-lock/package-lock.d.ts",
+      "import": "./dist/package-lock/package-lock.js"
+    },
+    "./prepare-release/changesets-engine": {
+      "types": "./dist/prepare-release/changesets-engine.d.mts",
+      "import": "./dist/prepare-release/changesets-engine.mjs"
+    },
+    "./prepare-release/git-release-notes": {
+      "types": "./dist/prepare-release/git-release-notes.d.mts",
+      "import": "./dist/prepare-release/git-release-notes.mjs"
+    },
+    "./prepare-release/github-release-notes": {
+      "types": "./dist/prepare-release/github-release-notes.d.mts",
+      "import": "./dist/prepare-release/github-release-notes.mjs"
+    },
+    "./prepare-release/keep-a-changelog": {
+      "types": "./dist/prepare-release/keep-a-changelog.d.mts",
+      "import": "./dist/prepare-release/keep-a-changelog.mjs"
+    },
+    "./prepare-release/prepare-release": {
+      "types": "./dist/prepare-release/prepare-release.d.ts",
+      "import": "./dist/prepare-release/prepare-release.js"
+    },
+    "./prepare-release/publication-state": {
+      "types": "./dist/prepare-release/publication-state.d.mts",
+      "import": "./dist/prepare-release/publication-state.mjs"
+    },
+    "./prepare-release/release-drafter-config": {
+      "types": "./dist/prepare-release/release-drafter-config.d.ts",
+      "import": "./dist/prepare-release/release-drafter-config.js"
+    },
+    "./prepare-release/release-package-selection": {
+      "types": "./dist/prepare-release/release-package-selection.d.ts",
+      "import": "./dist/prepare-release/release-package-selection.js"
+    },
+    "./publish/bulk-publish-plan": {
+      "types": "./dist/publish/bulk-publish-plan.d.ts",
+      "import": "./dist/publish/bulk-publish-plan.js"
+    },
+    "./publish/publish": {
+      "types": "./dist/publish/publish.d.ts",
+      "import": "./dist/publish/publish.js"
+    },
+    "./release-draft-sync/identity": {
+      "types": "./dist/release-draft-sync/identity.d.ts",
+      "import": "./dist/release-draft-sync/identity.js"
+    },
+    "./release-finalize/finalize-staged-releases": {
+      "types": "./dist/release-finalize/finalize-staged-releases.d.ts",
+      "import": "./dist/release-finalize/finalize-staged-releases.js"
+    },
+    "./release-finalize/find-canonical-release": {
+      "types": "./dist/release-finalize/find-canonical-release.d.ts",
+      "import": "./dist/release-finalize/find-canonical-release.js"
+    },
+    "./release-identity/draft-release-version": {
+      "types": "./dist/release-identity/draft-release-version.d.ts",
+      "import": "./dist/release-identity/draft-release-version.js"
+    },
+    "./release-identity/release-identity": {
+      "types": "./dist/release-identity/release-identity.d.ts",
+      "import": "./dist/release-identity/release-identity.js"
+    },
+    "./release-identity/release-marker": {
+      "types": "./dist/release-identity/release-marker.d.ts",
+      "import": "./dist/release-identity/release-marker.js"
+    },
+    "./release-identity/release-versions": {
+      "types": "./dist/release-identity/release-versions.d.ts",
+      "import": "./dist/release-identity/release-versions.js"
+    },
+    "./release-identity/restore-equivalence": {
+      "types": "./dist/release-identity/restore-equivalence.d.ts",
+      "import": "./dist/release-identity/restore-equivalence.js"
+    },
+    "./release-identity/restore-source": {
+      "types": "./dist/release-identity/restore-source.d.ts",
+      "import": "./dist/release-identity/restore-source.js"
+    },
+    "./release-identity/workspace-approved-release": {
+      "types": "./dist/release-identity/workspace-approved-release.d.ts",
+      "import": "./dist/release-identity/workspace-approved-release.js"
+    },
+    "./release-publication/npm-registry": {
+      "types": "./dist/release-publication/npm-registry.d.ts",
+      "import": "./dist/release-publication/npm-registry.js"
+    },
+    "./release-publication/publication": {
+      "types": "./dist/release-publication/publication.d.ts",
+      "import": "./dist/release-publication/publication.js"
+    },
+    "./release-publication/query-publication": {
+      "types": "./dist/release-publication/query-publication.d.ts",
+      "import": "./dist/release-publication/query-publication.js"
+    },
+    "./release-publication/registry-policy": {
+      "types": "./dist/release-publication/registry-policy.d.ts",
+      "import": "./dist/release-publication/registry-policy.js"
+    },
+    "./release-publication/release-artifact": {
+      "types": "./dist/release-publication/release-artifact.d.ts",
+      "import": "./dist/release-publication/release-artifact.js"
+    },
+    "./release-publication/release-selection": {
+      "types": "./dist/release-publication/release-selection.d.ts",
+      "import": "./dist/release-publication/release-selection.js"
+    },
+    "./release-publication/verify-extension-publication": {
+      "types": "./dist/release-publication/verify-extension-publication.d.ts",
+      "import": "./dist/release-publication/verify-extension-publication.js"
+    },
+    "./release/release": {
+      "types": "./dist/release/release.d.ts",
+      "import": "./dist/release/release.js"
+    },
+    "./sim-version-resolver/sim-version-resolver": {
+      "types": "./dist/sim-version-resolver/sim-version-resolver.d.ts",
+      "import": "./dist/sim-version-resolver/sim-version-resolver.js"
+    },
+    "./workspace/dependency-graph": {
+      "types": "./dist/workspace/dependency-graph.d.ts",
+      "import": "./dist/workspace/dependency-graph.js"
+    },
+    "./workspace/discovery": {
+      "types": "./dist/workspace/discovery.d.ts",
+      "import": "./dist/workspace/discovery.js"
+    },
+    "./workspace/resolve-workspaces/index": {
+      "types": "./dist/workspace/resolve-workspaces/index.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/index.js"
+    },
+    "./workspace/resolve-workspaces/resolve-manifests": {
+      "types": "./dist/workspace/resolve-workspaces/resolve-manifests.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/resolve-manifests.js"
+    },
+    "./workspace/resolve-workspaces/workspace-rules": {
+      "types": "./dist/workspace/resolve-workspaces/workspace-rules.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/workspace-rules.js"
+    },
+    "./workspace/workspace": {
+      "types": "./dist/workspace/workspace.d.ts",
+      "import": "./dist/workspace/workspace.js"
+    }
   },
   "devDependencies": {
-    "@babel/parser": "^8.0.7"
+    "vite": "^8.3.4",
+    "vitest": "^3.2.4",
+    "typescript": "^5.9.2",
+    "@types/node": "^24.3.1",
+    "@types/semver": "^7.8.0"
   }
 }

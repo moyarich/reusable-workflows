@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-// src/copy-files-to-another-repository/index.ts
+// ../workspace-tools/dist/copy-files-to-another-repository/index.js
 function validateOptions(o) {
 	if (!/^[\w.-]+\/[\w.-]+$/.test(o.sourceRepository) || o.sourceRepository.split("/").some((part) => part === "." || part === "..")) throw new Error("Invalid source repository");
 	if (!/^[\w.-][\w./-]*$/.test(o.sourceRef) || o.sourceRef.includes("..") || o.sourceRef.includes("//")) throw new Error("Invalid source ref");

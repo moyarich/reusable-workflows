@@ -13553,7 +13553,7 @@ var require__2020 = /* @__PURE__ */ __commonJSMin(((exports, module) => {
 		}
 	});
 }));
-// src/validate-schema/validate-schema.ts
+// ../workspace-tools/dist/validate-schema/validate-schema.js
 var import_dist = require_dist();
 var import__2020 = /* @__PURE__ */ __toESM(require__2020(), 1);
 /** Return a JSON-serializable validation result without changing the data. */
@@ -13633,7 +13633,7 @@ var check_dist_config_schema_default = {
 		}
 	}
 };
-// src/check-dist/select-targets.ts
+// ../workspace-tools/dist/check-dist/select-targets.js
 /** Produce a GitHub Actions matrix from explicit inputs. Does not mutate inputs. */
 function selectDistributionTargets({ discovered, config, requested, distPathOverride = "", buildCommandOverride = "" }) {
 	const overrides = config.packages ?? {};
@@ -13661,7 +13661,7 @@ function selectDistributionTargets({ discovered, config, requested, distPathOver
 		directories: selected.map((p) => p.directory)
 	};
 }
-// src/check-dist/select.ts
+// ../workspace-tools/dist/check-dist/select.js
 /** CLI adapter for distribution selection and GitHub Actions outputs. */
 function required(env, name) {
 	const value = env[name];

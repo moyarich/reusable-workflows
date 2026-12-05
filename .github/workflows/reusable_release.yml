@@ -277,7 +277,7 @@ jobs:
 
           RELEASE="$(
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
+              node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<< "$RELEASE")" = "true" ]; }; then
@@ -344,7 +344,7 @@ jobs:
 
           EXISTING="$(
             gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              node .github/reusable-workflows-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG"
+              node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           ACTION=skipped

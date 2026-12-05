@@ -440,9 +440,9 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/release-runtime
+          path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release-runtime
+          sparse-checkout: actions/release
           sparse-checkout-cone-mode: false
       - name: Reset mutable release and remove its canonical tag
         env:
@@ -474,7 +474,7 @@ jobs:
           if [ "$IS_DRAFT" = "false" ]; then
             COMPETING="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
               jq -c '[.[][] | select(.draft)]' |
-              node .github/release-runtime/actions/release-runtime/find-canonical-release.mjs "$RELEASE_TAG")"
+              node .github/release/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
             if [ -n "$COMPETING" ]; then
               echo "::error::A matching draft already exists; reset cannot safely recreate this release."
               exit 1
