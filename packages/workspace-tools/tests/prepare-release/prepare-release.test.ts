@@ -300,7 +300,9 @@ describe("workspace preparation", () => {
         ]),
       );
       expect(
-        result.changedFiles.some((file) => file.split(sep).includes("compatible")),
+        result.changedFiles.some((file) =>
+          file.split(sep).includes("compatible"),
+        ),
       ).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });

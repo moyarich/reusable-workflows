@@ -31,11 +31,18 @@ test("VSIX validation checks publisher, name, version and digest", () => {
   const dir = mkdtempSync(join(tmpdir(), "artifact-"));
   try {
     const file = join(dir, "test.vsix");
-    writeFileSync(file, zipSync({
-      "extension/package.json": strToU8(JSON.stringify({
-        publisher: "moya", name: "extension", version: "1.2.3",
-      })),
-    }));
+    writeFileSync(
+      file,
+      zipSync({
+        "extension/package.json": strToU8(
+          JSON.stringify({
+            publisher: "moya",
+            name: "extension",
+            version: "1.2.3",
+          }),
+        ),
+      }),
+    );
     const identity = {
       type: "vscode",
       name: "moya.extension",

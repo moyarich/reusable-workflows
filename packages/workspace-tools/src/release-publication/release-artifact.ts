@@ -138,7 +138,11 @@ export function verifyArtifact(
   const bytes =
     identity.type === "npm"
       ? execFileSync("tar", ["-xOzf", file, entry])
-      : Buffer.from(unzipSync(readFileSync(file), { filter: (item) => item.name === entry })[entry] ?? []);
+      : Buffer.from(
+          unzipSync(readFileSync(file), {
+            filter: (item) => item.name === entry,
+          })[entry] ?? [],
+        );
   const manifest = JSON.parse(bytes.toString("utf8"));
   if (manifest.version !== identity.version)
     throw Error("Artifact version mismatch");
