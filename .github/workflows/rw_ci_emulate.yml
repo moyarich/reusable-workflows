@@ -4,7 +4,7 @@ on:
     paths:
       - "**/*.emulate.{ts,mjs}"
       - "vitest.emulate.config.mjs"
-      - ".github/workflows/ci_emulate.yml"
+      - ".github/workflows/rw_ci_emulate.yml"
       - "packages/workspace-tools/src/verify-workflow-runs/**"
   workflow_dispatch:
 permissions:

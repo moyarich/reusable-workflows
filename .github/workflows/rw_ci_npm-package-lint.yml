@@ -8,7 +8,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".npmrc"
-      - ".github/workflows/ci_npm-package-lint.yml"
+      - ".github/workflows/rw_ci_npm-package-lint.yml"
   pull_request:
     paths:
       - "packages/**"
@@ -16,7 +16,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".npmrc"
-      - ".github/workflows/ci_npm-package-lint.yml"
+      - ".github/workflows/rw_ci_npm-package-lint.yml"
   workflow_dispatch:
     inputs:
       show-input-summary:

@@ -10,7 +10,7 @@ on:
       - "vite.config.*"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/ci_github-actions.yml"
+      - ".github/workflows/rw_ci_github-actions.yml"
   pull_request:
     paths:
       - "actions/**"
@@ -20,7 +20,7 @@ on:
       - "vite.config.*"
       - "package.json"
       - "package-lock.json"
-      - ".github/workflows/ci_github-actions.yml"
+      - ".github/workflows/rw_ci_github-actions.yml"
   workflow_call:
     inputs:
       checkout-sha:

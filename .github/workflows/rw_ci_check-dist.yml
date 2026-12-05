@@ -16,7 +16,7 @@ on:
       - "packages/workspace-tools/src/release-identity/**"
       - "packages/workspace-tools/src/publish/**"
       - "packages/workspace-tools/src/workspace/**"
-      - ".github/workflows/ci_cli.yml"
+      - ".github/workflows/rw_ci_cli.yml"
       - "vitest.config.ts"
       - "package.json"
       - "package-lock.json"
@@ -25,7 +25,7 @@ on:
       - ".prettierignore"
       - "tests/**"
       - "actions/**"
-      - ".github/workflows/ci_check-dist.yml"
+      - ".github/workflows/rw_ci_check-dist.yml"
       - ".github/workflows/reusable_self-heal-check-dist.yml"
   workflow_dispatch:
     inputs:

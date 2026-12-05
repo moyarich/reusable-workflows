@@ -1,32 +1,30 @@
-name: CI / CLI build and tests
+name: CI / Playwright
 on:
   push:
     branches: [main]
     paths:
-      - "packages/**"
-      - "apps/**"
-      - "tests/**"
-      - "vitest.config.*"
-      - "**/vitest.config.*"
-      - "package.json"
-      - "package-lock.json"
-      - "eslint.config.*"
-      - "tsconfig*.json"
-      - ".github/workflows/ci_cli.yml"
-      - ".github/workflows/reusable_ci_cli.yml"
+      - "**/*.spec.*"
+      - "**/*.specs.*"
+      - "**/playwright.config.*"
+      - "playwright.config.*"
+      - ".github/workflows/rw_ci_playwright.yml"
   pull_request:
-    branches: [main]
+    paths:
+      - "**/*.spec.*"
+      - "**/*.specs.*"
+      - "**/playwright.config.*"
+      - "playwright.config.*"
+      - ".github/workflows/rw_ci_playwright.yml"
   workflow_call:
     inputs:
       checkout-sha:
-        description: Exact commit SHA to validate
         type: string
         required: false
         default: ""
   workflow_dispatch:
     inputs:
       checkout-sha:
-        description: Exact commit SHA to validate
+        description: Exact commit SHA to validate (e.g. after self-heal)
         type: string
         required: false
         default: ""
@@ -35,9 +33,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
-  packages: read
 jobs:
-  cli:
-    uses: ./.github/workflows/reusable_ci_cli.yml
+  playwright:
+    uses: $/.github/workflows/reusable_ci_playwright.yml
     with:
       checkout-sha: ${{ inputs.checkout-sha }}
