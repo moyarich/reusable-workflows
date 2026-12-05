@@ -12,6 +12,7 @@ on:
       - "packages/actions/plugins/**"
       - "packages/actions/vite*.config.ts"
       - "packages/workspace-tools/src/release-publication/**"
+      - "packages/workspace-tools/src/prepare-release/release-drafter-config*.ts"
       - ".github/workflows/ci_cli.yml"
       - "vitest.config.ts"
       - "package.json"

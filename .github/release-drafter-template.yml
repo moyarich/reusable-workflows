@@ -31,31 +31,39 @@ categories:
         - '**/*.spec.[jt]sx'
         - '**/*.spec.[cm][jt]s'
 
-  - title: "Features"
+  - title: "Added"
     semver-increment: minor
     when:
       labels:
         - enhancement
         - feature
 
-  - title: "Bug fixes"
+  - title: "Fixed"
     semver-increment: patch
     when:
       labels:
         - bug
         - fix
 
-  - title: "Documentation"
-    semver-increment: patch
+  - title: "Deprecated"
     when:
       labels:
-        - documentation
-        - docs
+        - deprecated
+        - deprecation
 
-  - title: "Dependencies"
-    semver-increment: patch
+  - title: "Removed"
     when:
-      label: dependencies
+      labels:
+        - removed
+        - removal
+
+  - title: "Security"
+    when:
+      label: security
+
+  # Documentation, dependencies, and other uncategorized changes share
+  # the canonical changelog category. Version planning remains separate.
+  - title: "Changed"
 
   - type: version-resolver
     semver-increment: major
@@ -65,6 +73,7 @@ categories:
   - type: version-resolver
     semver-increment: patch
 
+category-template: "### $TITLE"
 change-template: "- $TITLE (#$NUMBER) @$AUTHOR $BODY <!-- release-draft-sync:pr=$NUMBER -->"
 replacers:
   - target: change-body
@@ -79,4 +88,3 @@ template: |
 {{PACKAGE_MARKER}}  ## Release notes
 
   $CHANGES
-{{INSTALL_SECTION}}

@@ -235,7 +235,9 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime
           persist-credentials: false
-          sparse-checkout: actions
+          sparse-checkout: |
+            actions
+            .github/release-drafter-template.yml
           sparse-checkout-cone-mode: false
       - name: Parse typed dispatch inputs
         id: typed
@@ -266,26 +268,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-
-      - name: Load version-matched draft template
-        id: assets
-        env:
-          WORKFLOW_REF: ${{ job.workflow_sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          ACTIONS_REF="$(printf '%s' "$WORKFLOW_REF" | sed 's/.*@//')"
-          TEMPLATE="$RUNNER_TEMP/release-drafter-template.yml"
-          gh api \
-            "repos/moyarich/reusable-workflows/contents/.github/release-drafter-template.yml?ref=$ACTIONS_REF" \
-            --jq '.content' |
-            base64 --decode > "$TEMPLATE"
-
-          {
-            echo "template=$TEMPLATE"
-            echo "actions-ref=$ACTIONS_REF"
-          } >> "$GITHUB_OUTPUT"
 
       - name: Resolve draft history
         id: history
@@ -624,63 +606,13 @@ jobs:
 
           GENERATED=".github/release-drafter-generated.yml"
 
-          SOURCE_TEMPLATE="$SOURCE_TEMPLATE"           RELEASE_NAME_INPUT="$RELEASE_NAME_INPUT"           RELEASE_TAG_INPUT="$RELEASE_TAG_INPUT"           TAG_PREFIX="$TAG_PREFIX"           PACKAGE_NAME="$PACKAGE_NAME"           PACKAGE_DIRECTORY="$TARGET_PATH"           INCLUDE_PATHS="$INCLUDE_PATHS"           INPUT_VERSION="${{ steps.resolve-version.outputs.version || inputs.version }}"           node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-
-          const versionToken = process.env.INPUT_VERSION || "$RESOLVED_VERSION";
-          const releaseName = process.env.RELEASE_NAME_INPUT
-            .replaceAll("{{VERSION}}", versionToken)
-            .replaceAll("$RESOLVED_VERSION", versionToken);
-          const releaseTag =
-            process.env.RELEASE_TAG_INPUT ||
-            `${process.env.TAG_PREFIX}${versionToken}`;
-
-          const packageDirectory = process.env.PACKAGE_DIRECTORY;
-          const configuredPaths = JSON.parse(process.env.INCLUDE_PATHS || "[]");
-          const packagePaths =
-            configuredPaths.length > 0
-              ? configuredPaths
-              : [
-                  packageDirectory && packageDirectory !== "."
-                    ? `${packageDirectory}/**`
-                    : "**",
-                ];
-          const packagePathsYaml = packagePaths
-            .map((path) => `        - ${JSON.stringify(path)}`)
-            .join("\n");
-
-          const template = readFileSync(process.env.SOURCE_TEMPLATE, "utf8");
-          const scoped = Boolean(
-            process.env.PACKAGE_NAME ||
-            (packageDirectory && packageDirectory !== ".") ||
-            configuredPaths.length > 0
-          );
-          const packageFilter = scoped
-            ? "  - type: pre-include\n    when:\n      paths:\n" + packagePathsYaml + "\n\n"
-            : "";
-          const packageMarker = process.env.PACKAGE_NAME
-            ? "  <!-- release-draft-sync:candidate package=" + process.env.PACKAGE_NAME + " -->\n\n"
-            : "";
-          const installSection = process.env.PACKAGE_NAME
-            ? "\n  ## Install\n\n  " + "\x60\x60\x60" + "sh\n  npm install " + process.env.PACKAGE_NAME + "@" + versionToken + "\n  " + "\x60\x60\x60" + "\n"
-            : "";
-          const config = template
-            .replaceAll("{{PACKAGE_FILTER}}", packageFilter)
-            .replaceAll("{{PACKAGE_MARKER}}", packageMarker)
-            .replaceAll("{{INSTALL_SECTION}}", installSection)
-            .replaceAll("{{PACKAGE_NAME}}", process.env.PACKAGE_NAME)
-            .replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory)
-            .replaceAll("{{PACKAGE_PATHS}}", packagePathsYaml)
-            .replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName)
-            .replaceAll("{{TAG_TEMPLATE}}", releaseTag)
-            .replaceAll("{{TAG_PREFIX}}", process.env.TAG_PREFIX);
-
-          writeFileSync(process.env.GENERATED ?? "$RUNNER_TEMP/release-drafter-generated.yml", config);
-          NODE
+          RUNTIME=.github/reusable-workflows-runtime
+          node "$RUNTIME/actions/release-runtime/release-drafter-config.mjs" \
+            "$RUNTIME/.github/release-drafter-template.yml" "$GENERATED"
 
           echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
         env:
-          SOURCE_TEMPLATE: ${{ steps.assets.outputs.template }}
+          INPUT_VERSION: ${{ steps.resolve-version.outputs.version || inputs.version }}
           GENERATED: .github/release-drafter-generated.yml
 
       - name: Resolve version and discover release changes
