@@ -1,8 +1,8 @@
-import { selectRelease } from "../release-publication/release-selection.ts";
-import { readDraftTag } from "../release-identity/release-marker.ts";
-import { readPublication } from "../release-publication/publication.ts";
+import { selectRelease } from "../release-publication/release-selection.js";
+import { readDraftTag } from "../release-identity/release-marker.js";
+import { readPublication } from "../release-publication/publication.js";
 
-interface ReleaseCandidate {
+export interface ReleaseCandidate {
   id: number;
   tag_name: string;
   draft: boolean;
@@ -13,13 +13,12 @@ export function matchesCanonicalTag(
   release: ReleaseCandidate,
   tag: string,
 ): boolean {
-  if (release.tag_name === tag) return true;
-  if (!release.draft) return false;
+  if (!release.draft) return release.tag_name === tag;
   const body = release.body ?? "";
   const tags = [readPublication(body)?.tag, readDraftTag(body)].filter(Boolean);
-  if (tags.includes(tag) && tags.some((value) => value !== tag))
+  if ((release.tag_name === tag || tags.includes(tag)) && tags.some((value) => value !== tag))
     throw Error("Conflicting release identity metadata: " + release.id);
-  return tags.includes(tag);
+  return release.tag_name === tag || tags.includes(tag);
 }
 
 export function selectCanonicalRelease<T extends ReleaseCandidate>(

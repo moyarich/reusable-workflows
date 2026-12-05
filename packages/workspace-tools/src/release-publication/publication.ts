@@ -1,4 +1,4 @@
-import { artifactName, type ArtifactType } from "./release-artifact.ts";
+import { artifactName, type ArtifactType } from "./release-artifact.js";
 
 export interface PublicationTarget {
   alias: string;
