@@ -18,3 +18,7 @@ import reusableWorkflow from "../../.github/workflows/reusable_discover-packages
     },
   ]}
 />
+
+## Reading the discovery report
+
+The job summary shows the number of included and excluded packages, the active discovery source and filters, and a table of included packages with versions, manifest paths, access and available scripts. Excluded packages are listed separately with concise reasons. Private packages are not errors; registry permissions are not verified by discovery. The structured JSON and matrix outputs remain available to workflow callers.

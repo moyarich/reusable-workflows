@@ -183,24 +183,24 @@ jobs:
             echo "exact-version=$EXACT_VERSION"
           } >> "$GITHUB_OUTPUT"
 
-          {
-            echo "# Package draft selection"
-            echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            echo "| Selected packages | **$COUNT** |"
-            echo "| Changed packages only | $CHANGED_PACKAGES_ONLY |"
-            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_PACKAGE" = "all" ] && [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
-              echo "| Comparison baseline | Latest package-scoped Git tag |"
-              echo "| Selection policy | Changed or unpublished packages and incompatible dependents |"
-            elif [ "$EVENT_NAME" != "workflow_dispatch" ]; then
-              echo "| Comparison baseline | Native Release Drafter per package |"
-            else
-              echo "| Selection policy | Explicit package selection |"
-            fi
-            echo
-            echo '~~~json'
-            jq . <<< "$SELECTED"
-            echo '~~~'
-          } >> "$GITHUB_STEP_SUMMARY"
-
+          CANDIDATES="$PACKAGES_JSON" SELECTED="$SELECTED" node --input-type=module <<'NODE'
+          import { appendFileSync } from "node:fs";
+          const e = process.env;
+          const candidates = JSON.parse(e.CANDIDATES);
+          const selected = JSON.parse(e.SELECTED);
+          const chosen = new Set(selected.map(p => p.name));
+          const excluded = candidates.filter(p => !chosen.has(p.name));
+          const escape = value => String(value ?? "—").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("|", "&#124;").replaceAll("\n", " ").replaceAll("\r", " ");
+          const filtered = e.EVENT_NAME === "workflow_dispatch" && e.INPUT_PACKAGE === "all" && e.CHANGED_PACKAGES_ONLY === "true";
+          const policy = filtered ? "Package-scoped Git tags: changed, unpublished or incompatible dependents" : e.EVENT_NAME !== "workflow_dispatch" ? "Native Release Drafter evaluation" : e.INPUT_PACKAGE === "all" ? "All eligible packages" : "Explicit package selection";
+          const mode = e.VERSION_MODE === "bump" ? "bump: " + e.VERSION_BUMP : e.VERSION_MODE === "exact" ? "exact: " + e.EXACT_VERSION : e.VERSION_MODE;
+          const lines = ["# Release package selection", "", "**" + selected.length + " of " + candidates.length + " candidates selected**", "", "Policy: " + policy + " · Version mode: " + escape(mode), ""];
+          if (selected.length) {
+            lines.push("| Package | Current manifest version | Directory |", "| --- | --- | --- |");
+            for (const p of selected) lines.push("| " + [p.name, p.version, p.directory].map(escape).join(" | ") + " |");
+          } else lines.push("No packages selected; no package draft jobs are needed.");
+          if (excluded.length) {
+            lines.push("", "<details><summary>Not selected (" + excluded.length + ")</summary>", "", ...excluded.map(p => "- " + escape(p.name)), "", "</details>");
+          }
+          appendFileSync(e.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          NODE
