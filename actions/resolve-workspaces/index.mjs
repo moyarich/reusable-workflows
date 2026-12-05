@@ -1,6 +1,7 @@
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-// ../cli/src/resolve-workspaces/workspace-rules.ts
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+// src/workspace/discovery.ts
 function globRegex(glob) {
 	let pattern = "^";
 	for (let i = 0; i < glob.length; i++) {
@@ -31,19 +32,79 @@ function globRegex(glob) {
 	}
 	return new RegExp(pattern + "$");
 }
-function batchesFor(packages) {
-	const remaining = new Map(packages.map((p) => [p.name, new Set(p.dependencies.filter((d) => d.publishDependency).map((d) => d.name))]));
-	const waves = [];
-	while (remaining.size) {
-		const ready = [...remaining].filter(([, deps]) => deps.size === 0).map(([name]) => name).sort();
-		if (!ready.length) throw new Error("Workspace publish dependency cycle: " + [...remaining.keys()].join(", "));
-		waves.push(ready);
-		for (const name of ready) remaining.delete(name);
-		for (const deps of remaining.values()) for (const name of ready) deps.delete(name);
+/** Enumerate declared workspace manifests from the working tree, not Git's index. */
+function workspaceManifestFiles(root, patterns) {
+	const normalized = patterns.map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""));
+	const include = normalized.filter((p) => p && !p.startsWith("!")).map(globRegex);
+	const exclude = normalized.filter((p) => p.startsWith("!")).map((p) => globRegex(p.slice(1)));
+	if (!include.length) return [];
+	const result = [];
+	function walk(directory) {
+		for (const entry of readdirSync(directory, { withFileTypes: true })) {
+			if (!entry.isDirectory() || [
+				"node_modules",
+				".git",
+				".publish",
+				"dist"
+			].includes(entry.name)) continue;
+			const full = path.join(directory, entry.name);
+			const relative = path.relative(root, full).split(path.sep).join("/");
+			const file = path.join(full, "package.json");
+			if (include.some((p) => p.test(relative)) && !exclude.some((p) => p.test(relative)) && existsSync(file)) result.push(file);
+			walk(full);
+		}
 	}
-	return waves;
+	walk(path.resolve(root));
+	return result.sort();
 }
-// ../cli/src/resolve-workspaces/resolve-manifests.ts
+function declaredWorkspacePatterns(root) {
+	const file = path.join(root, "package.json");
+	if (!existsSync(file)) return void 0;
+	const manifest = JSON.parse(readFileSync(file, "utf8"));
+	const patterns = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages;
+	return Array.isArray(patterns) ? patterns.filter((p) => typeof p === "string") : void 0;
+}
+// src/workspace/dependency-graph.ts
+/** Return the selected nodes and their transitive local dependencies. */
+function dependencyClosure(roots, dependencies) {
+	const selected = /* @__PURE__ */ new Set();
+	function include(name) {
+		if (selected.has(name)) return;
+		const local = dependencies(name);
+		if (!local) return;
+		selected.add(name);
+		for (const dependency of local) include(dependency);
+	}
+	for (const root of roots) include(root);
+	return selected;
+}
+/** Build dependency-first levels. Map insertion order is the depth-first publish order. */
+function dependencyLevels(dependencies, cycleMessage) {
+	const levels = /* @__PURE__ */ new Map();
+	const visiting = /* @__PURE__ */ new Set();
+	function level(name) {
+		const known = levels.get(name);
+		if (known !== void 0) return known;
+		if (visiting.has(name)) throw Error(cycleMessage(name));
+		visiting.add(name);
+		let depth = 0;
+		for (const dependency of dependencies.get(name) ?? []) if (dependencies.has(dependency)) depth = Math.max(depth, level(dependency) + 1);
+		visiting.delete(name);
+		levels.set(name, depth);
+		return depth;
+	}
+	for (const name of dependencies.keys()) level(name);
+	return levels;
+}
+// src/workspace/resolve-workspaces/workspace-rules.ts
+/** Pure workspace matching and publish dependency ordering. */
+function batchesFor(packages) {
+	const levels = dependencyLevels(new Map(packages.map((p) => [p.name, p.dependencies.filter((d) => d.publishDependency).map((d) => d.name)])), (name) => "Workspace publish dependency cycle: " + name);
+	const waves = [];
+	for (const [name, level] of levels) (waves[level] ??= []).push(name);
+	return waves.map((wave) => wave.sort());
+}
+// src/workspace/resolve-workspaces/resolve-manifests.ts
 var fields = [
 	"dependencies",
 	"optionalDependencies",
@@ -63,17 +124,11 @@ function resolveWorkspaceManifests(all, packageSelector, range) {
 	}
 	const chosen = packageSelector === "all" ? all : all.filter((item) => item.pkg.name === packageSelector || item.directory === packageSelector.replace(/\/$/, ""));
 	if (!chosen.length) throw new Error("Unknown workspace selector: " + packageSelector);
-	const selected = new Set(chosen.map((item) => item.pkg.name));
-	function include(name) {
+	const selected = dependencyClosure(chosen.map((item) => item.pkg.name), (name) => {
 		const item = byName.get(name);
-		if (!item) throw new Error("Unknown workspace: " + name);
-		for (const field of ["dependencies", "optionalDependencies"]) for (const dep of Object.keys(item.pkg[field] ?? {})) {
-			if (!byName.has(dep) || selected.has(dep)) continue;
-			selected.add(dep);
-			include(dep);
-		}
-	}
-	for (const item of chosen) include(item.pkg.name);
+		if (!item) return void 0;
+		return [...Object.keys(item.pkg.dependencies ?? {}), ...Object.keys(item.pkg.optionalDependencies ?? {})];
+	});
 	const result = [];
 	for (const item of all.filter((x) => selected.has(x.pkg.name))) {
 		const next = structuredClone(item.pkg);
@@ -122,36 +177,9 @@ function resolveWorkspaceManifests(all, packageSelector, range) {
 		batches: batchesFor(graph)
 	};
 }
-// ../cli/src/resolve-workspaces/index.ts
+// src/workspace/resolve-workspaces/index.ts
 var read = async (file) => JSON.parse(await readFile(file, "utf8"));
 var slash = (value) => value.split(path.sep).join("/");
-async function manifests(root, patterns) {
-	const found = [];
-	async function walk(dir) {
-		for (const entry of await readdir(dir, { withFileTypes: true })) {
-			if (!entry.isDirectory() || [
-				"node_modules",
-				".git",
-				".publish",
-				"dist"
-			].includes(entry.name)) continue;
-			const full = path.join(dir, entry.name);
-			const relative = slash(path.relative(root, full));
-			if (patterns.some((p) => globRegex(p.replace(/^\.\//, "").replace(/\/$/, "")).test(relative))) try {
-				await read(path.join(full, "package.json"));
-				found.push({
-					directory: relative,
-					absolute: full
-				});
-			} catch (error) {
-				if (error.code !== "ENOENT") throw error;
-			}
-			await walk(full);
-		}
-	}
-	await walk(root);
-	return found;
-}
 async function resolveWorkspaces({ cwd = process.cwd(), packageSelector = "all", range = "caret", write = false, output = "resolve-workspaces.json" } = {}) {
 	if (![
 		"caret",
@@ -159,13 +187,12 @@ async function resolveWorkspaces({ cwd = process.cwd(), packageSelector = "all",
 		"tilde"
 	].includes(range)) throw new Error("Invalid range: " + range);
 	const root = path.resolve(cwd);
-	const rootPkg = await read(path.join(root, "package.json"));
-	const patterns = Array.isArray(rootPkg.workspaces) ? rootPkg.workspaces : rootPkg.workspaces?.packages;
-	if (!Array.isArray(patterns)) throw new Error("No npm workspaces declared");
-	const dirs = await manifests(root, patterns.filter((p) => !p.startsWith("!")));
-	const { result, graph, batches } = resolveWorkspaceManifests(await Promise.all(dirs.map(async (item) => ({
-		...item,
-		pkg: await read(path.join(item.absolute, "package.json"))
+	const patterns = declaredWorkspacePatterns(root);
+	if (!patterns) throw new Error("No npm workspaces declared");
+	const { result, graph, batches } = resolveWorkspaceManifests(await Promise.all(workspaceManifestFiles(root, patterns).map(async (file) => ({
+		directory: slash(path.relative(root, path.dirname(file))),
+		absolute: path.dirname(file),
+		pkg: await read(file)
 	}))), packageSelector, range);
 	if (write) {
 		for (const item of result) if (item.changes.length) await writeFile(path.join(item.absolute, "package.json"), JSON.stringify(item.manifest, null, 2) + "\n");
@@ -221,6 +248,6 @@ async function runResolveWorkspacesAction() {
 		process.exitCode = 1;
 	});
 }
-// ../cli/src/resolve-workspaces/action-entry.ts
+// src/workspace/resolve-workspaces/action-entry.ts
 await runResolveWorkspacesAction();
 export {};

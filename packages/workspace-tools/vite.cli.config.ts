@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 
 const entries: Record<string, string> = {
+  "reusable-workflows-cli": "src/bin/cli-entries.ts",
   "issue-dependency-tree":
     "src/issue-dependency-tree/issue-dependency-tree-cli.ts",
   "discover-packages": "src/discover-packages/discover-packages-cli.ts",

@@ -1,6 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
+import {
+  declaredWorkspacePatterns,
+  workspaceManifestFiles,
+} from "./discovery.js";
 import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
 export interface WorkspaceManifest {
@@ -23,39 +27,13 @@ export interface WorkspacePackage {
 }
 
 export function workspacePatterns(root: string): string[] {
-  const manifest = JSON.parse(
-    readFileSync(resolve(root, "package.json"), "utf8"),
-  );
-  const workspaces = Array.isArray(manifest.workspaces)
-    ? manifest.workspaces
-    : manifest.workspaces?.packages;
-  if (!Array.isArray(workspaces)) return [];
-  return workspaces;
+  return declaredWorkspacePatterns(root) ?? [];
 }
 
 export function workspacePackages(root: string): WorkspacePackage[] {
-  const directories = workspacePatterns(root).flatMap((pattern) => {
-    const normalized = pattern.replace(/^\.\//, "").replace(/\/$/, "");
-    if (!normalized.endsWith("/*")) {
-      return existsSync(resolve(root, normalized, "package.json"))
-        ? [normalized]
-        : [];
-    }
-    const parent = normalized.slice(0, -2);
-    const parentDir = resolve(root, parent);
-    if (!existsSync(parentDir)) return [];
-    return readdirSync(parentDir, { withFileTypes: true })
-      .filter(
-        (entry) =>
-          entry.isDirectory() &&
-          existsSync(resolve(parentDir, entry.name, "package.json")),
-      )
-      .map((entry) => `${parent}/${entry.name}`);
-  });
-
-  return [...new Set(directories)]
-    .map((directory) => {
-      const file = resolve(root, directory, "package.json");
+  return workspaceManifestFiles(root, workspacePatterns(root))
+    .map((file) => {
+      const directory = relative(root, dirname(file)).split(sep).join("/");
       const manifest = JSON.parse(
         readFileSync(file, "utf8"),
       ) as WorkspaceManifest;

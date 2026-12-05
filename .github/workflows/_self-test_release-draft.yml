@@ -8,8 +8,8 @@ on:
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
       - "actions/_assets/**"
-      - "packages/cli/src/release-draft-sync/**"
-      - "packages/cli/tests/release-draft-sync/**"
+      - "packages/workspace-tools/src/release-draft-sync/**"
+      - "packages/workspace-tools/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
       - "CHANGELOG.md"
@@ -19,8 +19,8 @@ on:
       - ".github/workflows/_self-test_release-draft.yml"
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
-      - "packages/cli/src/release-draft-sync/**"
-      - "packages/cli/tests/release-draft-sync/**"
+      - "packages/workspace-tools/src/release-draft-sync/**"
+      - "packages/workspace-tools/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
       - "CHANGELOG.md"
@@ -108,7 +108,7 @@ jobs:
       - name: Exercise bundled reconciliation with isolated Git history
         env:
           SOURCE: ${{ matrix.source }}
-        run: node packages/cli/tests/release-draft-sync/fixtures/note-priority-integration.mjs "$SOURCE"
+        run: node packages/workspace-tools/tests/release-draft-sync/fixtures/note-priority-integration.mjs "$SOURCE"
 
   release-drafter-minimal:
     name: First release without changelog or scoped history
@@ -161,7 +161,7 @@ jobs:
           node-version: "24"
       - name: Install test dependencies
         run: npm install --no-package-lock --no-audit --no-fund
-      - run: npx --no-install vitest run packages/cli/tests/release-draft-sync/
+      - run: npx --no-install vitest run packages/workspace-tools/tests/release-draft-sync/
         id: contracts
       - name: Write contract summary
         if: always()
@@ -180,12 +180,13 @@ jobs:
     with:
       target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
       version-mode: auto
-      changesets-state: '{"publishedVersions":{"@moyarich/reusable-workflows-cli":"0.2.1","@moyarich/workspace-tools":"0.2.2"}}'
-      package-name: "@moyarich/reusable-workflows-cli"
-      package-directory: packages/cli
+      # The preview checks out the base branch, which may still contain the legacy CLI.
+      changesets-state: '{"publishedVersions":{"@moyarich/workspace-tools":"0.2.1","@moyarich/reusable-workflows-cli":"0.2.2"}}'
+      package-name: "@moyarich/workspace-tools"
+      package-directory: packages/workspace-tools
       tag-prefix: "self-test-shared-v"
       release-name: "Shared Planner Self-Test v{{VERSION}}"
-      changelog-path: packages/cli/CHANGELOG.md
+      changelog-path: packages/workspace-tools/CHANGELOG.md
       target-key: shared-planner-self-test
       dry-run: true
 

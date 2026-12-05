@@ -1,7 +1,7 @@
-import { n as InvalidArgumentError, t as Command } from "../_chunks/esm-DvT9MYf4.mjs";
+import { r as InvalidArgumentError, t as Command } from "../_chunks/commander-BP_uhJMa.mjs";
 import { appendFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-// ../cli/src/setup-workspace-tools/setup-workspace-tools.ts
+// src/setup-workspace-tools/setup-workspace-tools.ts
 /** Parse and validate workspace-tools installation source syntax. */
 function parseWorkspaceToolsSource(source) {
 	if (source === "checkout:current") return {
@@ -43,7 +43,7 @@ function resolveBinDir(mode, paths) {
 function validateBinDir(dir) {
 	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
 }
-// ../cli/src/setup-workspace-tools/setup-workspace-tools-cli.ts
+// src/setup-workspace-tools/setup-workspace-tools-cli.ts
 /** Commander-powered CLI command and feature implementation. @module */
 function createSetupWorkspaceToolsCommand() {
 	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {
@@ -74,7 +74,7 @@ function createSetupWorkspaceToolsCommand() {
 async function runSetupWorkspaceToolsCli(argv = process.argv) {
 	await createSetupWorkspaceToolsCommand().parseAsync(argv);
 }
-// ../cli/src/setup-workspace-tools/action-entry.ts
+// src/setup-workspace-tools/action-entry.ts
 /** Executable Workspace Tools setup action entry. */
 await runSetupWorkspaceToolsCli();
 export {};

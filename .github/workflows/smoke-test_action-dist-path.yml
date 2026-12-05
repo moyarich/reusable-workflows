@@ -3,7 +3,7 @@ name: "Smoke-test · Setup Workspace Tools distribution"
 on:
   pull_request:
     paths:
-      - "packages/cli/**"
+      - "packages/workspace-tools/**"
       - "actions/setup-workspace-tools/**"
       - "actions/cli/**"
       - "actions/_assets/**"
@@ -11,7 +11,7 @@ on:
       - ".github/workflows/smoke-test_action-dist-path.yml"
   push:
     paths:
-      - "packages/cli/**"
+      - "packages/workspace-tools/**"
       - "actions/setup-workspace-tools/**"
       - "actions/cli/**"
       - "actions/_assets/**"

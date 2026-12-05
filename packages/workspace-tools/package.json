@@ -35,12 +35,34 @@
   "files": [
     "dist/bin",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "dist/release-identity",
+    "dist/cli/prompts",
+    "dist/workspace",
+    "dist/copy-files-to-another-repository",
+    "dist/sync-yaml-values",
+    "dist/sync",
+    "dist/verify-workflow-runs",
+    "dist/workflow-dispatch",
+    "dist/browser-extension-publish",
+    "dist/check-dist",
+    "dist/copy-workflows",
+    "dist/release-draft-sync",
+    "dist/setup-workspace-tools",
+    "dist/validate-release-identity",
+    "dist/validate-schema",
+    "dist/schemas",
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/release-finalize",
+    "dist/release-publication"
   ],
   "scripts": {
-    "build": "vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
+    "build": "npm run build:modules && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc && vite build --config vite.cli.config.ts --mode reusable-workflows-cli",
     "test": "vitest run --root ../.. packages/workspace-tools/tests",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "build:actions": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist/actions', { recursive: true, force: true });\" && vite build --config vite.actions.config.ts && vite build --config vite.release-runtime.config.ts && vite build --config vite.workflow.config.ts",
+    "build:modules": "tsc -p tsconfig.modules.json"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -56,7 +78,8 @@
     "workspace-release-identity": "dist/bin/workspace-release-identity.mjs",
     "workspace-approved-release": "dist/bin/workspace-approved-release.mjs",
     "workspace-prepare-release": "dist/bin/workspace-prepare-release.mjs",
-    "workspace-check-jsdoc": "dist/bin/workspace-check-jsdoc.mjs"
+    "workspace-check-jsdoc": "dist/bin/workspace-check-jsdoc.mjs",
+    "reusable-workflows-cli": "dist/bin/reusable-workflows-cli.mjs"
   },
   "dependencies": {
     "@changesets/apply-release-plan": "8.2.0",
@@ -64,9 +87,203 @@
     "@changesets/config": "4.1.0",
     "@inquirer/prompts": "^8.7.4",
     "semver": "^7.8.5",
-    "commander": "^15.0.0"
+    "commander": "^15.0.0",
+    "yaml": "^2.9.1",
+    "ajv": "^8.17.1"
   },
-  "exports": {},
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./schemas/copy-files-config.schema.json": "./dist/schemas/copy-config.schema.json",
+    "./schemas/*": "./dist/schemas/*",
+    "./release-marker": {
+      "types": "./dist/release-identity/release-marker.d.ts",
+      "import": "./dist/release-identity/release-marker.js"
+    },
+    "./prompts": {
+      "types": "./dist/cli/prompts/index.d.ts",
+      "import": "./dist/cli/prompts/index.js"
+    },
+    "./prompts/selection": {
+      "types": "./dist/cli/prompts/selection.d.ts",
+      "import": "./dist/cli/prompts/selection.js"
+    },
+    "./resolve-workspaces": {
+      "types": "./dist/workspace/resolve-workspaces/index.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/index.js"
+    },
+    "./resolve-workspaces/workspace-rules": {
+      "types": "./dist/workspace/resolve-workspaces/workspace-rules.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/workspace-rules.js"
+    },
+    "./resolve-workspaces/resolve-manifests": {
+      "types": "./dist/workspace/resolve-workspaces/resolve-manifests.d.ts",
+      "import": "./dist/workspace/resolve-workspaces/resolve-manifests.js"
+    },
+    "./copy-files-to-another-repository/generate": {
+      "types": "./dist/copy-files-to-another-repository/generate.d.ts",
+      "import": "./dist/copy-files-to-another-repository/generate.js"
+    },
+    "./copy-files-to-another-repository/index": {
+      "types": "./dist/copy-files-to-another-repository/index.d.ts",
+      "import": "./dist/copy-files-to-another-repository/index.js"
+    },
+    "./sync-yaml-values/sync-yaml-values": {
+      "types": "./dist/sync-yaml-values/sync-yaml-values.d.ts",
+      "import": "./dist/sync-yaml-values/sync-yaml-values.js"
+    },
+    "./sync/sync-release-choices-cli": {
+      "types": "./dist/sync/sync-release-choices-cli.d.ts",
+      "import": "./dist/sync/sync-release-choices-cli.js"
+    },
+    "./sync/sync-release-choices": {
+      "types": "./dist/sync/sync-release-choices.d.ts",
+      "import": "./dist/sync/sync-release-choices.js"
+    },
+    "./sync/sync-release-summary-cli": {
+      "types": "./dist/sync/sync-release-summary-cli.d.ts",
+      "import": "./dist/sync/sync-release-summary-cli.js"
+    },
+    "./sync/sync-release-summary": {
+      "types": "./dist/sync/sync-release-summary.d.ts",
+      "import": "./dist/sync/sync-release-summary.js"
+    },
+    "./sync/sync-workflow-choices-cli": {
+      "types": "./dist/sync/sync-workflow-choices-cli.d.ts",
+      "import": "./dist/sync/sync-workflow-choices-cli.js"
+    },
+    "./sync/sync-workflow-choices": {
+      "types": "./dist/sync/sync-workflow-choices.d.ts",
+      "import": "./dist/sync/sync-workflow-choices.js"
+    },
+    "./verify-workflow-runs/index": {
+      "types": "./dist/verify-workflow-runs/index.d.ts",
+      "import": "./dist/verify-workflow-runs/index.js"
+    },
+    "./verify-workflow-runs/select-run": {
+      "types": "./dist/verify-workflow-runs/select-run.d.ts",
+      "import": "./dist/verify-workflow-runs/select-run.js"
+    },
+    "./workflow-dispatch/dispatch-rules": {
+      "types": "./dist/workflow-dispatch/dispatch-rules.d.ts",
+      "import": "./dist/workflow-dispatch/dispatch-rules.js"
+    },
+    "./workflow-dispatch/workflow-dispatch": {
+      "types": "./dist/workflow-dispatch/workflow-dispatch.d.ts",
+      "import": "./dist/workflow-dispatch/workflow-dispatch.js"
+    },
+    "./browser-extension-publish/browser-extension-publish-cli": {
+      "types": "./dist/browser-extension-publish/browser-extension-publish-cli.d.ts",
+      "import": "./dist/browser-extension-publish/browser-extension-publish-cli.js"
+    },
+    "./browser-extension-publish/chrome-publish": {
+      "types": "./dist/browser-extension-publish/chrome-publish.d.ts",
+      "import": "./dist/browser-extension-publish/chrome-publish.js"
+    },
+    "./browser-extension-publish/firefox-publish": {
+      "types": "./dist/browser-extension-publish/firefox-publish.d.ts",
+      "import": "./dist/browser-extension-publish/firefox-publish.js"
+    },
+    "./browser-extension-publish/index": {
+      "types": "./dist/browser-extension-publish/index.d.ts",
+      "import": "./dist/browser-extension-publish/index.js"
+    },
+    "./browser-extension-publish/manifest-rules": {
+      "types": "./dist/browser-extension-publish/manifest-rules.d.ts",
+      "import": "./dist/browser-extension-publish/manifest-rules.js"
+    },
+    "./browser-extension-publish/manifest": {
+      "types": "./dist/browser-extension-publish/manifest.d.ts",
+      "import": "./dist/browser-extension-publish/manifest.js"
+    },
+    "./browser-extension-publish/package-extension": {
+      "types": "./dist/browser-extension-publish/package-extension.d.ts",
+      "import": "./dist/browser-extension-publish/package-extension.js"
+    },
+    "./check-dist/select-targets": {
+      "types": "./dist/check-dist/select-targets.d.ts",
+      "import": "./dist/check-dist/select-targets.js"
+    },
+    "./check-dist/select": {
+      "types": "./dist/check-dist/select.d.ts",
+      "import": "./dist/check-dist/select.js"
+    },
+    "./copy-workflows/copy-workflows-cli": {
+      "types": "./dist/copy-workflows/copy-workflows-cli.d.ts",
+      "import": "./dist/copy-workflows/copy-workflows-cli.js"
+    },
+    "./copy-workflows/copy-workflows": {
+      "types": "./dist/copy-workflows/copy-workflows.d.ts",
+      "import": "./dist/copy-workflows/copy-workflows.js"
+    },
+    "./copy-workflows/sync-copy-workflow-choices-cli": {
+      "types": "./dist/copy-workflows/sync-copy-workflow-choices-cli.d.ts",
+      "import": "./dist/copy-workflows/sync-copy-workflow-choices-cli.js"
+    },
+    "./copy-workflows/sync-copy-workflow-choices": {
+      "types": "./dist/copy-workflows/sync-copy-workflow-choices.d.ts",
+      "import": "./dist/copy-workflows/sync-copy-workflow-choices.js"
+    },
+    "./release-draft-sync/commit-rules": {
+      "types": "./dist/release-draft-sync/commit-rules.d.ts",
+      "import": "./dist/release-draft-sync/commit-rules.js"
+    },
+    "./release-draft-sync/index": {
+      "types": "./dist/release-draft-sync/index.d.ts",
+      "import": "./dist/release-draft-sync/index.js"
+    },
+    "./release-draft-sync/reconcile-rules": {
+      "types": "./dist/release-draft-sync/reconcile-rules.d.ts",
+      "import": "./dist/release-draft-sync/reconcile-rules.js"
+    },
+    "./release-draft-sync/release-body-rules": {
+      "types": "./dist/release-draft-sync/release-body-rules.d.ts",
+      "import": "./dist/release-draft-sync/release-body-rules.js"
+    },
+    "./release-draft-sync/release-note-rules": {
+      "types": "./dist/release-draft-sync/release-note-rules.d.ts",
+      "import": "./dist/release-draft-sync/release-note-rules.js"
+    },
+    "./release-draft-sync/release-validate-cli": {
+      "types": "./dist/release-draft-sync/release-validate-cli.d.ts",
+      "import": "./dist/release-draft-sync/release-validate-cli.js"
+    },
+    "./setup-workspace-tools/index": {
+      "types": "./dist/setup-workspace-tools/index.d.ts",
+      "import": "./dist/setup-workspace-tools/index.js"
+    },
+    "./setup-workspace-tools/setup-workspace-tools-cli": {
+      "types": "./dist/setup-workspace-tools/setup-workspace-tools-cli.d.ts",
+      "import": "./dist/setup-workspace-tools/setup-workspace-tools-cli.js"
+    },
+    "./setup-workspace-tools/setup-workspace-tools": {
+      "types": "./dist/setup-workspace-tools/setup-workspace-tools.d.ts",
+      "import": "./dist/setup-workspace-tools/setup-workspace-tools.js"
+    },
+    "./setup-workspace-tools/workspace-source-cli": {
+      "types": "./dist/setup-workspace-tools/workspace-source-cli.d.ts",
+      "import": "./dist/setup-workspace-tools/workspace-source-cli.js"
+    },
+    "./validate-release-identity/index": {
+      "types": "./dist/validate-release-identity/index.d.ts",
+      "import": "./dist/validate-release-identity/index.js"
+    },
+    "./validate-release-identity/release-lookup": {
+      "types": "./dist/validate-release-identity/release-lookup.d.ts",
+      "import": "./dist/validate-release-identity/release-lookup.js"
+    },
+    "./validate-schema/validate-schema-cli": {
+      "types": "./dist/validate-schema/validate-schema-cli.d.ts",
+      "import": "./dist/validate-schema/validate-schema-cli.js"
+    },
+    "./validate-schema/validate-schema": {
+      "types": "./dist/validate-schema/validate-schema.d.ts",
+      "import": "./dist/validate-schema/validate-schema.js"
+    },
+    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs"
+  },
   "devDependencies": {
     "@babel/parser": "^8.0.7"
   }

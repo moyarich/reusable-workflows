@@ -6,7 +6,7 @@ run-name: >-
 on:
   push:
     paths:
-      - "packages/cli/**"
+      - "packages/workspace-tools/**"
       - "packages/actions/actions/**"
       - "packages/actions/scripts/**"
       - "packages/actions/plugins/**"

@@ -13,8 +13,6 @@
     "noEmit": true
   },
   "include": [
-    "packages/cli/vite*.config.ts",
-    "packages/cli/tests/**/*.ts",
     "packages/workspace-tools/vite*.config.ts",
     "packages/workspace-tools/tests/**/*.ts"
   ]
