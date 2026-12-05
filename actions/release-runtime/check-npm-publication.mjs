@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { a as verifyArtifact, t as archiveChecksums } from "./release-artifact-Bps-XW6t.mjs";
-import { r as verifyRegistryDist } from "./publication-DlXfYAsE.mjs";
-import { t as queryNpmField } from "./npm-registry-DS7FKiRC.mjs";
-// src/release-publication/npm-publication-check-cli.ts
+import { i as verifyArtifact, t as archiveChecksums } from "./release-artifact-CR0je-eH.mjs";
+import { r as verifyRegistryDist } from "./publication-74vI7fAg.mjs";
+import { t as queryNpmField } from "./npm-registry-b11Vzbma.mjs";
+// ../workspace-tools/dist/release-publication/npm-publication-check-cli.js
 var [name, version, file] = process.argv.slice(2);
 var { REGISTRY_URL: registryUrl, REGISTRY_TOKEN: token } = process.env;
 if (!registryUrl || new URL(registryUrl).protocol !== "https:") throw Error("Expected an HTTPS registry URL");

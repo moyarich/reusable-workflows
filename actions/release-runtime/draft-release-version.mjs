@@ -2,7 +2,7 @@ import { r as __toESM } from "./rolldown-runtime-BNWGG1sI.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { t as require_semver } from "./semver-bynGwnWL.mjs";
-// src/release-identity/draft-release-version.ts
+// ../workspace-tools/dist/release-identity/draft-release-version.js
 var import_semver = /* @__PURE__ */ __toESM(require_semver(), 1);
 var bumps = [
 	"major",
@@ -52,7 +52,7 @@ function resolveDraftReleaseVersion(options) {
 	if (version) parseVersion(version);
 	return version;
 }
-// src/release-identity/draft-release-version-cli.ts
+// ../workspace-tools/dist/release-identity/draft-release-version-cli.js
 var e = process.env;
 if (!e.GITHUB_OUTPUT) throw Error("Expected GITHUB_OUTPUT");
 var version = resolveDraftReleaseVersion({

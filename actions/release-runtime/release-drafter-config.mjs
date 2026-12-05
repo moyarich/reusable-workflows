@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-// src/prepare-release/release-drafter-config.ts
+// ../workspace-tools/dist/prepare-release/release-drafter-config.js
 /** Render the version-matched template for a package or repository draft. */
 function renderReleaseDrafterConfig(template, options) {
 	const { nameTemplate, tag, tagPrefix, packageName, packageDirectory, includePaths, version } = options;
@@ -12,7 +12,7 @@ function renderReleaseDrafterConfig(template, options) {
 	const marker = packageName ? "  <!-- release-draft-sync:candidate package=" + packageName + " -->\n\n" : "";
 	return template.replaceAll("{{PACKAGE_FILTER}}", filter).replaceAll("{{PACKAGE_MARKER}}", marker).replaceAll("{{PACKAGE_NAME}}", packageName).replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory).replaceAll("{{PACKAGE_PATHS}}", pathsYaml).replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName).replaceAll("{{TAG_TEMPLATE}}", releaseTag).replaceAll("{{TAG_PREFIX}}", tagPrefix);
 }
-// src/prepare-release/release-drafter-config-cli.ts
+// ../workspace-tools/dist/prepare-release/release-drafter-config-cli.js
 var [template, output] = process.argv.slice(2);
 var environment = process.env;
 writeFileSync(output, renderReleaseDrafterConfig(readFileSync(template, "utf8"), {

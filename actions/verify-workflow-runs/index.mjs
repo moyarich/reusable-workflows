@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
-// src/verify-workflow-runs/select-run.ts
+// ../workspace-tools/dist/verify-workflow-runs/select-run.js
 function selectRun(runs, { path, sha, branch, event }) {
 	return runs.filter((run) => run.path === path && run.head_sha === sha && run.head_branch === branch && run.event === event).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.run_attempt - b.run_attempt || a.id - b.id).at(-1);
 }
@@ -9,7 +9,7 @@ function validateRun(run, path) {
 	if (run.status !== "completed" || run.conclusion !== "success") throw new Error(`Latest run for ${path} is ${run.status}/${run.conclusion ?? "pending"}`);
 	return run;
 }
-// src/verify-workflow-runs/index.ts
+// ../workspace-tools/dist/verify-workflow-runs/index.js
 /** GitHub API and runner output adapter for workflow verification. */
 var REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 var SHA_PATTERN = /^[0-9a-f]{40}$/i;

@@ -1,7 +1,7 @@
 import process$1 from "node:process";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-// src/release-identity/release-marker.ts
+// ../workspace-tools/dist/release-identity/release-marker.js
 var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
 var legacyTarget = /<!--\s*release-draft-sync:target=([^\s>]+)\s*-->/;
 var legacySeed = /<!--\s*release-draft-sync:seed-sha=([^\s>]+)(?:\s+source=([^\s>]+))?\s*-->/;
@@ -79,7 +79,7 @@ function validateReleaseMarker(body, expected) {
 	else if (expected.target && marker.target && marker.target !== expected.target && marker.target !== expected.package) throw new Error("Legacy release target mismatch: " + marker.target);
 	return marker;
 }
-// src/release-publication/release-selection.ts
+// ../workspace-tools/dist/release-publication/release-selection.js
 /** Decide which record owns a release identity before any workflow writes it. */
 function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
 	const published = releases.find((release) => !release.draft && release.tag_name === tag);
@@ -104,7 +104,7 @@ Object.freeze({
 	vscode: ".vsix",
 	browser: ".zip"
 });
-// src/release-publication/publication.ts
+// ../workspace-tools/dist/release-publication/publication.js
 var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
 function readPublication(body = "") {
 	const matches = [...(body ?? "").matchAll(marker)];
@@ -112,7 +112,7 @@ function readPublication(body = "") {
 	if (!matches.length) return null;
 	return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
 }
-// src/release-finalize/find-canonical-release.ts
+// ../workspace-tools/dist/release-finalize/find-canonical-release.js
 function matchesCanonicalTag(release, tag) {
 	if (!release.draft) return release.tag_name === tag;
 	const body = release.body ?? "";
@@ -126,13 +126,13 @@ function selectCanonicalRelease(releases, tag) {
 function findCanonicalRelease(releases, tag) {
 	return selectCanonicalRelease(releases, tag).release;
 }
-// src/validate-release-identity/release-lookup.ts
+// ../workspace-tools/dist/validate-release-identity/release-lookup.js
 function findReleaseByTag(raw, tag) {
 	const pages = JSON.parse(raw);
 	if (!Array.isArray(pages)) throw new Error("GitHub releases response must be an array");
 	return findCanonicalRelease(pages.flat().filter((value) => value !== null && typeof value === "object" && Number.isSafeInteger(value.id) && typeof value.tag_name === "string" && typeof value.draft === "boolean" && (value.body === void 0 || value.body === null || typeof value.body === "string")), tag) ?? void 0;
 }
-// src/validate-release-identity/index.ts
+// ../workspace-tools/dist/validate-release-identity/index.js
 /** GitHub release identity validation action adapter. */
 var input = (name) => {
 	const key = "INPUT_" + name.toUpperCase();

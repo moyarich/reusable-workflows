@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// src/release-publication/npm-registry.ts
+// ../workspace-tools/dist/release-publication/npm-registry.js
 function queryNpmField(identity, registry, field) {
 	const directory = mkdtempSync(join(tmpdir(), "workspace-publish-registry-"));
 	const npmrc = join(directory, "npmrc");

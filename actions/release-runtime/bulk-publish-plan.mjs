@@ -1,6 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-// src/workspace/dependency-graph.ts
+// ../workspace-tools/dist/workspace/dependency-graph.js
 /** Return the selected nodes and their transitive local dependencies. */
 function dependencyClosure(roots, dependencies) {
 	const selected = /* @__PURE__ */ new Set();
@@ -32,11 +32,11 @@ function dependencyLevels(dependencies, cycleMessage) {
 	for (const name of dependencies.keys()) level(name);
 	return levels;
 }
-// src/workspace/workspace.ts
+// ../workspace-tools/dist/workspace/workspace.js
 function publishDependencyNames(manifest) {
 	return [.../* @__PURE__ */ new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})])];
 }
-// src/publish/bulk-publish-plan.ts
+// ../workspace-tools/dist/publish/bulk-publish-plan.js
 function planBulkPublish(root, packages, selector) {
 	const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
 	const target = byName.get(selector) ?? packages.find(({ directory }) => directory === selector);
@@ -55,7 +55,7 @@ function planBulkPublish(root, packages, selector) {
 	for (const name of selected) stages[levels.get(name)].push(byName.get(name));
 	return stages.map((stage) => stage.sort((a, b) => a.name.localeCompare(b.name)));
 }
-// src/publish/bulk-publish-plan-cli.ts
+// ../workspace-tools/dist/publish/bulk-publish-plan-cli.js
 var { PACKAGES_JSON, SELECTOR, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY } = process.env;
 if (!GITHUB_OUTPUT || !GITHUB_STEP_SUMMARY) throw Error("Expected GitHub Actions output paths");
 var stages = planBulkPublish(process.cwd(), JSON.parse(PACKAGES_JSON ?? "{}").included, SELECTOR ?? "all");

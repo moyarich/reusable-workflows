@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-// src/release-publication/release-artifact.ts
+// ../workspace-tools/dist/release-publication/release-artifact.js
 function archiveChecksums(bytes) {
 	return {
 		sha1: createHash("sha1").update(bytes).digest("hex"),
@@ -19,22 +19,6 @@ function artifactName({ type, name, version, variant = "" }) {
 	if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:[+-][a-z0-9.+-]+)?$/i.test(version)) throw Error("Invalid artifact version");
 	if (variant && !/^[a-z0-9][a-z0-9-]*$/.test(variant)) throw Error("Invalid artifact variant");
 	return name.replace(/^@/, "").replace("/", "-") + "-" + version + (variant ? "-" + variant : "") + artifactTypes[type];
-}
-function planPublishedAssetBackfill(release, filename, digest) {
-	if (!/^sha256:[a-f0-9]{64}$/.test(digest)) throw Error("An independently recorded SHA-256 digest is required");
-	if (release.draft !== false) throw Error("Published asset backfill requires a published release");
-	const matches = (release.assets ?? []).filter((asset) => asset.name === filename);
-	if (matches.length > 1) throw Error("Ambiguous canonical asset");
-	if (matches.length === 1) {
-		const asset = matches[0];
-		if (asset.state !== "uploaded" || asset.digest !== digest) throw Error("Existing canonical asset differs; refusing replacement");
-		return {
-			action: "reuse",
-			assetId: asset.id
-		};
-	}
-	if (release.immutable !== false) throw Error("Release is immutable or mutability is unknown");
-	return { action: "attach" };
 }
 function verifyArtifact(file, identity, digest) {
 	const actual = "sha256:" + createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -85,4 +69,4 @@ with tarfile.open(sys.argv[1], "r:gz") as tar, zipfile.ZipFile(sys.argv[2]) as a
 		throw Error("Companion ZIP contents could not be matched to the npm tarball", { cause: error });
 	}
 }
-export { verifyArtifact as a, planPublishedAssetBackfill as i, artifactName as n, verifyNpmZip as o, artifactTypes as r, archiveChecksums as t };
+export { verifyNpmZip as a, verifyArtifact as i, artifactName as n, artifactTypes as r, archiveChecksums as t };

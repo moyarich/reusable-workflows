@@ -4,12 +4,12 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-Bps-XW6t.mjs";
-import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-DlXfYAsE.mjs";
-import { t as queryNpmField } from "./npm-registry-DS7FKiRC.mjs";
-import { n as selectCanonicalRelease } from "./find-canonical-release-DlAVr20H.mjs";
-import { t as loadRegistryPolicy } from "./registry-policy-cli-G5qgwjQ_.mjs";
-// src/release-publication/verify-extension-publication.ts
+import { a as verifyNpmZip, i as verifyArtifact, n as artifactName, t as archiveChecksums } from "./release-artifact-CR0je-eH.mjs";
+import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-74vI7fAg.mjs";
+import { t as queryNpmField } from "./npm-registry-b11Vzbma.mjs";
+import { n as selectCanonicalRelease } from "./find-canonical-release-DnMLb-Ig.mjs";
+import { t as loadRegistryPolicy } from "./registry-policy-cli-iMf_vn5Z.mjs";
+// ../workspace-tools/dist/release-publication/verify-extension-publication.js
 async function verifyExtensionPublication(info, target, options = {}) {
 	const request = options.fetch ?? globalThis.fetch;
 	const version = info.version;
@@ -78,7 +78,7 @@ async function verifyExtensionPublication(info, target, options = {}) {
 	}
 	throw Error("Unsupported extension publication query: " + type);
 }
-// src/release-publication/query-publication.ts
+// ../workspace-tools/dist/release-publication/query-publication.js
 async function queryPublication(info, target, env = process.env) {
 	if ((info.artifactType ?? "npm") !== "npm") return verifyExtensionPublication(info, target, { env });
 	if (target.tokenSource === "custom-registry-token" && env.CUSTOM_REGISTRY_TOKEN) throw Error("Custom registry credentials require a trusted registry allowlist");
@@ -98,7 +98,7 @@ async function queryPublication(info, target, env = process.env) {
 		throw Error("Registry query failed: " + target.alias);
 	}
 }
-// src/release-finalize/finalize-staged-releases.ts
+// ../workspace-tools/dist/release-finalize/finalize-staged-releases.js
 async function verifyReleasePublication(release, info, api, query, report, progress) {
 	progress("Validate publication metadata");
 	validatePublication(info, release);
@@ -275,7 +275,7 @@ async function backfillRelease({ release, releases, packagePattern, targets, api
 function errorMessage(error) {
 	return error instanceof Error ? error.message : String(error);
 }
-// src/release-finalize/staged-release-cli.ts
+// ../workspace-tools/dist/release-finalize/staged-release-cli.js
 async function main() {
 	const e = process.env, repo = e.GITHUB_REPOSITORY;
 	const gh = (...args) => execFileSync("gh", args, {
@@ -456,4 +456,4 @@ async function main() {
 	if (failed) process.exitCode = 1;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
-export { main, readPublication };
+export {};

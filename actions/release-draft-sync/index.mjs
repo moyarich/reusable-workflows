@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { execFileSync } from "node:child_process";
-// src/release-draft-sync/commit-rules.ts
+// ../workspace-tools/dist/release-draft-sync/commit-rules.js
 /** Format a git log into stable, deduplicated release-note bullets. */
 function formatReleaseCommits(output) {
 	if (!output) return "";
@@ -31,7 +31,7 @@ function formatReleaseCommits(output) {
 	}
 	return entries.join("\n");
 }
-// src/release-draft-sync/release-note-rules.ts
+// ../workspace-tools/dist/release-draft-sync/release-note-rules.js
 /** Pure release-note extraction and content classification. */
 function changelogSection(markdown, version) {
 	if (!version) return "";
@@ -64,7 +64,7 @@ function changelogSection(markdown, version) {
 function hasMeaningfulGeneratedBody(body) {
 	return body.replace(/^---\r?\n> \[!WARNING\]\r?\n> Release Drafter could not find a previous \*\*published release\*\* for \x60[^\r\n]+\x60\. This draft was created \*\*without a comparison baseline\*\*\.\r?\n\r?\n> \[!IMPORTANT\]\r?\n> Treat this draft as a manual starting point\.\r?\n> Review the proposed version, tag, and notes before publishing\.\r?\n\r?\nIf you did not expect this to happen, \[open an issue\]\(https:\/\/github\.com\/release-drafter\/release-drafter\/issues\/new\?template=previous-published-release-not-found\.yml\)\.\r?\n(?:[ \t]*\r?\n)*---[ \t]*$/gm, "").replace(/^<!-- release-draft-sync:candidate package=[^\r\n]+ -->[ \t]*$/gm, "").replace(/^## Install[ \t]*\r?\n(?:[ \t]*\r?\n)*\x60{3}sh\r?\nnpm install [^\r\n]+\r?\n\x60{3}[ \t]*$/gm, "").replace(/^[ \t]*[*-]\s*No changes\.?[ \t]*$/gim, "").replace(/^[ \t]*#+[ \t]+(?:Changes|Release notes|What's Changed)[ \t]*$/gim, "").trim().length > 0;
 }
-// src/release-draft-sync/reconcile-rules.ts
+// ../workspace-tools/dist/release-draft-sync/reconcile-rules.js
 /** Deterministic release draft entry merging and metadata rules. */
 var GENERATED_START = "<!-- release-draft-sync:generated:start -->";
 var GENERATED_END = "<!-- release-draft-sync:generated:end -->";
@@ -159,7 +159,7 @@ ${result}`;
 <!-- release-draft-sync:seed-sha=${seedSha} source=${source} -->`);
 	return result.trim().replace(/(<!-- release-draft-sync:(?:target|seed-sha)=[^\n]* -->)\n(<!-- release-draft-sync:generated:start -->)/g, "$1\n\n$2");
 }
-// src/release-draft-sync/release-body-rules.ts
+// ../workspace-tools/dist/release-draft-sync/release-body-rules.js
 /** Release body decisions with all external data supplied by the caller. */
 function resolveInitialSeed(options) {
 	if (options.curatedNotes) return {
@@ -218,7 +218,7 @@ ${generatedRegion(managed)}`;
 	}
 	return ensureMetadata(body, options.targetKey, options.seedSha, "existing");
 }
-// src/release-draft-sync/index.ts
+// ../workspace-tools/dist/release-draft-sync/index.js
 /** Commander-powered CLI command and feature implementation. @module */
 function commitFallback(targetPath) {
 	const args = [

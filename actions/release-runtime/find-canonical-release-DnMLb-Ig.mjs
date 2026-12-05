@@ -1,5 +1,5 @@
-import { t as readPublication } from "./publication-DlXfYAsE.mjs";
-// src/release-publication/release-selection.ts
+import { t as readPublication } from "./publication-74vI7fAg.mjs";
+// ../workspace-tools/dist/release-publication/release-selection.js
 /** Decide which record owns a release identity before any workflow writes it. */
 function selectRelease(releases, tag, matchesDraft = (release, tag) => release.tag_name === tag) {
 	const published = releases.find((release) => !release.draft && release.tag_name === tag);
@@ -19,7 +19,7 @@ function selectRelease(releases, tag, matchesDraft = (release, tag) => release.t
 		release: null
 	};
 }
-// src/release-identity/release-marker.ts
+// ../workspace-tools/dist/release-identity/release-marker.js
 var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
 function readVersionedMarker(body) {
 	const matches = [...body.matchAll(versionedMarker)];
@@ -34,7 +34,7 @@ function readDraftTag(body) {
 	if (fields.length !== 1) throw new Error("Invalid release identity metadata");
 	return fields[0].slice(4);
 }
-// src/release-finalize/find-canonical-release.ts
+// ../workspace-tools/dist/release-finalize/find-canonical-release.js
 function matchesCanonicalTag(release, tag) {
 	if (!release.draft) return release.tag_name === tag;
 	const body = release.body ?? "";

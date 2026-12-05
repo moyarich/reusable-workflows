@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
-import { a as verifyArtifact, i as planPublishedAssetBackfill, n as artifactName, r as artifactTypes } from "./release-artifact-Bps-XW6t.mjs";
-// src/release-publication/release-artifact-cli.ts
+import { i as verifyArtifact, n as artifactName, r as artifactTypes } from "./release-artifact-CR0je-eH.mjs";
+// ../workspace-tools/dist/release-publication/release-artifact-cli.js
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [command, type, name, version, variant, file, digest] = process.argv.slice(2);
 	if (!Object.hasOwn(artifactTypes, type)) throw Error("Unsupported artifact type");
@@ -16,4 +16,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 		console.log(verifyArtifact(file, identity, digest));
 	} else throw Error("Unknown artifact command");
 }
-export { planPublishedAssetBackfill };
+export {};

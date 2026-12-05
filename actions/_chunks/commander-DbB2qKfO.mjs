@@ -4,7 +4,7 @@ import path from "node:path";
 import fs from "node:fs";
 import process from "node:process";
 import { stripVTControlCharacters } from "node:util";
-// node_modules/commander/lib/error.js
+// ../workspace-tools/node_modules/commander/lib/error.js
 /**
 * CommanderError class
 */
@@ -38,7 +38,7 @@ var InvalidArgumentError = class extends CommanderError {
 		this.name = this.constructor.name;
 	}
 };
-// node_modules/commander/lib/argument.js
+// ../workspace-tools/node_modules/commander/lib/argument.js
 var Argument = class {
 	/**
 	* Initialize a new command argument with the given name and description.
@@ -156,7 +156,7 @@ function humanReadableArgName(arg) {
 	const nameOutput = arg.name() + (arg.variadic === true ? "..." : "");
 	return arg.required ? "<" + nameOutput + ">" : "[" + nameOutput + "]";
 }
-// node_modules/commander/lib/help.js
+// ../workspace-tools/node_modules/commander/lib/help.js
 /**
 * TypeScript import types for JSDoc, used by Visual Studio Code IntelliSense and `npm run typescript-checkJS`
 * https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html#import-types
@@ -630,7 +630,7 @@ var Help = class {
 		return wrappedLines.join("\n");
 	}
 };
-// node_modules/commander/lib/option.js
+// ../workspace-tools/node_modules/commander/lib/option.js
 var Option = class {
 	/**
 	* Initialize a new `Option` with the given `flags` and `description`.
@@ -927,7 +927,7 @@ function splitOptionFlags(flags) {
 		longFlag
 	};
 }
-// node_modules/commander/lib/suggestSimilar.js
+// ../workspace-tools/node_modules/commander/lib/suggestSimilar.js
 var maxDistance = 3;
 function editDistance(a, b) {
 	if (Math.abs(a.length - b.length) > maxDistance) return Math.max(a.length, b.length);
@@ -978,7 +978,7 @@ function suggestSimilar(word, candidates) {
 	if (similar.length === 1) return `\n(Did you mean ${similar[0]}?)`;
 	return "";
 }
-// node_modules/commander/lib/command.js
+// ../workspace-tools/node_modules/commander/lib/command.js
 var Command = class Command extends EventEmitter {
 	/**
 	* Initialize a new `Command`.
