@@ -6,12 +6,14 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
+## [0.2.2]
+
 Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%40moyarich%2Fworkspace-tools%400.2.1), including development in the original Workspace Tools repository and after consolidation into reusable-workflows.
 
-### Breaking changes
+### Upgrade notes
 
-- **Discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
-- **Module imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Intermediate development-only short aliases are not supported. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
+- **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
+- **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
 - **Runtime requirements:** The package declares Node.js >=24.11.0 and npm 11 as its package manager. The JSDoc checker now requires an Oxc native binding for the host platform, installed through npm's optional dependencies.
 
 ### Added
@@ -43,9 +45,9 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 
 ### Changed
 
-- **Package distribution:** The npm package retains its name and existing eight executable commands after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The published archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
+- **Package distribution:** The npm package retains its name and existing eight executable commands after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The release archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
 - **Safer stable version planning:** Reconcile registry-published versions and approved targets before preparing manifests. Refuse ambiguous registry state, and require explicit review of unresolved pending releases before writing changes.
-- **JSDoc parser:** Replace Babel with Oxc, adapting method/signature traversal and calculating diagnostic positions from source offsets. Native parser bindings remain external runtime dependencies of the compiled CLI rather than being embedded in executable bundles.
+- **JSDoc parser:** Use Oxc to parse TypeScript and TSX, report parse failures and calculate diagnostic positions from source offsets. Native parser bindings are runtime dependencies of the compiled CLI rather than embedded in executable bundles.
 - **TypeScript API consistency:** Convert release preparation, publication-state and changelog modules to strict TypeScript; expose typed planning results, Git baselines, changelog links and registry state. Improve JSDoc for public declarations and configuration properties so editor hover and parameter hints are more informative.
 - **Archive portability:** Use JavaScript ZIP and tar libraries for artifact validation and browser extension packaging rather than invoking external ZIP, unzip, tar or Python commands. This reduces operating-system toolchain requirements for npm consumers.
 
@@ -60,7 +62,7 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 - **Advanced internal dependency ranges:** Preserve dependency graph edges when an ahead-of-published manifest range excludes the planning baseline; use the synthetic baseline only for planning, not as a replacement for the original manifest range.
 - **Preparation rollback:** Restore original manifests, changelogs and lockfile if applying the stable release plan fails during lockfile regeneration.
 - **Archive verification:** Compare npm companion ZIP entries and file bytes in-process, rejecting unexpected or duplicate entries.
-- **Windows compatibility:** Normalize platform-dependent path expectations in publishing and release preparation tests. Standalone installation, build, unit tests and installed JSDoc API/CLI smoke tests have passed on Linux, Windows and macOS.
+- **Windows compatibility:** Standalone installation, build, unit tests and installed JSDoc API/CLI smoke tests have passed on Linux, Windows and macOS.
 
 ## [0.2.1] - 2026-10-13
 
