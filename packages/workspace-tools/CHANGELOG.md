@@ -6,13 +6,21 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
+Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%40moyarich%2Fworkspace-tools%400.2.1), including development in the original Workspace Tools repository and after consolidation into reusable-workflows.
+
 ### Breaking changes
 
-- **Module imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Short legacy aliases have been removed. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
+- **Discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
+- **Module imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Intermediate development-only short aliases are not supported. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
 - **Consolidated CLI distribution:** Install `@moyarich/workspace-tools` instead of `@moyarich/reusable-workflows-cli` for the combined automation CLI. Continue to invoke `npm exec -- reusable-workflows-cli --help`.
 - **Runtime requirements:** The package declares Node.js >=24.11.0 and npm 11 as its package manager. The JSDoc checker now requires an Oxc native binding for the host platform, installed through npm's optional dependencies.
 
 ### Added
+
+#### Package discovery and release approval
+
+- **npm eligibility reporting:** Discover public candidates without requiring `publishConfig`; exclude `private: true` by default and distinguish scoped access guidance from actual registry permissions. Use `--require-publish-config` for explicit filtering.
+- **Approved release planning:** Run `workspace-approved-release --root . --manifest release-manifest.json --expected-sha <commit>` to validate package names, versions, paths and the exact checked-out commit, then emit dependency-ordered publication stages as JSON. The command does not publish or mutate files.
 
 #### Release preparation
 
@@ -36,6 +44,7 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ### Changed
 
+- **Package distribution:** The npm package retains its name and existing eight executable commands after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The published archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
 - **Safer stable version planning:** Reconcile registry-published versions and approved targets before preparing manifests. Refuse ambiguous registry state, and require explicit review of unresolved pending releases before writing changes.
 - **JSDoc parser:** Replace Babel with Oxc, adapting method/signature traversal and calculating diagnostic positions from source offsets. Native parser bindings remain external runtime dependencies of the compiled CLI rather than being embedded in executable bundles.
 - **TypeScript API consistency:** Convert release preparation, publication-state and changelog modules to strict TypeScript; expose typed planning results, Git baselines, changelog links and registry state. Improve JSDoc for public declarations and configuration properties so editor hover and parameter hints are more informative.
@@ -43,6 +52,10 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ### Fixed
 
+- **Automatic version rollback:** Recognize both directory-scoped and package-name-scoped historical tags and avoid resolving an automatic version below the manifest's existing version.
+- **Explicit release selection:** `workspace-prepare-release --package all --version-mode package-json` or `exact` includes all publishable packages, even when unchanged since their last tags. Automatic and bump planning retain change-based selection.
+- **Unchanged packages and private roots:** Avoid unnecessary version and lockfile churn, preserve compatible internal ranges, and skip private workspace manifests, including private roots without versions.
+- **Historical artifact recovery:** When script-free package equivalence fails for a historical package with packaging lifecycle scripts, rebuild using its locked dependencies in the detached historical worktree and compare the resulting files again without bypassing equivalence checks.
 - **GitHub draft identity:** Recognize canonical release metadata even when GitHub returns an opaque `untagged-*` draft identifier. Reuse the matching draft by release ID; prefer an already published canonical release and reject competing ambiguous legacy drafts instead of creating duplicates.
 - **Registry verification:** Accept supported npm registry response shapes, verify canonical tag and archive identity, and compare npm archive checksums before finalizing a staged release. Preserve notes and assets while required publication checks remain pending.
 - **Advanced internal dependency ranges:** Preserve dependency graph edges when an ahead-of-published manifest range excludes the planning baseline; use the synthetic baseline only for planning, not as a replacement for the original manifest range.
@@ -50,18 +63,7 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 - **Archive verification:** Compare npm companion ZIP entries and file bytes in-process, rejecting unexpected or duplicate entries.
 - **Windows compatibility:** Normalize platform-dependent path expectations in publishing and release preparation tests. Standalone installation, build, unit tests and installed JSDoc API/CLI smoke tests have passed on Linux, Windows and macOS.
 
-## [0.2.2]
-
-### Package and documentation
-
-- **npm workspace monorepo** — Distribute the CLI from `packages/workspace-tools` while maintaining the package's commands and dedicated documentation.
-- **Package-focused release notes** — Keep the published CLI changelog and README focused on installable command-line capabilities rather than repository workflow maintenance.
-
-### Maintenance
-
-- **Updated workflow integration** — Align repository release and publication callers with the shared reusable workflow contracts.
-
-## [0.2.1]
+## [0.2.1] - 2026-10-13
 
 ### Release version resolution
 
