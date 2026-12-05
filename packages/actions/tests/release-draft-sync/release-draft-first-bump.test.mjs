@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
   new URL(
-    "../../../../actions/release-runtime/draft-release-version.mjs",
+    "../../../../actions/release/draft-release-version.mjs",
     import.meta.url,
   ),
 );

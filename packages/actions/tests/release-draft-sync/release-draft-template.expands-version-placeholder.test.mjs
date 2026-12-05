@@ -10,7 +10,7 @@ import { parse } from "yaml";
 
 const runtime = fileURLToPath(
   new URL(
-    "../../../../actions/release-runtime/release-drafter-config.mjs",
+    "../../../../actions/release/release-drafter-config.mjs",
     import.meta.url,
   ),
 );

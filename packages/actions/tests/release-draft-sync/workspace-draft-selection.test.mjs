@@ -36,11 +36,11 @@ function select(releases, selector = "all") {
   try {
     const runtime = join(
       cwd,
-      ".github/reusable-workflows-runtime/actions/release-runtime",
+      ".github/reusable-workflows-runtime/actions/release",
     );
     mkdirSync(runtime, { recursive: true });
     cpSync(
-      new URL("../../../../actions/release-runtime/", import.meta.url),
+      new URL("../../../../actions/release/", import.meta.url),
       runtime,
       {
         recursive: true,

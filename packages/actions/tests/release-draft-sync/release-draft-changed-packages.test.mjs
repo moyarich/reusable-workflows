@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
   new URL(
-    "../../../../actions/release-runtime/release-package-selection.mjs",
+    "../../../../actions/release/release-package-selection.mjs",
     import.meta.url,
   ),
 );

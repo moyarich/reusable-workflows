@@ -28,23 +28,23 @@ function fixture(run) {
     for (const file of [
       "cli/index.mjs",
       "cli/copy-files-config.schema.json",
-      "release-runtime/find-canonical-release.mjs",
-      "release-runtime/finalize-staged-releases.mjs",
-      "release-runtime/registry-policy.mjs",
-      "release-runtime/release-artifact.mjs",
-      "release-runtime/check-npm-publication.mjs",
-      "release-runtime/release-drafter-config.mjs",
-      "release-runtime/bulk-publish-plan.mjs",
-      "release-runtime/draft-release-version.mjs",
-      "release-runtime/release-package-selection.mjs",
-      "release-runtime/recover-vsix.mjs",
+      "release/find-canonical-release.mjs",
+      "release/finalize-staged-releases.mjs",
+      "release/registry-policy.mjs",
+      "release/release-artifact.mjs",
+      "release/check-npm-publication.mjs",
+      "release/release-drafter-config.mjs",
+      "release/bulk-publish-plan.mjs",
+      "release/draft-release-version.mjs",
+      "release/release-package-selection.mjs",
+      "release/recover-vsix.mjs",
       "check-dist/index.mjs",
       "resolve-workspaces/index.mjs",
       "schemas/check-dist-config.schema.json",
       "schemas/copy-config.schema.json",
     ])
       write("packages/runtime/dist/actions/" + file);
-    for (const name of ["release-runtime", "check-dist", "resolve-workspaces"])
+    for (const name of ["release", "check-dist", "resolve-workspaces"])
       write(
         "packages/metadata/dist/actions/" + name + "/action.yml",
         "runs:\n  using: composite\n  steps: []\n",

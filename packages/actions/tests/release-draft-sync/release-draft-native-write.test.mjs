@@ -54,11 +54,11 @@ function prepare(releases, existingId = "", notes = body) {
     );
     const runtime = join(
       root,
-      ".github/reusable-workflows-runtime/actions/release-runtime",
+      ".github/reusable-workflows-runtime/actions/release",
     );
     mkdirSync(runtime, { recursive: true });
     cpSync(
-      new URL("../../../../actions/release-runtime/", import.meta.url),
+      new URL("../../../../actions/release/", import.meta.url),
       runtime,
       { recursive: true },
     );
