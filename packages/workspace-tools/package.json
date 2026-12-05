@@ -69,7 +69,7 @@
     "commander": "^15.0.0",
     "yaml": "^2.9.1",
     "ajv": "^8.17.1",
-    "@babel/parser": "^8.0.7"
+    "oxc-parser": "0.153.0"
   },
   "exports": {
     ".": {
