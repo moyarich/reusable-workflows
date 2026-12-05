@@ -107,6 +107,7 @@
     "src/workspace/discovery.ts",
     "src/workspace/resolve-workspaces/resolve-manifests.ts",
     "src/workspace/resolve-workspaces/workspace-rules.ts",
-    "src/workspace/workspace.ts"
+    "src/workspace/workspace.ts",
+    "src/bin/cli-entries.ts"
   ]
 }

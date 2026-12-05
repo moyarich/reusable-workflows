@@ -73,15 +73,7 @@
   },
   "exports": {
     ".": "./dist/index.js",
-    "./schemas/copy-files-config.schema.json": "./dist/schemas/copy-config.schema.json",
     "./schemas/*": "./dist/schemas/*",
-    "./release-marker": "./dist/release-identity/release-marker.js",
-    "./prompts": "./dist/cli/prompts/index.js",
-    "./prompts/selection": "./dist/cli/prompts/selection.js",
-    "./resolve-workspaces": "./dist/workspace/resolve-workspaces/index.js",
-    "./resolve-workspaces/workspace-rules": "./dist/workspace/resolve-workspaces/workspace-rules.js",
-    "./resolve-workspaces/resolve-manifests": "./dist/workspace/resolve-workspaces/resolve-manifests.js",
-    "./combined-cli": "./dist/bin/reusable-workflows-cli.mjs",
     "./*": "./dist/*.js"
   },
   "devDependencies": {

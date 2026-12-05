@@ -1,1 +1,1 @@
-import "@moyarich/workspace-tools/combined-cli";
+import "@moyarich/workspace-tools/bin/cli-entries";
