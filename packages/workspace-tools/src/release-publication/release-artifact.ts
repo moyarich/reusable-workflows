@@ -128,7 +128,9 @@ function readNpmEntries(file: string): Map<string, Buffer> {
       if (
         !name ||
         name.includes("\\") ||
-        name.split("/").some((part) => !part || part === "." || part === "..") ||
+        name
+          .split("/")
+          .some((part) => !part || part === "." || part === "..") ||
         files.has(name)
       )
         throw Error("Invalid or duplicate npm archive path");
