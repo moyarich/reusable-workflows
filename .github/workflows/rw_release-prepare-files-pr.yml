@@ -11,6 +11,11 @@ on:
         description: "Show selected workflow inputs in the job summary (excludes release state JSON)."
         type: boolean
         default: true
+      target-scope:
+        description: Release scope; repository uses exact version and reviewed root changelog
+        type: choice
+        options: [package, repository]
+        default: package
       package:
         description: "Publishable package name, workspace directory, directory basename, or all."
         type: string
@@ -84,6 +89,7 @@ jobs:
       heading: "Workflow inputs"
 
   prepare:
+    if: ${{ inputs.target-scope == 'package' }}
     permissions:
       contents: write
       pull-requests: write
@@ -100,6 +106,39 @@ jobs:
       changelog-output: ${{ inputs.changelog-output }}
       target-branch: ${{ inputs.target-branch }}
       create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
+      dry-run: ${{ inputs.dry-run }}
+    secrets:
+      workflow-token: ${{ secrets._WORKFLOW_TOKEN }}
+
+  validate-repository:
+    if: ${{ inputs.target-scope == 'repository' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      MODE: ${{ inputs.version-mode }}
+      BASE: ${{ inputs.target-branch }}
+      PACKAGE: ${{ inputs.package }}
+      CHANGELOG: ${{ inputs.changelog }}
+      FROM_GIT: ${{ inputs.changelog-from-git }}
+      OUTPUT: ${{ inputs.changelog-output }}
+      STATE: ${{ inputs.changesets-state }}
+      FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
+    steps:
+      - run: |
+          if [[ "$MODE" != exact || "$BASE" != main || "$PACKAGE" != all || "$CHANGELOG" != false || "$FROM_GIT" != false || "$OUTPUT" != file || -n "$STATE" || "$FORCE_PR" != false ]]; then
+            echo "::error::Repository preparation requires exact mode, main, default package selection and no package-specific options."
+            exit 1
+          fi
+
+  prepare-repository:
+    needs: validate-repository
+    if: ${{ inputs.target-scope == 'repository' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/reusable_release-prepare-repository-pr.yml
+    with:
+      version: ${{ inputs.exact-version }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}

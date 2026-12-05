@@ -185,6 +185,10 @@ jobs:
           RELEASE_NOTES: ${{ inputs.release-notes }}
           EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           MAJOR_TAG: ${{ inputs.major-tag }}
+          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
+          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
+          CREATE_TAG: ${{ inputs.create-tag }}
+          DRAFT: ${{ inputs.draft }}
         shell: bash
         run: |
           set -euo pipefail
@@ -193,6 +197,9 @@ jobs:
             case "$TARGET_SCOPE:$ARTIFACT_TYPE" in
               repository:none)
                 test "$RELEASE_TAG" = "v$VERSION" || { echo "::error::Repository tag must be v$VERSION"; exit 1; }
+                if [[ "$DRAFT" == false ]]; then
+                  [[ -n "$EXISTING_DRAFT_ID" && -n "$EXPECTED_DRAFT_BODY" && -n "$EXPECTED_BRANCH" && "$CREATE_TAG" == true ]] || { echo "::error::Repository publication requires a reviewed draft ID, body, branch and immutable tag creation"; exit 1; }
+                fi
                 ;;
               package:npm|package:vscode|package:browser) ;;
               *) echo "::error::Unsupported release scope and artifact type combination"; exit 1 ;;

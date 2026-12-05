@@ -1,0 +1,62 @@
+name: Reusable · Prepare repository PR
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Exact stable repository version with reviewed changelog section
+        required: true
+        type: string
+      dry-run:
+        description: Preview without opening a PR
+        type: boolean
+        default: true
+    secrets:
+      workflow-token:
+        required: false
+permissions: {}
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --include=optional --no-audit --no-fund
+      - name: Prepare repository target
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { prepareRepositoryRelease } from "./packages/workspace-tools/src/prepare-release/release-targets.ts";
+          const result = prepareRepositoryRelease(process.cwd(), process.env.VERSION, true);
+          console.log(JSON.stringify(result, null, 2));
+          NODE
+          git diff --check
+          git diff --stat
+      - name: Open repository release review PR
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ secrets.workflow-token || github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "Repository version already prepared; no PR required." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="release/repository-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -- package.json package-lock.json
+          git commit -m "release: prepare repository v$VERSION"
+          git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          gh pr create --base main --head "$branch" --title "release: prepare repository v$VERSION" --body "Repository scope; no package archive or npm publication. Review root version and changelog before dispatching Release / Repository at the verified merge revision."
