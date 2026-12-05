@@ -18,8 +18,8 @@ import { createSyncReleaseSummaryCommand } from "../sync/sync-release-summary-cl
 /** Construct a fresh root CLI with all supported subcommands. */
 export function createRootCliCommand(): Command {
   const program = new Command()
-    .name("reusable-workflows-cli")
-    .description("Reusable Workflows command-line utilities");
+    .name("workspace-tools")
+    .description("Workspace Tools command-line utilities");
   program.addCommand(createValidateSchemaCommand());
   program.addCommand(createWorkspaceSourceCommand());
   program.addCommand(createReleaseValidateCommand());
