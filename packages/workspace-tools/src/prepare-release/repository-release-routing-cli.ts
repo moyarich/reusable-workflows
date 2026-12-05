@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
-import { requireCommitSha, selectRepositoryPreparation, verifyRepositoryRevision } from "./repository-release-routing.ts";
+import {
+  requireCommitSha,
+  selectRepositoryPreparation,
+  verifyRepositoryRevision,
+} from "./repository-release-routing.ts";
 const [command, ...args] = process.argv.slice(2);
 switch (command) {
   case "sha":

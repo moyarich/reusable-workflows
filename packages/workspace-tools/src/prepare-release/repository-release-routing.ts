@@ -9,8 +9,7 @@ export interface RepositoryPreparationPull {
 
 /** Require a complete immutable commit identity. */
 export function requireCommitSha(value: string): string {
-  if (!/^[a-f0-9]{40}$/.test(value))
-    throw Error("Expected a full commit SHA");
+  if (!/^[a-f0-9]{40}$/.test(value)) throw Error("Expected a full commit SHA");
   return value;
 }
 
@@ -22,7 +21,8 @@ export function selectRepositoryPreparation(
 ): RepositoryPreparationPull | undefined {
   requireCommitSha(sha);
   const matches = pulls.filter(
-    (pull) => pull.merged_at &&
+    (pull) =>
+      pull.merged_at &&
       pull.merge_commit_sha === sha &&
       pull.base.ref === "main" &&
       pull.head.repo?.full_name === repository &&
@@ -33,9 +33,18 @@ export function selectRepositoryPreparation(
 }
 
 /** Reject publication against an unexpected event or live branch revision. */
-export function verifyRepositoryRevision(expected: string, eventSha: string, ref: string, liveSha: string): string {
+export function verifyRepositoryRevision(
+  expected: string,
+  eventSha: string,
+  ref: string,
+  liveSha: string,
+): string {
   requireCommitSha(expected);
-  if (ref !== "refs/heads/main" || eventSha !== expected || liveSha !== expected)
+  if (
+    ref !== "refs/heads/main" ||
+    eventSha !== expected ||
+    liveSha !== expected
+  )
     throw Error("Repository release requires the exact current main revision");
   return expected;
 }
