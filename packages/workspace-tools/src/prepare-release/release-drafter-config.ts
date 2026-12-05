@@ -44,7 +44,6 @@ export function renderReleaseDrafterConfig(
   return template
     .replaceAll("{{PACKAGE_FILTER}}", filter)
     .replaceAll("{{PACKAGE_MARKER}}", marker)
-    .replaceAll("{{INSTALL_SECTION}}", "")
     .replaceAll("{{PACKAGE_NAME}}", packageName)
     .replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory)
     .replaceAll("{{PACKAGE_PATHS}}", pathsYaml)

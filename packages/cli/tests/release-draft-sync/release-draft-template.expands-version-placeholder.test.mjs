@@ -50,13 +50,9 @@ describe("shared Release Drafter rendering", () => {
     );
   });
 
-  it("omits generated install instructions, including the legacy placeholder", () => {
-    for (const source of [template, template + "\n{{INSTALL_SECTION}}\n"]) {
-      const result = generate("Package v{{VERSION}}", source);
-      expect(result.template).toContain("## Release notes");
-      expect(result.template).not.toMatch(
-        /INSTALL_SECTION|## Install|npm install/,
-      );
-    }
+  it("omits generated install instructions", () => {
+    const result = generate("Package v{{VERSION}}");
+    expect(result.template).toContain("## Release notes");
+    expect(result.template).not.toMatch(/INSTALL_SECTION|## Install|npm install/);
   });
 });

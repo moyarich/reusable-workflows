@@ -10,7 +10,7 @@ function renderReleaseDrafterConfig(template, options) {
 	const pathsYaml = (includePaths.length ? includePaths : [packageScoped ? packageDirectory + "/**" : "**"]).map((path) => "        - " + JSON.stringify(path)).join("\n");
 	const filter = packageName || packageScoped || includePaths.length ? "  - type: pre-include\n    when:\n      paths:\n" + pathsYaml + "\n\n" : "";
 	const marker = packageName ? "  <!-- release-draft-sync:candidate package=" + packageName + " -->\n\n" : "";
-	return template.replaceAll("{{PACKAGE_FILTER}}", filter).replaceAll("{{PACKAGE_MARKER}}", marker).replaceAll("{{INSTALL_SECTION}}", "").replaceAll("{{PACKAGE_NAME}}", packageName).replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory).replaceAll("{{PACKAGE_PATHS}}", pathsYaml).replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName).replaceAll("{{TAG_TEMPLATE}}", releaseTag).replaceAll("{{TAG_PREFIX}}", tagPrefix);
+	return template.replaceAll("{{PACKAGE_FILTER}}", filter).replaceAll("{{PACKAGE_MARKER}}", marker).replaceAll("{{PACKAGE_NAME}}", packageName).replaceAll("{{PACKAGE_DIRECTORY}}", packageDirectory).replaceAll("{{PACKAGE_PATHS}}", pathsYaml).replaceAll("{{RELEASE_NAME_TEMPLATE}}", releaseName).replaceAll("{{TAG_TEMPLATE}}", releaseTag).replaceAll("{{TAG_PREFIX}}", tagPrefix);
 }
 // ../workspace-tools/src/prepare-release/release-drafter-config-cli.ts
 var [template, output] = process.argv.slice(2);
