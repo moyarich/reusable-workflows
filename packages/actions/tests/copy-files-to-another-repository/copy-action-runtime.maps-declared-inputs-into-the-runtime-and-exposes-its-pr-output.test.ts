@@ -12,7 +12,7 @@ import { parse } from "yaml";
 import {
   runCopyAction,
   type CopyOptions,
-} from "../../src/copy-files-to-another-repository/index";
+} from "@moyarich/workspace-tools/copy-files-to-another-repository/index";
 const subprocess = vi.hoisted(() => vi.fn());
 vi.mock("node:child_process", () => ({ execFileSync: subprocess }));
 let root: string;
@@ -66,7 +66,7 @@ describe("action metadata to runtime contract", () => {
     const action = parse(
       readFileSync(
         new URL(
-          "../../../actions/actions/copy-files-to-another-repository/action.yml",
+          "../../actions/copy-files-to-another-repository/action.yml",
           import.meta.url,
         ),
         "utf8",
