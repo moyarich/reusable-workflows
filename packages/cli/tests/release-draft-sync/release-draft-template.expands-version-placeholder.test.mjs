@@ -1,3 +1,5 @@
+import { finalizeChangelog } from "../../../workspace-tools/src/prepare-release/keep-a-changelog.mjs";
+import { draftNotes } from "../../../workspace-tools/src/prepare-release/github-release-notes.mjs";
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -48,6 +50,50 @@ describe("shared Release Drafter rendering", () => {
     expect(generate("Package v{{VERSION}}", template, "")["tag-template"]).toBe(
       "@example/pkg@$RESOLVED_VERSION",
     );
+  });
+
+  it("renders changelog categories that Workspace Tools can import and finalize", () => {
+    const config = generate("Package v{{VERSION}}");
+    const categories = config.categories.filter(({ title }) => title);
+    expect(categories.map(({ title }) => title).sort()).toEqual([
+      "Added",
+      "Changed",
+      "Deprecated",
+      "Fixed",
+      "Removed",
+      "Security",
+    ]);
+    expect(
+      categories.find(({ title }) => title === "Changed").when,
+    ).toBeUndefined();
+    expect(
+      categories.find(({ title }) => title === "Added")["semver-increment"],
+    ).toBe("minor");
+    expect(config.categories).toContainEqual({
+      type: "version-resolver",
+      "semver-increment": "major",
+      when: { label: "breaking" },
+    });
+    const changes = categories
+      .map(
+        ({ title }) =>
+          config["category-template"].replace("$TITLE", title) +
+          "\n\n- " +
+          title +
+          " entry",
+      )
+      .join("\n\n");
+    const body = config.template.replace("$CHANGES", changes);
+    const final = finalizeChangelog(
+      "# Changelog\n\n## [Unreleased]\n",
+      "0.2.1",
+      draftNotes(body),
+      undefined,
+      "2026-12-04",
+    );
+    for (const { title } of categories)
+      expect(final).toContain("### " + title + "\n\n- " + title + " entry");
+    expect(final).toContain("## [0.2.1] - 2026-12-04");
   });
 
   it("omits generated install instructions", () => {
