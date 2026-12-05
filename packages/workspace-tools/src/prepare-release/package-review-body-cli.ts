@@ -1,4 +1,8 @@
-import type { PreparedPackage, PreparationReport, PublishedVersions } from "./preparation-report-types.ts";
+import type {
+  PreparedPackage,
+  PreparationReport,
+  PublishedVersions,
+} from "./preparation-report-types.ts";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const env = process.env;
 const dir = env.RUNNER_TEMP + "/release-preparation";
@@ -8,7 +12,9 @@ const packages: PreparedPackage[] = JSON.parse(
 const report: PreparationReport | null = existsSync(dir + "/report.json")
   ? JSON.parse(readFileSync(dir + "/report.json", "utf8"))
   : null;
-const published: PublishedVersions = existsSync(dir + "/review-publication.json")
+const published: PublishedVersions = existsSync(
+  dir + "/review-publication.json",
+)
   ? JSON.parse(readFileSync(dir + "/review-publication.json", "utf8"))
   : {};
 const details = new Map((report?.packages ?? []).map((p) => [p.name, p]));

@@ -1,4 +1,7 @@
-import type { PreparationManifest, PreparationReport } from "./preparation-report-types.ts";
+import type {
+  PreparationManifest,
+  PreparationReport,
+} from "./preparation-report-types.ts";
 import { packageInfo } from "../workspace/workspace.ts";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import {
@@ -18,7 +21,9 @@ if (process.env.MODE === "package-json" && packages.length) {
   packages = pendingDeclaredReleases(packages, published);
   writeFileSync(dir + "/review-publication.json", JSON.stringify(published));
 } else if (existsSync(reportPath)) {
-  const report: PreparationReport = JSON.parse(readFileSync(reportPath, "utf8"));
+  const report: PreparationReport = JSON.parse(
+    readFileSync(reportPath, "utf8"),
+  );
   const published = Object.fromEntries(
     report.packages.map((p) => [p.name, p.publishedVersion]),
   );
