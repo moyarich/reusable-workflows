@@ -49,6 +49,14 @@ on:
         type: boolean
   workflow_call:
     inputs:
+      target-scope:
+        description: Release scope (repository or package); blank preserves legacy callers
+        type: string
+        default: ""
+      artifact-type:
+        description: Artifact type (none, npm, vscode, browser); blank preserves legacy callers
+        type: string
+        default: ""
       show-input-summary:
         description: Report effective reusable workflow inputs; set false when the caller already reports them
         required: false
@@ -216,8 +224,6 @@ jobs:
       - name: Resolve release content
         id: notes
         env:
-          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
-          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
           EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -284,6 +290,8 @@ jobs:
       - name: Inspect release state
         id: state
         env:
+          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
+          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
           EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release-tag }}
