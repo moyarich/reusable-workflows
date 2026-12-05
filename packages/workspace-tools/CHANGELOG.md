@@ -8,6 +8,8 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ### Added
 
+- Include the combined `reusable-workflows-cli` command, repository synchronization, browser publishing and schema validation APIs previously distributed in `@moyarich/reusable-workflows-cli`.
+
 - Add an opt-in internal Changesets engine to workspace-prepare-release for stable release planning and internal dependency updates.
 - Add changelog generation from reviewed notes, Unreleased entries, dependencies and optional package-scoped Git commits, with automatic UTC preparation dates.
 - Add Markdown stdout and structured JSON changelog output without writing physical changelog files, including when applying package versions.

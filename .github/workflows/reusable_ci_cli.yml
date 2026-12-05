@@ -112,7 +112,7 @@ jobs:
           node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs sync-release-summary --help
           npm exec --workspace @moyarich/workspace-tools -- reusable-workflows-cli --help
           node packages/workspace-tools/dist/bin/reusable-workflows-cli.mjs workspace-source --source registry:npm:latest
-          npm pack --workspace @moyarich/reusable-workflows-cli --dry-run
+          npm pack --workspace @moyarich/workspace-tools --dry-run
           node --input-type=module <<'NODE'
           import { readFileSync, existsSync } from 'node:fs';
           const manifest = JSON.parse(readFileSync('packages/workspace-tools/package.json', 'utf8'));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { verify } from "../packages/cli/src/verify-workflow-runs/index.js";
-import type { WorkflowRun } from "../packages/cli/src/verify-workflow-runs/select-run.js";
+import { verify } from "../packages/workspace-tools/src/verify-workflow-runs/index.js";
+import type { WorkflowRun } from "../packages/workspace-tools/src/verify-workflow-runs/select-run.js";
 
 const SHA = "a".repeat(40);
 const PATH = ".github/workflows/ci_cli.yml";

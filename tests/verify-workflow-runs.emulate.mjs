@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { createEmulator } from "emulate";
-import { verify } from "../packages/cli/src/verify-workflow-runs/index.js";
+import { verify } from "../packages/workspace-tools/src/verify-workflow-runs/index.js";
 
 let github;
 const sha = "a".repeat(40);
