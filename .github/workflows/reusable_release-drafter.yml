@@ -938,6 +938,7 @@ jobs:
           dry-run: true
 
       - name: Validate native write preview
+        id: validate-preview
         if: steps.prepare-write.outputs.eligible == 'true'
         env:
           EXPECTED_TAG: ${{ steps.identity.outputs.tag }}
@@ -947,6 +948,7 @@ jobs:
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
           EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
+          SUPERSEDE_ALLOWED: ${{ github.event_name == 'push' && inputs.approved-sha == '' && !inputs.approved-changelog && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' && inputs.changesets-state == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -954,7 +956,15 @@ jobs:
             echo "::error::Native write preview would alter release identity or curated notes."
             exit 1
           fi
-          if [ "$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')" != "$EXPECTED_HEAD" ]; then
+          ACTUAL_HEAD="$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+          if [[ "$ACTUAL_HEAD" != "$EXPECTED_HEAD" ]]; then
+            echo "Expected head: $EXPECTED_HEAD; actual head: $ACTUAL_HEAD"
+            if [[ "$SUPERSEDE_ALLOWED" == true ]]; then
+              echo "::notice::Automatic draft superseded; no release written."
+              echo "superseded=true" >> "$GITHUB_OUTPUT"
+              echo "actual-head=$ACTUAL_HEAD" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
             echo "::error::Target branch changed during drafting; rerun."
             exit 1
           fi
@@ -971,7 +981,7 @@ jobs:
           fi
 
       - name: Archive previous release notes before replacement
-        if: ${{ steps.prepare-write.outputs.eligible == 'true' && steps.reviewed-notes.outputs.backup-name != '' && !inputs.dry-run }}
+        if: ${{ steps.prepare-write.outputs.eligible == 'true' && steps.validate-preview.outputs.superseded != 'true' && steps.reviewed-notes.outputs.backup-name != '' && !inputs.dry-run }}
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.reviewed-notes.outputs.backup-name }}
@@ -980,16 +990,29 @@ jobs:
           if-no-files-found: error
 
       - name: Revalidate existing draft after archive upload
-        if: ${{ steps.prepare-write.outputs.eligible == 'true' && !inputs.dry-run }}
+        id: revalidate
+        if: ${{ steps.prepare-write.outputs.eligible == 'true' && steps.validate-preview.outputs.superseded != 'true' && !inputs.dry-run }}
         env:
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
           EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
           EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
+          SUPERSEDE_ALLOWED: ${{ github.event_name == 'push' && inputs.approved-sha == '' && !inputs.approved-changelog && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' && inputs.changesets-state == '' }}
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')" == "$EXPECTED_HEAD" ]] || { echo "::error::Target branch advanced; rerun drafting"; exit 1; }
+          ACTUAL_HEAD="$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+          if [[ "$ACTUAL_HEAD" != "$EXPECTED_HEAD" ]]; then
+            echo "Expected head: $EXPECTED_HEAD; actual head: $ACTUAL_HEAD"
+            if [[ "$SUPERSEDE_ALLOWED" == true ]]; then
+              echo "::notice::Automatic draft superseded; no release written."
+              echo "superseded=true" >> "$GITHUB_OUTPUT"
+              echo "actual-head=$ACTUAL_HEAD" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::Target branch changed during drafting; rerun."
+            exit 1
+          fi
           matches="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
           if [[ -n "$EXISTING_ID" ]]; then
             jq -e --arg id "$EXISTING_ID" '.draft and (.id | tostring) == $id' <<< "$matches" >/dev/null || { echo "::error::Canonical draft identity changed for $RELEASE_TAG (expected ID $EXISTING_ID)."; exit 1; }
@@ -1000,7 +1023,7 @@ jobs:
 
       - name: Create or update the selected GitHub draft
         id: write-native
-        if: steps.prepare-write.outputs.eligible == 'true' && !inputs.dry-run
+        if: steps.prepare-write.outputs.eligible == 'true' && steps.validate-preview.outputs.superseded != 'true' && steps.revalidate.outputs.superseded != 'true' && !inputs.dry-run
         env:
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
@@ -1026,6 +1049,7 @@ jobs:
         id: write
         env:
           ELIGIBLE: ${{ steps.prepare-write.outputs.eligible }}
+          SUPERSEDED: ${{ steps.validate-preview.outputs.superseded == 'true' || steps.revalidate.outputs.superseded == 'true' }}
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
           EXISTING_URL: ${{ steps.match.outputs.existing-url }}
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
@@ -1038,6 +1062,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$SUPERSEDED" == true ]]; then
+            echo "action=skipped" >> "$GITHUB_OUTPUT"
+            echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           DELIMITER="RELEASE_BODY_$(date +%s%N)"
           {
             echo "body<<$DELIMITER"
@@ -1090,7 +1119,9 @@ jobs:
           SUMMARY_MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           SUMMARY_ENGINE: ${{ steps.planner.outputs.enabled == 'true' && 'changesets' || 'native' }}
           SUMMARY_BRANCH: ${{ inputs.target-branch }}
-          SUMMARY_REASON: ${{ steps.prepare-write.outputs.reason }}
+          SUMMARY_REASON: ${{ steps.validate-preview.outputs.superseded == 'true' && 'Superseded by a newer branch revision' || steps.revalidate.outputs.superseded == 'true' && 'Superseded by a newer branch revision' || steps.prepare-write.outputs.reason }}
+          SUMMARY_EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
+          SUMMARY_ACTUAL_HEAD: ${{ steps.revalidate.outputs.actual-head || steps.validate-preview.outputs.actual-head }}
           SUMMARY_RESULT: ${{ steps.write.outputs.action || 'not written' }}
           SUMMARY_JOB_STATUS: ${{ job.status }}
           SUMMARY_DRY_RUN: ${{ inputs.dry-run }}
@@ -1108,6 +1139,9 @@ jobs:
             if [ "$SUMMARY_DRY_RUN" = "true" ]; then printf ' · Preview only'; fi
             printf '\n\n'
             if [ -n "$SUMMARY_REASON" ]; then printf 'Reason: %s\n\n' "$SUMMARY_REASON"; fi
+            if [[ -n "$SUMMARY_ACTUAL_HEAD" ]]; then
+              printf 'Expected head: `%s`\n\nActual head: `%s`\n\n' "$SUMMARY_EXPECTED_HEAD" "$SUMMARY_ACTUAL_HEAD"
+            fi
             echo '| Version | Previous release | Tag |'
             echo '| --- | --- | --- |'
             printf '| %s | %s | %s |\n' "$SUMMARY_VERSION" "${SUMMARY_PREVIOUS_TAG:-None}" "$SUMMARY_TAG"
