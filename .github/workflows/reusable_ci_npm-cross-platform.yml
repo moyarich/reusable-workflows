@@ -1,0 +1,47 @@
+name: Reusable CI / npm cross-platform
+on:
+  workflow_call:
+    inputs:
+      checkout-sha:
+        description: Exact commit SHA to validate
+        type: string
+        default: ""
+      package-name:
+        description: Exact publishable workspace package name; empty selects all
+        type: string
+        default: ""
+      runners-json:
+        description: JSON array of GitHub-hosted runner labels
+        type: string
+        default: '["ubuntu-latest","ubuntu-24.04-arm","windows-latest","macos-latest","macos-15-intel"]'
+      node-versions-json:
+        description: JSON array of Node.js versions
+        type: string
+        default: '["24"]'
+      browser-only-packages:
+        description: JSON array of browser-only package names
+        type: string
+        default: "[]"
+      expected-author:
+        description: Expected manifest author; empty disables author check
+        type: string
+        default: ""
+permissions:
+  contents: read
+  packages: read
+jobs:
+  validate:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runners-json) }}
+        node: ${{ fromJSON(inputs.node-versions-json) }}
+    uses: ./.github/workflows/reusable_ci_npm-package-lint.yml
+    with:
+      checkout-sha: ${{ inputs.checkout-sha }}
+      package-name: ${{ inputs.package-name }}
+      runner: ${{ matrix.runner }}
+      node-version: ${{ matrix.node }}
+      browser-only-packages: ${{ inputs.browser-only-packages }}
+      expected-author: ${{ inputs.expected-author }}
+      install-scripts: true

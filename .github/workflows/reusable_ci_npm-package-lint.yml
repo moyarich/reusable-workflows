@@ -12,6 +12,22 @@ on:
         type: string
         required: false
         default: "[]"
+      runner:
+        description: GitHub-hosted runner label
+        type: string
+        default: ubuntu-latest
+      node-version:
+        description: Node.js version
+        type: string
+        default: "24"
+      package-name:
+        description: Exact publishable workspace package name; empty selects all
+        type: string
+        default: ""
+      install-scripts:
+        description: Allow lifecycle scripts during clean consumer installation
+        type: boolean
+        default: false
       expected-author:
         description: Expected author value for publishable workspace package manifests; empty disables author lint
         type: string
@@ -30,7 +46,10 @@ permissions:
 jobs:
   npm-package-lint:
     name: Validate publishable npm tarballs
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,7 +59,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: ${{ inputs.node-version || '24' }}
           cache: npm
       - name: Install dependencies
         env:
@@ -70,20 +89,28 @@ jobs:
           npm_config_userconfig: ${{ runner.temp }}/npm-lint-npmrc
           EXPECTED_AUTHOR: ${{ inputs.expected-author }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
+          SELECTED_PACKAGE: ${{ inputs.package-name || '' }}
+          INSTALL_SCRIPTS: ${{ inputs.install-scripts || false }}
           BROWSER_ONLY_PACKAGES: ${{ inputs.browser-only-packages || '[]' }}
         shell: bash
         run: |
           set -euo pipefail
           npm query '.workspace' --json > "$RUNNER_TEMP/workspaces.json"
-          mapfile -t packages < <(node --input-type=module <<'NODE'
+          export NPM_CLI_PATH="$(npm root -g)/npm/bin/npm-cli.js"
+          node --input-type=module <<'NODE' > "$RUNNER_TEMP/selected-packages.txt"
+
           import { readFileSync } from 'node:fs';
           const workspaces = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/workspaces.json', 'utf8'));
-          for (const pkg of workspaces.filter(p => p.private !== true && p.name && p.location).sort((a, b) => a.name.localeCompare(b.name))) {
+          const selected = process.env.SELECTED_PACKAGE;
+          const packages = workspaces.filter(p => p.private !== true && p.name && p.location && (!selected || p.name === selected)).sort((a, b) => a.name.localeCompare(b.name));
+          if (selected && !packages.length) throw new Error('No publishable workspace matches ' + selected);
+          for (const pkg of packages) {
             console.log(`${pkg.name}\t${pkg.location}`);
           }
           NODE
-          )
-          if (( ${#packages[@]} == 0 )); then
+          packages=()
+          while IFS= read -r entry; do packages+=("$entry"); done < "$RUNNER_TEMP/selected-packages.txt"
+          if [[ ! -s "$RUNNER_TEMP/selected-packages.txt" ]]; then
             echo "No publishable npm workspace packages found"
             exit 0
           fi
@@ -115,7 +142,7 @@ jobs:
           const manifest = resolve(process.argv[2]);
           const root = dirname(manifest);
           const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
-          const packed = new Set(JSON.parse(execFileSync('npm', ['pack','--dry-run','--ignore-scripts','--json'], {cwd:root, encoding:'utf8'}))[0].files.map(f=>f.path));
+          const packed = new Set(JSON.parse(execFileSync(process.execPath, [process.env.NPM_CLI_PATH, 'pack','--dry-run','--ignore-scripts','--json'], {cwd:root, encoding:'utf8'}))[0].files.map(f=>f.path));
           const bins = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin);
           for (const target of bins) {
             if (typeof target !== 'string' || !target || isAbsolute(target) || target.split(/[\\/]/).includes('..')) throw new Error('Invalid bin target: '+target);
@@ -137,7 +164,7 @@ jobs:
           const manifest = resolve(process.argv[2]);
           const root = dirname(manifest);
           const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
-          const packed = new Set(JSON.parse(execFileSync('npm', ['pack','--dry-run','--ignore-scripts','--json'], {cwd:root, encoding:'utf8'}))[0].files.map(f=>f.path));
+          const packed = new Set(JSON.parse(execFileSync(process.execPath, [process.env.NPM_CLI_PATH, 'pack','--dry-run','--ignore-scripts','--json'], {cwd:root, encoding:'utf8'}))[0].files.map(f=>f.path));
           let count = 0;
           function targets(value) {
             if (typeof value === 'string') return [value];
@@ -183,7 +210,7 @@ jobs:
           const workspaces = JSON.parse(readFileSync(resolve(temp, 'workspaces.json'), 'utf8'));
           const packs = workspaces.filter(p => p.private !== true && p.name && p.location).map(p => {
             const manifest = JSON.parse(readFileSync(resolve(p.location, 'package.json'), 'utf8'));
-            const [pack] = JSON.parse(execFileSync('npm', ['pack', '--workspace', p.name, '--ignore-scripts', '--pack-destination', resolve(temp, 'workspace-tarballs'), '--json'], {encoding:'utf8'}));
+            const [pack] = JSON.parse(execFileSync(process.execPath, [process.env.NPM_CLI_PATH, 'pack', '--workspace', p.name, '--ignore-scripts', '--pack-destination', resolve(temp, 'workspace-tarballs'), '--json'], {encoding:'utf8'}));
             return {...pack, manifest};
           });
           writeFileSync(resolve(temp, 'workspace-packs.json'), JSON.stringify(packs));
@@ -218,8 +245,11 @@ jobs:
           }
           visit(process.argv[2]);
           NODE
-              mapfile -t local_archives < local-archives.txt
-              npm install --ignore-scripts --no-audit --no-fund "$archive" "${local_archives[@]}" || exit 1
+              local_archives=()
+              while IFS= read -r item; do local_archives+=("$item"); done < local-archives.txt
+              local install_args=(--include=optional --no-audit --no-fund)
+              if [[ "$INSTALL_SCRIPTS" != true ]]; then install_args+=(--ignore-scripts); fi
+              npm install "${install_args[@]}" "$archive" ${local_archives[@]+"${local_archives[@]}"} || exit 1
               node --input-type=module - "$package" <<'NODE' || exit 1
           import { readFileSync, writeFileSync } from 'node:fs';
           import { createRequire } from 'node:module';
@@ -227,18 +257,17 @@ jobs:
           const name = process.argv[2];
           const pkg = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
           const exports = pkg.exports;
+          const { statSync } = await import('node:fs');
+          const { execFileSync } = await import('node:child_process');
+          for (const bin of typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin || {})) {
+            const file = resolve('node_modules', name, bin);
+            if (!statSync(file).isFile()) throw new Error('Missing installed CLI bin: ' + bin);
+            if (/\.(?:[cm]?js)$/.test(file)) execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
+          }
           const cliOnly = !pkg.main && !pkg.types && !pkg.typings && (!exports || Object.keys(exports).length === 0) && (typeof pkg.bin === 'string' || Object.keys(pkg.bin || {}).length > 0);
           const browserOnlyPackages = JSON.parse(process.env.BROWSER_ONLY_PACKAGES || '[]');
           if (!Array.isArray(browserOnlyPackages) || browserOnlyPackages.some(value => typeof value !== 'string')) throw new Error('browser-only-packages must be a JSON string array');
           if (cliOnly) {
-            const { statSync } = await import('node:fs');
-            const { execFileSync } = await import('node:child_process');
-            const bins = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin);
-            for (const bin of bins) {
-              const file = resolve('node_modules', name, bin);
-              if (!statSync(file).isFile()) throw new Error('Missing installed CLI bin: ' + bin);
-              if (/\.(?:[cm]?js)$/.test(file)) execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });
-            }
             console.log('Installed CLI bin targets validated; no library import declared');
             writeFileSync('smoke-sources.json', '[]');
             process.exit(0);
@@ -432,7 +461,7 @@ jobs:
             echo "::endgroup::"
           done
           {
-            echo "## npm workspace package validation"
+            echo "## npm workspace package validation — $RUNNER_OS / $RUNNER_ARCH / Node $(node -p 'process.version')"
             echo
             echo "Publishable packages: ${#packages[@]} · Checks executed: $checked · Failures: $failures"
             echo
