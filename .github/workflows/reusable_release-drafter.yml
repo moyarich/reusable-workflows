@@ -1082,46 +1082,24 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "# Release details"
-            echo
-            for outcome in created updated reused skipped removed; do
-              count=0
-              if [ "$SUMMARY_RESULT" = "$outcome" ]; then count=1; fi
-              printf -- '- Drafts %s: %s\n' "$outcome" "$count"
-            done
-            if [ -n "$SUMMARY_REASON" ]; then printf -- '- Reason: %s\n' "$SUMMARY_REASON"; fi
-            echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            printf '| Target | `%s` |\n' "$SUMMARY_TARGET"
-            printf '| Version | `%s` |\n' "$SUMMARY_VERSION"
-            if [ -n "$SUMMARY_PREVIOUS_TAG" ]; then
-              printf '| Previous release | `%s` |\n' "$SUMMARY_PREVIOUS_TAG"
-            else
-              echo '| Previous release | None |'
+            printf '# Release draft: %s\n\n' "$SUMMARY_TARGET"
+            printf '**Result: %s**' "$SUMMARY_RESULT"
+            if [ "$SUMMARY_DRY_RUN" = "true" ]; then printf ' · Preview only'; fi
+            printf '\n\n'
+            if [ -n "$SUMMARY_REASON" ]; then printf 'Reason: %s\n\n' "$SUMMARY_REASON"; fi
+            echo '| Version | Previous release | Tag |'
+            echo '| --- | --- | --- |'
+            printf '| %s | %s | %s |\n' "$SUMMARY_VERSION" "${SUMMARY_PREVIOUS_TAG:-None}" "$SUMMARY_TAG"
+            if [ -n "$SUMMARY_URL" ]; then printf '\n[Open draft](%s)\n' "$SUMMARY_URL"; fi
+            if [ "$SUMMARY_EXPECTED_TAG" != "$SUMMARY_TAG" ] && [ "$SUMMARY_EXPECTED_TAG" != "auto" ]; then
+              printf '\nExpected tag: `%s`\n' "$SUMMARY_EXPECTED_TAG"
             fi
-            printf '| Tag | `%s` |\n' "$SUMMARY_TAG"
-            printf '| Expected tag | `%s` |\n' "$SUMMARY_EXPECTED_TAG"
-            printf '| Seed SHA | `%s` |\n' "$SUMMARY_SEED_SHA"
-            printf '| Version mode | `%s` |\n' "$SUMMARY_MODE"
-            printf '| Release planning engine | `%s` |\n' "$SUMMARY_ENGINE"
-            printf '| Target branch | `%s` |\n' "$SUMMARY_BRANCH"
-            printf '| Result | **%s** |\n' "$SUMMARY_RESULT"
-            printf '| Dry run | %s |\n' "$SUMMARY_DRY_RUN"
-            if [ -n "$SUMMARY_URL" ]; then
-              printf '| Release | [Open draft](%s) |\n' "$SUMMARY_URL"
-            elif [ "$SUMMARY_DRY_RUN" = "true" ]; then
-              echo '| Release | Preview only |'
-            else
-              echo '| Release | No draft link available |'
-            fi
-            echo
-            echo "> Existing draft text is authoritative."
-            echo "> Release Drafter supplies newly merged PR entries; only unseen PR markers are appended."
             if [ -n "$BODY_FILE" ] && [ -f "$BODY_FILE" ]; then
-              echo
-              echo "## Release notes"
-              echo
+              printf '\n<details><summary>Release notes</summary>\n\n'
               cat "$BODY_FILE"
+              printf '\n\n</details>\n'
             fi
+            printf '\n<details><summary>Planning details</summary>\n\n'
+            printf -- '- Version mode: %s\n- Engine: %s\n- Target branch: %s\n- Seed SHA: %s\n' "$SUMMARY_MODE" "$SUMMARY_ENGINE" "$SUMMARY_BRANCH" "$SUMMARY_SEED_SHA"
+            printf '\n</details>\n'
           } >> "$GITHUB_STEP_SUMMARY"
