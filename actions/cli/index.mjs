@@ -18246,7 +18246,7 @@ function createSyncReleaseSummaryCommand() {
 /** Executable root Commander CLI entrypoint. */
 /** Construct a fresh root CLI with all supported subcommands. */
 function createRootCliCommand() {
-	const program = new Command().name("reusable-workflows-cli").description("Reusable Workflows command-line utilities");
+	const program = new Command().name("workspace-tools").description("Workspace Tools command-line utilities");
 	program.addCommand(createValidateSchemaCommand());
 	program.addCommand(createWorkspaceSourceCommand());
 	program.addCommand(createReleaseValidateCommand());
