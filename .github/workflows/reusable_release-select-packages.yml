@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
 
       - name: Checkout version-matched release runtime
-        if: inputs.event-name == 'workflow_dispatch' && inputs.package == 'all' && inputs.version-mode != 'auto' && inputs.changed-packages-only
+        if: inputs.event-name == 'workflow_dispatch' && inputs.package == 'all' && inputs.changed-packages-only
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
@@ -114,10 +114,7 @@ jobs:
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             if [ "$INPUT_PACKAGE" = "all" ]; then
-              if [ "$VERSION_MODE" = "auto" ]; then
-                # Native Release Drafter checks eligible PRs since the published release.
-                SELECTED="$PACKAGES_JSON"
-              elif [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
+              if [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
                 SELECTED="$(
                   PACKAGES_JSON="$PACKAGES_JSON" node .github/release/actions/release/release-package-selection.mjs
                 )"
@@ -193,8 +190,13 @@ jobs:
             echo "| --- | --- |"
             echo "| Selected packages | **$COUNT** |"
             echo "| Changed packages only | $CHANGED_PACKAGES_ONLY |"
-            if [ "$EVENT_NAME" != "workflow_dispatch" ]; then
+            if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_PACKAGE" = "all" ] && [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
+              echo "| Comparison baseline | Latest package-scoped Git tag |"
+              echo "| Selection policy | Changed or unpublished packages and incompatible dependents |"
+            elif [ "$EVENT_NAME" != "workflow_dispatch" ]; then
               echo "| Comparison baseline | Native Release Drafter per package |"
+            else
+              echo "| Selection policy | Explicit package selection |"
             fi
             echo
             echo '~~~json'
