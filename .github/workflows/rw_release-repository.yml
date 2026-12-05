@@ -92,19 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node --input-type=module <<'NODE'
-          import {readFileSync, appendFileSync} from "node:fs";
-          import {execFileSync} from "node:child_process";
-          import {prepareRepositoryRelease, resolveRepositoryVersion} from "./packages/workspace-tools/src/prepare-release/release-targets.ts";
-          const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-          if (manifest.private !== true) throw Error("Expected a private repository manifest");
-          const releases = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/repository-releases.json", "utf8")).flat();
-          const version = resolveRepositoryVersion(manifest.version, releases, {mode:"package-json", bump:"patch", exact:"", initial:"0.1.0"});
-          const target = prepareRepositoryRelease(process.cwd(), version);
-          const sha = execFileSync("git", ["rev-parse", "HEAD"], {encoding:"utf8"}).trim();
-          appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\ntag=" + target.tag + "\nsha=" + sha + "\n");
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Repository release target\n\n- Version: " + version + "\n- Commit: " + sha + "\n- Publication: GitHub Release only (no npm registry)\n");
-          NODE
+          node packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts verify "$RUNNER_TEMP/repository-releases.json"
       - name: Verify generated Actions distribution
         run: npm run check:actions
       - name: Validate bundled entry points

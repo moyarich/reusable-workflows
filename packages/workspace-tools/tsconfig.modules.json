@@ -85,6 +85,8 @@
     "src/prepare-release/release-package-selection.ts",
     "src/prepare-release/release-targets.ts",
     "src/prepare-release/release-target-cli.ts",
+    "src/prepare-release/repository-release-plan.ts",
+    "src/prepare-release/repository-release-plan-cli.ts",
     "src/publish/bulk-publish-plan.ts",
     "src/publish/publish.ts",
     "src/release-draft-sync/identity.ts",

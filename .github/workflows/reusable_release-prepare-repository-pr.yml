@@ -57,20 +57,9 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node --input-type=module <<'NODE'
-          import { readFileSync, appendFileSync } from "node:fs";
-          import { prepareRepositoryRelease, resolveRepositoryVersion, discoverReleaseTargets } from "./packages/workspace-tools/src/prepare-release/release-targets.ts";
-          const root = process.cwd();
-          const current = discoverReleaseTargets(root, true).find(t => t.scope === "repository").version;
-          const releases = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/repository-releases.json", "utf8")).flat();
-          const version = resolveRepositoryVersion(current, releases, { mode: process.env.MODE, bump: process.env.BUMP, exact: process.env.VERSION, initial: process.env.INITIAL });
-          const result = prepareRepositoryRelease(root, version, true);
-          appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\n");
-          console.log(JSON.stringify(result, null, 2));
-          NODE
+          node packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts prepare "$RUNNER_TEMP/repository-releases.json"
           git diff --check
           git diff --stat
-          printf '\n## Repository preparation\n\nVersion: %s\n\n' "$(sed -n 's/^version=//p' "$GITHUB_OUTPUT")" >> "$GITHUB_STEP_SUMMARY"
       - name: Open repository release review PR
         if: ${{ !inputs.dry-run }}
         env:
