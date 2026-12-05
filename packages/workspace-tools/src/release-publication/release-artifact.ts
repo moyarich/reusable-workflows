@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { unzipSync } from "fflate";
 
 /**
  * Compute npm-compatible checksums for archive bytes.
@@ -117,7 +118,7 @@ export function planPublishedAssetBackfill(
  * @param digest - Optional independently recorded SHA-256 digest.
  * @returns Actual SHA-256 digest prefixed with sha256:.
  * @throws Error for mismatched identity, digest, invalid manifest, or archive command failure.
- * @remarks Requires tar for npm archives or unzip for VSIX and browser archives.
+ * @remarks Requires tar for npm archives. ZIP manifests are read in-process.
  */
 export function verifyArtifact(
   file: string,
@@ -137,7 +138,7 @@ export function verifyArtifact(
   const bytes =
     identity.type === "npm"
       ? execFileSync("tar", ["-xOzf", file, entry])
-      : execFileSync("unzip", ["-p", file, entry]);
+      : Buffer.from(unzipSync(readFileSync(file), { filter: (item) => item.name === entry })[entry] ?? []);
   const manifest = JSON.parse(bytes.toString("utf8"));
   if (manifest.version !== identity.version)
     throw Error("Artifact version mismatch");
