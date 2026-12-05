@@ -1,7 +1,8 @@
+/** Interactive CLI prompting utilities. @module */
 import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { assertInteractive } from "./index.ts";
+import { assertInteractive, chooseOne } from "./index.js";
 
 /** Available root and direct-child workspace packages for interactive CLI selection. */
 export function packageChoices(
@@ -37,7 +38,7 @@ export async function selectOne(
 ): Promise<string | undefined> {
   assertInteractive();
   if (!choices.length) return undefined;
-  // Use Inquirer for short lists, fzf for larger searchable collections.
+  // Use a numbered menu for short lists, fzf for larger searchable collections.
   if (choices.length >= 8) {
     const probe = spawnSync("fzf", ["--version"], { stdio: "ignore" });
     if (!probe.error && probe.status === 0) {
@@ -46,13 +47,13 @@ export async function selectOne(
         [
           "--prompt",
           message + "> ",
-          "--delimiter=\\t",
+          "--delimiter=\t",
           "--with-nth=2..",
           "--exit-0",
         ],
         {
           input:
-            choices.map((choice, i) => `${i}\\t${choice.name}`).join("\n") +
+            choices.map((choice, i) => `${i}\t${choice.name}`).join("\n") +
             "\n",
           encoding: "utf8",
           stdio: ["pipe", "pipe", "inherit"],
@@ -71,6 +72,5 @@ export async function selectOne(
       return choices[index].value;
     }
   }
-  const { select } = await import("@inquirer/prompts");
-  return select({ message, choices });
+  return chooseOne(choices, message);
 }

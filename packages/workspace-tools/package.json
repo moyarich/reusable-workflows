@@ -37,13 +37,15 @@
     "README.md",
     "CHANGELOG.md",
     "dist/release-identity",
-    "src/release-identity/release-marker.ts"
+    "src/release-identity/release-marker.ts",
+    "dist/cli/prompts",
+    "src/cli/prompts"
   ],
   "scripts": {
     "build": "npm run build:release-marker && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
     "test": "vitest run --root ../.. packages/workspace-tools/tests",
     "pack:check": "npm pack --dry-run",
-    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --outDir dist/release-identity src/release-identity/release-marker.ts"
+    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --rootDir src --outDir dist src/release-identity/release-marker.ts src/cli/prompts/index.ts src/cli/prompts/selection.ts"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -74,6 +76,14 @@
     "./release-marker": {
       "types": "./src/release-identity/release-marker.ts",
       "import": "./dist/release-identity/release-marker.js"
+    },
+    "./prompts": {
+      "types": "./src/cli/prompts/index.ts",
+      "import": "./dist/cli/prompts/index.js"
+    },
+    "./prompts/selection": {
+      "types": "./src/cli/prompts/selection.ts",
+      "import": "./dist/cli/prompts/selection.js"
     }
   },
   "devDependencies": {
