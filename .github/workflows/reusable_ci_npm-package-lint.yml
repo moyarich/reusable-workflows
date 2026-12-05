@@ -95,13 +95,62 @@ jobs:
           fi
           npm-pkg-lint-wrapper() {
             local archive="$1" location="$2"
-            local config="$GITHUB_WORKSPACE/$location/npm-pkg-lint.config.mjs"
-            local args=(--tarball "$archive")
-            if [[ -f "$config" ]]; then
-              args+=(--config "$config")
-              echo "Using package lint configuration: $location/npm-pkg-lint.config.mjs"
-            fi
-            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint "${args[@]}")
+            local config
+            config="$(mktemp "$RUNNER_TEMP/npm-pkg-lint.XXXXXX.mjs")" || return 1
+            # Inspect the actual shipped JavaScript, not dependency names or source
+            # folder conventions. TypeScript's AST avoids matching comments/strings.
+            local scan_dir
+            scan_dir="$(mktemp -d "$RUNNER_TEMP/npm-runtime.XXXXXX")" || return 1
+            tar -xzf "$archive" -C "$scan_dir" || return 1
+            node --input-type=module - "$scan_dir/package" "$config" <<'NODE' || return 1
+          import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { isBuiltin, createRequire } from 'node:module';
+          const require = createRequire(process.cwd() + '/package.json');
+          const ts = require('typescript');
+          const [root, config] = process.argv.slice(2);
+          const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+          const runtime = new Set();
+          const declared = new Set(Object.keys({...manifest.dependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies}));
+          const missing = new Set();
+          function add(node) {
+            if (!node || !ts.isStringLiteralLike(node)) return;
+            const spec = node.text;
+            if (!spec || /^[.#/]/.test(spec) || isBuiltin(spec) || /^[a-z][a-z+.-]*:/i.test(spec)) return;
+            const name = spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
+            if (name === manifest.name) return;
+            if (declared.has(name)) runtime.add(name);
+            else missing.add(name);
+          }
+          function scan(dir) {
+            for (const entry of readdirSync(dir, { withFileTypes: true })) {
+              const file = join(dir, entry.name);
+              if (entry.isDirectory()) {
+                if (!['node_modules', 'tests', 'test', '__tests__', 'fixtures'].includes(entry.name)) scan(file);
+              } else if (/\.(?:[cm]?js|jsx|[cm]?ts|tsx)$/.test(entry.name) && !/\.(?:d|test|spec|config)\.[^.]+$/.test(entry.name)) {
+                const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+                function visit(node) {
+                  if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly) add(node.moduleSpecifier);
+                  if (ts.isExportDeclaration(node) && !node.isTypeOnly) add(node.moduleSpecifier);
+                  if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) add(node.arguments[0]);
+                  ts.forEachChild(node, visit);
+                }
+                visit(source);
+              }
+            }
+          }
+          scan(root);
+          if (missing.size) {
+            console.error('Undeclared packed runtime imports: ' + [...missing].sort().join(', '));
+            process.exitCode = 1;
+          }
+          console.log('Declared packed runtime imports: ' + [...runtime].sort().join(', '));
+          writeFileSync(config, 'export default ' + JSON.stringify({ allowDependencies: [...runtime].sort() }) + ';\n');
+          NODE
+            local status=0
+            (cd "$RUNNER_TEMP" && npx --yes --package=npm-pkg-lint@5.4.0 npm-pkg-lint --tarball "$archive" --config "$config") || status=$?
+            rm -rf "$scan_dir" "$config"
+            return "$status"
           }
           validate-exports() {
             local manifest="$1"
