@@ -1,6 +1,6 @@
 name: Release / Repository
 
-run-name: Repository release · ${{ github.sha }} · ${{ inputs.dry-run && 'preview' || 'publish' }}
+run-name: Repository release · ${{ github.sha }} · ${{ github.event_name == 'push' && 'draft' || inputs.dry-run && 'preview' || 'publish' }}
 
 on:
   push:
@@ -38,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$REQUESTED_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::Expected a full commit SHA"; exit 1; }
             echo "sha=$REQUESTED_SHA" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -78,34 +79,32 @@ jobs:
           ref: ${{ needs.route.outputs.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Resolve root release identity
-        id: identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          node --input-type=module <<'NODE'
-          import {readFileSync, appendFileSync} from "node:fs";
-          import {execFileSync} from "node:child_process";
-          const manifest = JSON.parse(readFileSync("package.json", "utf8"));
-          const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
-          const version = manifest.version;
-          if (manifest.private !== true || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) throw Error("Expected a private root with a stable release version");
-          if (lock.version !== version || lock.packages[""]?.version !== version) throw Error("Root lockfile version mismatch");
-          const lines = readFileSync("CHANGELOG.md", "utf8").split(/\r?\n/);
-          const headings = lines.map((line, i) => ({line, i})).filter(({line}) => /^##\s/.test(line));
-          const matches = headings.filter(({line}) => line.replace(/^##\s+/, "").split(/\s+-\s+/)[0] === "[" + version + "]");
-          if (matches.length !== 1) throw Error("Expected one reviewed root changelog version");
-          const start = matches[0].i;
-          if (!lines.slice(start + 1, headings.find(h => h.i > start)?.i ?? lines.length).join("\n").trim()) throw Error("Empty root release notes");
-          const sha = execFileSync("git", ["rev-parse", "HEAD"], {encoding:"utf8"}).trim();
-          appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\ntag=v" + version + "\nsha=" + sha + "\n");
-          appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Repository release target\n\n- Version: " + version + "\n- Commit: " + sha + "\n- Publication: GitHub Release only (no npm registry)\n");
-          NODE
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
           cache: npm
       - run: npm ci --include=optional --no-audit --no-fund
+      - name: Resolve root release identity
+        id: identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
+          node --input-type=module <<'NODE'
+          import {readFileSync, appendFileSync} from "node:fs";
+          import {execFileSync} from "node:child_process";
+          import {prepareRepositoryRelease, resolveRepositoryVersion} from "./packages/workspace-tools/src/prepare-release/release-targets.ts";
+          const manifest = JSON.parse(readFileSync("package.json", "utf8"));
+          if (manifest.private !== true) throw Error("Expected a private repository manifest");
+          const releases = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/repository-releases.json", "utf8")).flat();
+          const version = resolveRepositoryVersion(manifest.version, releases, {mode:"package-json", bump:"patch", exact:"", initial:"0.1.0"});
+          const target = prepareRepositoryRelease(process.cwd(), version);
+          const sha = execFileSync("git", ["rev-parse", "HEAD"], {encoding:"utf8"}).trim();
+          appendFileSync(process.env.GITHUB_OUTPUT, "version=" + version + "\ntag=" + target.tag + "\nsha=" + sha + "\n");
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Repository release target\n\n- Version: " + version + "\n- Commit: " + sha + "\n- Publication: GitHub Release only (no npm registry)\n");
+          NODE
       - name: Verify generated Actions distribution
         run: npm run check:actions
       - name: Validate bundled entry points

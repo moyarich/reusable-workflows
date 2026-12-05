@@ -26,6 +26,9 @@ on:
       workflow-token:
         required: false
 permissions: {}
+concurrency:
+  group: prepare-repository-${{ github.repository }}
+  cancel-in-progress: false
 jobs:
   prepare:
     runs-on: ubuntu-latest
@@ -67,6 +70,7 @@ jobs:
           NODE
           git diff --check
           git diff --stat
+          printf '\n## Repository preparation\n\nVersion: %s\n\n' "$(sed -n 's/^version=//p' "$GITHUB_OUTPUT")" >> "$GITHUB_STEP_SUMMARY"
       - name: Open repository release review PR
         if: ${{ !inputs.dry-run }}
         env:
@@ -74,6 +78,7 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
           set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$(git rev-parse HEAD)" || { echo "::error::Main advanced during preparation"; exit 1; }
           if git diff --quiet; then
             echo "Repository version already prepared; no PR required." >> "$GITHUB_STEP_SUMMARY"
             exit 0

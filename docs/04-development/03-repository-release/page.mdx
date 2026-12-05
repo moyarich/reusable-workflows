@@ -22,9 +22,11 @@ The repository workflow passes `target-scope: repository` and `artifact-type: no
 
 ## Prepare and review
 
-Use **Release / Prepare Repository PR** with an exact stable version and an existing reviewed changelog section, or open a normal review PR updating the root version in `package.json`, the two root version fields in `package-lock.json`, and the matching versioned section of `CHANGELOG.md`. Do not change workspace package versions merely to release workflows.
+Use **Release / Prepare Repository PR** or **Release / Prepare Files PR** with target scope `repository`, a stable version selection mode (`auto`, `bump`, `package-json`, or `exact`) and an existing reviewed changelog section, or open a normal review PR updating the root version in `package.json`, the two root version fields in `package-lock.json`, and the matching versioned section of `CHANGELOG.md`. Do not change workspace package versions merely to release workflows.
 
-Merge after review and CI. Ensure generated `actions/` output is current, then capture the exact main commit SHA.
+Automatic version selection uses published repository releases, excludes package-scoped tags and drafts, and retains an already advanced root version. The preparation workflow does not publish releases.
+
+Merge after review and CI. Merging a generated `release/repository-*` preparation PR automatically verifies the exact merge revision and reconciles the root draft, without publishing it. Ensure generated `actions/` output is current, then capture the exact main commit SHA.
 
 ## Verify, reconcile and publish
 
@@ -36,4 +38,4 @@ Use `@vX.Y.Z` or an exact commit SHA in consumer workflow and Action references.
 
 ## Automatic drafts
 
-`rw_release-draft.yml` maintains the repository draft; `rw_release-drafter-auto.yml` handles workspace targets. Ordinary drafting preserves curated text. The explicit repository release path reconciles the reviewed root changelog instead.
+`rw_release-draft.yml` maintains the repository draft; `rw_release-drafter-auto.yml` handles workspace targets. Ordinary drafting preserves curated text. The approved preparation merge and explicit repository release paths reconcile the reviewed root changelog instead.
