@@ -39,13 +39,16 @@
     "dist/release-identity",
     "src/release-identity/release-marker.ts",
     "dist/cli/prompts",
-    "src/cli/prompts"
+    "src/cli/prompts",
+    "dist/workspace",
+    "src/workspace/resolve-workspaces",
+    "src/workspace/dependency-graph.ts"
   ],
   "scripts": {
     "build": "npm run build:release-marker && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc",
     "test": "vitest run --root ../.. packages/workspace-tools/tests",
     "pack:check": "npm pack --dry-run",
-    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --rootDir src --outDir dist src/release-identity/release-marker.ts src/cli/prompts/index.ts src/cli/prompts/selection.ts"
+    "build:release-marker": "tsc --target ES2022 --module NodeNext --moduleResolution NodeNext --strict --skipLibCheck --declaration --rootDir src --outDir dist src/release-identity/release-marker.ts src/cli/prompts/index.ts src/cli/prompts/selection.ts src/workspace/resolve-workspaces/index.ts"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"
@@ -84,6 +87,18 @@
     "./prompts/selection": {
       "types": "./src/cli/prompts/selection.ts",
       "import": "./dist/cli/prompts/selection.js"
+    },
+    "./resolve-workspaces": {
+      "types": "./src/workspace/resolve-workspaces/index.ts",
+      "import": "./dist/workspace/resolve-workspaces/index.js"
+    },
+    "./resolve-workspaces/workspace-rules": {
+      "types": "./src/workspace/resolve-workspaces/workspace-rules.ts",
+      "import": "./dist/workspace/resolve-workspaces/workspace-rules.js"
+    },
+    "./resolve-workspaces/resolve-manifests": {
+      "types": "./src/workspace/resolve-workspaces/resolve-manifests.ts",
+      "import": "./dist/workspace/resolve-workspaces/resolve-manifests.js"
     }
   },
   "devDependencies": {
