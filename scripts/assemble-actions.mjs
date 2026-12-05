@@ -76,6 +76,9 @@ export function assembleActions(root) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
   assembleActions(fileURLToPath(new URL("../", import.meta.url)));
 }
