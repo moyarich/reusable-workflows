@@ -39,7 +39,7 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 #### CLI and programmatic APIs
 
 - **JSDoc coverage:** Run `npm exec -- workspace-check-jsdoc src` to identify undocumented TypeScript functions, methods, callbacks and signatures, with file, line and column diagnostics. Use `--json --no-assert` for machine-readable, report-only results. Coverage measures comment presence, not documentation quality.
-- **New combined automation CLI:** Run `npm exec -- reusable-workflows-cli --help` to discover commands. Access schema validation, Workspace Tools setup and source selection, release validation, browser extension publishing, workflow copying and workflow/release choice or summary synchronization through `reusable-workflows-cli`.
+- **New combined automation CLI:** Run `npm exec -- workspace-tools --help` to discover commands. Access schema validation, Workspace Tools setup and source selection, release validation, browser extension publishing, workflow copying and workflow/release choice or summary synchronization through `workspace-tools`.
 - **Typed feature APIs:** Publish compiled JavaScript modules, TypeScript declarations and JSON schemas. Reuse workspace discovery, dependency planning, release identity, canonical release lookup, registry verification, release preparation and schema validation directly from the npm package.
 - **Release verification APIs:** Share canonical archive identity, registry publication checks, required/optional registry policy and release finalization logic across consumers. Support metadata-only recovery using verified publication information without treating recovery as a new publication.
 
