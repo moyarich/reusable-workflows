@@ -178,7 +178,7 @@ jobs:
     uses: ./.github/workflows/reusable_release-select-packages.yml
     with:
       packages-json: ${{ needs.discover-packages.outputs.packages }}
-      ignored-paths-json: '[".github/workflows/release-drafter-auto.yml"]'
+      ignored-paths-json: '[".github/workflows/rw_release-drafter-auto.yml"]'
       package: ${{ github.event_name == 'workflow_dispatch' && inputs.package ||
         'all' }}
       changed-packages-only: ${{ github.event_name == 'workflow_dispatch' && inputs.changed-packages-only || false }}

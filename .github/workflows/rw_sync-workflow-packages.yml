@@ -23,13 +23,13 @@ on:
       - package.json
       - packages/**/package.json
       - apps/**/package.json
-      - .github/workflows/check-dist.yml
-      - .github/workflows/release-package-assets.yml
-      - .github/workflows/release-drafter-auto.yml
-      - .github/workflows/publish-npm.yml
-      - .github/workflows/release-recovery-restore.yml
-      - .github/workflows/release-recovery-reset.yml
-      - .github/workflows/sync-workflow-packages.yml
+      - .github/workflows/rw_check-dist.yml
+      - .github/workflows/rw_release-package-assets.yml
+      - .github/workflows/rw_release-drafter-auto.yml
+      - .github/workflows/rw_publish-npm.yml
+      - .github/workflows/rw_release-recovery-restore.yml
+      - .github/workflows/rw_release-recovery-reset.yml
+      - .github/workflows/rw_sync-workflow-packages.yml
 
 permissions: {}
 
@@ -54,7 +54,7 @@ jobs:
 
     with:
       workspace-tools-source: ${{ inputs.workspace-tools-source || 'auto' }}
-      workflow-files: '[".github/workflows/check-dist.yml",".github/workflows/release-drafter-auto.yml",".github/workflows/release-package-assets.yml",".github/workflows/release-recovery-restore.yml",".github/workflows/release-recovery-reset.yml",".github/workflows/publish-npm.yml"]'
+      workflow-files: '[".github/workflows/rw_check-dist.yml",".github/workflows/rw_release-drafter-auto.yml",".github/workflows/rw_release-package-assets.yml",".github/workflows/rw_release-recovery-restore.yml",".github/workflows/rw_release-recovery-reset.yml",".github/workflows/rw_publish-npm.yml"]'
       packages-directory: packages
       use-workspaces: true
       require-publish-config: false

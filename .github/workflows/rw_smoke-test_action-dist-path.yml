@@ -8,7 +8,7 @@ on:
       - "actions/cli/**"
       - "actions/_assets/**"
       - "packages/actions/**"
-      - ".github/workflows/smoke-test_action-dist-path.yml"
+      - ".github/workflows/rw_smoke-test_action-dist-path.yml"
   push:
     paths:
       - "packages/workspace-tools/**"
@@ -16,7 +16,7 @@ on:
       - "actions/cli/**"
       - "actions/_assets/**"
       - "packages/actions/**"
-      - ".github/workflows/smoke-test_action-dist-path.yml"
+      - ".github/workflows/rw_smoke-test_action-dist-path.yml"
   workflow_dispatch:
 
 permissions:
