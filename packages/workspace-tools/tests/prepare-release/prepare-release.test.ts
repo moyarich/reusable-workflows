@@ -8,7 +8,7 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import { prepareRelease } from "../../src/prepare-release/prepare-release.ts";
 describe("workspace preparation", () => {
   it("leaves private playground dependencies unchanged while updating published package ranges", () => {
@@ -292,15 +292,15 @@ describe("workspace preparation", () => {
         "@example/consumer",
         "@example/core",
       ]);
-      expect(result.changedFiles.map((file) => file.replace(root, ""))).toEqual(
+      expect(result.changedFiles.map((file) => relative(root, file))).toEqual(
         expect.arrayContaining([
-          "/packages/core/package.json",
-          "/packages/addon/package.json",
-          "/packages/consumer/package.json",
+          join("packages", "core", "package.json"),
+          join("packages", "addon", "package.json"),
+          join("packages", "consumer", "package.json"),
         ]),
       );
       expect(
-        result.changedFiles.some((file) => file.includes("/compatible/")),
+        result.changedFiles.some((file) => file.split(sep).includes("compatible")),
       ).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
