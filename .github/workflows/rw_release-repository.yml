@@ -31,26 +31,34 @@ jobs:
     outputs:
       sha: ${{ steps.route.outputs.sha }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
       - id: route
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_SHA: ${{ inputs.checkout-sha }}
         run: |
           set -euo pipefail
+          cli=packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            [[ "$REQUESTED_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo "::error::Expected a full commit SHA"; exit 1; }
-            echo "sha=$REQUESTED_SHA" >> "$GITHUB_OUTPUT"
+            sha="$(node "$cli" sha "$REQUESTED_SHA")"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           for delay in 0 2 5 10; do
             sleep "$delay"
-            matches="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" | jq -c --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '[.[][] | select(.merged_at != null and .merge_commit_sha == $sha and .base.ref == "main" and .head.repo.full_name == $repo and (.head.ref | startswith("release/repository-")))]')"
-            if [[ "$(jq length <<< "$matches")" != 0 ]]; then break; fi
+            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" > "$RUNNER_TEMP/repository-pulls.json"
+            pr="$(node "$cli" route "$RUNNER_TEMP/repository-pulls.json" "$GITHUB_REPOSITORY" "$GITHUB_SHA")"
+            if [[ -n "$pr" ]]; then
+              echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+              echo "Approved repository preparation: #$pr" >> "$GITHUB_STEP_SUMMARY"
+              break
+            fi
           done
-          [[ "$(jq length <<< "$matches")" -le 1 ]]
-          if [[ "$(jq length <<< "$matches")" == 1 ]]; then
-            echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          fi
 
   verify:
     needs: route
