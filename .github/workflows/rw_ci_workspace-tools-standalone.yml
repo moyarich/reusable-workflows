@@ -50,7 +50,7 @@ jobs:
           cd "$RUNNER_TEMP/workspace-tools-consumer"
           npm init -y
           npm install "$STANDALONE"/*.tgz --include=optional --no-audit --no-fund
-          npm exec -- reusable-workflows-cli --help
+          npm exec -- workspace-tools --help
           npm exec -- workspace-prepare-release --help
           node --input-type=module -e 'await import("@moyarich/workspace-tools"); await import("@moyarich/workspace-tools/check-jsdoc/check-jsdoc"); console.log("Public API loaded")'
           node --input-type=module <<'NODE'

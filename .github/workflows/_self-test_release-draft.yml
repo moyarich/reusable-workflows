@@ -181,7 +181,7 @@ jobs:
       target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
       version-mode: auto
       # The preview checks out the base branch, which may still contain the legacy CLI.
-      changesets-state: '{"publishedVersions":{"@moyarich/workspace-tools":"0.2.1","@moyarich/reusable-workflows-cli":"0.2.2"}}'
+      changesets-state: '{"publishedVersions":{"@moyarich/workspace-tools":"0.2.1"}}'
       package-name: "@moyarich/workspace-tools"
       package-directory: packages/workspace-tools
       tag-prefix: "self-test-shared-v"

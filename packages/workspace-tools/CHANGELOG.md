@@ -13,7 +13,7 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 ### Upgrade notes
 
 - **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
-- **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Intermediate development-only short aliases are not supported. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
+- **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
 - **Runtime requirements:** The package declares Node.js >=24.11.0 and npm 11 as its package manager. The JSDoc checker now requires an Oxc native binding for the host platform, installed through npm's optional dependencies.
 
 ### Added
@@ -47,7 +47,7 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 
 - **Package distribution:** The npm package retains its name and existing eight executable commands after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The release archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
 - **Safer stable version planning:** Reconcile registry-published versions and approved targets before preparing manifests. Refuse ambiguous registry state, and require explicit review of unresolved pending releases before writing changes.
-- **JSDoc parser:** Replace Babel with Oxc, adapting method/signature traversal and calculating diagnostic positions from source offsets. Native parser bindings remain external runtime dependencies of the compiled CLI rather than being embedded in executable bundles.
+- **JSDoc parser:** Use Oxc to parse TypeScript and TSX, report parse failures and calculate diagnostic positions from source offsets. Native parser bindings are runtime dependencies of the compiled CLI rather than embedded in executable bundles.
 - **TypeScript API consistency:** Convert release preparation, publication-state and changelog modules to strict TypeScript; expose typed planning results, Git baselines, changelog links and registry state. Improve JSDoc for public declarations and configuration properties so editor hover and parameter hints are more informative.
 - **Archive portability:** Use JavaScript ZIP and tar libraries for artifact validation and browser extension packaging rather than invoking external ZIP, unzip, tar or Python commands. This reduces operating-system toolchain requirements for npm consumers.
 

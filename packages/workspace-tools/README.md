@@ -14,7 +14,7 @@ npm install --save-dev @moyarich/workspace-tools
 
 ## Combined automation CLI
 
-The `@moyarich/workspace-tools` package includes the `workspace-tools` executable. After installation, run `npm exec -- workspace-tools --help` to discover its subcommands.
+The package includes the `workspace-tools` executable. Run `npm exec -- workspace-tools --help` after installation to discover its subcommands.
 
 ## Standalone development
 
