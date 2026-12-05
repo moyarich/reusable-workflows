@@ -70,6 +70,9 @@ jobs:
             if (browser) {
               targets.push({ directory, runner: 'vitest', config: browser });
             }
+            if (!standalone && !browser && typeof manifest.scripts?.['test:browser'] === 'string') {
+              targets.push({ directory, runner: 'script', config: 'test:browser' });
+            }
           }
           writeFileSync(join(process.env.RUNNER_TEMP, 'browser-test-targets.json'), JSON.stringify(targets));
           appendFileSync(process.env.GITHUB_OUTPUT, 'enabled=' + (targets.length > 0) + '\n');
@@ -100,6 +103,12 @@ jobs:
                 if (result.error) throw result.error;
                 return result;
               };
+              // Install before test discovery as configuration loading may need a browser.
+              if (!installed.has(directory)) {
+                const install = run(['playwright', 'install', '--with-deps', 'chromium', 'firefox', 'webkit']);
+                if (install.status !== 0) throw new Error('Playwright browser installation failed');
+                installed.add(directory);
+              }
               if (runner === 'playwright') {
                 const list = run(['playwright', 'test', '--config', config, '--list'], true);
                 const output = (list.stdout || '') + (list.stderr || '');
@@ -107,12 +116,11 @@ jobs:
                 if (/No tests found|Total: 0 tests/.test(output)) continue;
                 if (list.status !== 0) throw new Error('Playwright test discovery failed');
               }
-              // Use the project's locked Playwright version and install browser binaries
-              // plus OS libraries. npm exec --no forbids downloading unpinned packages.
-              if (!installed.has(directory)) {
-                const install = run(['playwright', 'install', '--with-deps', 'chromium', 'firefox', 'webkit']);
-                if (install.status !== 0) throw new Error('Playwright browser installation failed');
-                installed.add(directory);
+              if (runner === 'script') {
+                const result = spawnSync('npm', ['run', config], { cwd: directory, stdio: 'inherit' });
+                if (result.error) throw result.error;
+                if (result.status !== 0) throw new Error('Browser tests failed');
+                continue;
               }
               const args = runner === 'vitest'
                 ? ['vitest', 'run', '--config', config]
