@@ -65,6 +65,7 @@ jobs:
       pull-requests: read
     uses: $/.github/workflows/reusable_release-reset.yml
     with:
+      write-input-summary: false
       draft-template-path: .github/release-drafter-template.yml
       package: ${{ matrix.directory }}
       target-branch: ${{ inputs.target-branch }}
@@ -89,10 +90,6 @@ jobs:
           {
             echo "## Bulk reset coverage"
             echo
-            echo "| Field | Result |"
-            echo "| --- | --- |"
-            echo "| Selected packages | ${COUNT:-unknown} |"
-            echo "| Selection | $SELECTION_RESULT |"
-            echo "| Package matrix | $MATRIX_RESULT |"
+            echo "Selected packages: **${COUNT:-unknown}** · Reset result: **$MATRIX_RESULT**"
           } >> "$GITHUB_STEP_SUMMARY"
           [ "$SELECTION_RESULT" = success ] && [ "$MATRIX_RESULT" = success ]
