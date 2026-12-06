@@ -12,11 +12,19 @@ import { mkdirSync, writeFileSync } from "node:fs";
 
 /** Open a review PR for root version changes, without publishing a release. */
 export function openRepositoryPreparationPr(
-  options: { repository: string; runId: string; version: string; forcePr?: boolean },
+  options: {
+    repository: string;
+    runId: string;
+    version: string;
+    forcePr?: boolean;
+  },
   run: PreparationCommand,
   writeMarker: (version: string, runId: string) => void = (version, runId) => {
     mkdirSync(".github", { recursive: true });
-    writeFileSync(".github/release-review.md", `# Repository release review\n\nVersion: ${version}\nPreparation run: ${runId}\n`);
+    writeFileSync(
+      ".github/release-review.md",
+      `# Repository release review\n\nVersion: ${version}\nPreparation run: ${runId}\n`,
+    );
   },
 ): { status: "unchanged" | "opened"; url?: string } {
   const { repository, runId, version } = options;
@@ -41,9 +49,9 @@ export function openRepositoryPreparationPr(
     "--untracked-files=no",
   ]).trim();
   if (!changed && !options.forcePr) return { status: "unchanged" };
-  const files = changed ? run("git", ["diff", "--name-only", "HEAD"])
-    .trim()
-    .split(/\r?\n/) : [];
+  const files = changed
+    ? run("git", ["diff", "--name-only", "HEAD"]).trim().split(/\r?\n/)
+    : [];
   if (
     files.some((file) => !["package.json", "package-lock.json"].includes(file))
   )

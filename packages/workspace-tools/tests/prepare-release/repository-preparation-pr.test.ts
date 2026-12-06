@@ -50,9 +50,22 @@ describe("repository preparation PR", () => {
   it("opens a review PR without version changes when explicitly requested", () => {
     const { calls, run } = fixture("");
     const markers: string[][] = [];
-    expect(openRepositoryPreparationPr({ ...options, forcePr: true }, run, (version, runId) => { markers.push([version, runId]); }).status).toBe("opened");
+    expect(
+      openRepositoryPreparationPr(
+        { ...options, forcePr: true },
+        run,
+        (version, runId) => {
+          markers.push([version, runId]);
+        },
+      ).status,
+    ).toBe("opened");
     expect(markers).toEqual([["1.2.3", "123"]]);
-    expect(calls).toContainEqual(["git", "add", "--", ".github/release-review.md"]);
+    expect(calls).toContainEqual([
+      "git",
+      "add",
+      "--",
+      ".github/release-review.md",
+    ]);
   });
   it("rejects unrelated changed files before mutation", () => {
     const { calls, run } = fixture(" M README.md", sha, "README.md");
