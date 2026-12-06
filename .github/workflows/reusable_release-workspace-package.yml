@@ -255,7 +255,8 @@ jobs:
   package-assets:
     name: Build and attach canonical package assets
     needs: [select, release]
-    if: ${{ needs.release.result == 'success' && needs.select.outputs.count != '0' }}
+    # Draft selection intentionally skips the manual selection job upstream.
+    if: ${{ !cancelled() && needs.select.result == 'success' && needs.release.result == 'success' && needs.select.outputs.count != '' && needs.select.outputs.count != '0' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
