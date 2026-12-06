@@ -1,7 +1,7 @@
 import { r as __toESM } from "./rolldown-runtime-BNWGG1sI.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { t as require_semver } from "./semver-bynGwnWL.mjs";
+import { t as require_semver } from "./semver-D11MXbg9.mjs";
 // ../workspace-tools/dist/release-identity/draft-release-version.js
 var import_semver = /* @__PURE__ */ __toESM(require_semver(), 1);
 var bumps = [
