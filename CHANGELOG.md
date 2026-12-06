@@ -8,7 +8,7 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ### Upgrade notes
 
-- **Reusable workflow filenames** — Update callers to the current `reusable_*` workflow names and synchronize caller templates from [reusable-workflows-callers](https://github.com/moyarich/reusable-workflows-callers). Replace legacy preparation callers with `release-prepare-pr.yml`. Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points; review existing pinned references before upgrading.
+- **Reusable workflow filenames** — Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points;
 - **Workspace Tools distribution** — The repository now contains the independently versioned `@moyarich/workspace-tools` npm workspace. Workflows can resolve tools from a registry, the current checkout or a version-matched upstream checkout. Standalone Actions use bundled runtime entry points rather than requiring the npm executable at runtime.
 - **Registry configuration** — Shared package, VS Code and browser registry defaults live under `.github/reusable-configurations/`. Use the appropriate caller configuration and map registry credentials through the supported workflow secrets rather than assuming one registry or token fits every destination.
 
