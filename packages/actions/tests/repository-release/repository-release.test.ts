@@ -52,13 +52,14 @@ describe("repository release workflow contract", () => {
       "rw_release-prepare-repository-pr.yml",
     ]) {
       expect(
-        existsSync(new URL("../../../../.github/workflows/" + obsolete, import.meta.url)),
+        existsSync(
+          new URL("../../../../.github/workflows/" + obsolete, import.meta.url),
+        ),
       ).toBe(false);
     }
-    expect(preparation.on.workflow_dispatch.inputs["target-scope"].options).toEqual([
-      "package",
-      "repository",
-    ]);
+    expect(
+      preparation.on.workflow_dispatch.inputs["target-scope"].options,
+    ).toEqual(["package", "repository"]);
     expect(preparation.jobs.prepare.if).toContain(
       "inputs.target-scope == 'package'",
     );
