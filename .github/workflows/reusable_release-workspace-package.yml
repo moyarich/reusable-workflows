@@ -161,7 +161,17 @@ jobs:
             if (!release?.draft || (release.body || "").includes("<!-- release-publication:v1 ")) continue;
             if (!Number.isSafeInteger(release.id) || release.id <= 0) throw Error('Invalid draft identity: ' + tag);
             let targetSha = e.GITHUB_SHA;
-            try { targetSha = execFileSync('git', ['rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}'], {encoding:'utf8', stdio:['ignore','pipe','ignore']}).trim(); } catch {}
+            const git = (args) => execFileSync('git', args, {encoding:'utf8'}).trim();
+            const tagRef = 'refs/tags/' + tag;
+            // Distinguish a missing tag from an invalid or unresolvable existing tag.
+            if (git(['for-each-ref', '--format=%(refname)', tagRef]).split('\n').includes(tagRef)) {
+              targetSha = git(['rev-parse', '--verify', tagRef + '^{commit}']);
+              const taggedManifest = JSON.parse(git(['show', targetSha + ':' + p.directory + '/package.json']));
+              if (taggedManifest.name !== p.name || taggedManifest.version !== manifest.version || taggedManifest.private) {
+                throw Error('Tagged package identity does not match selected draft: ' + tag);
+              }
+              console.log('Resuming package preparation from existing tag ' + tag + ' at ' + targetSha);
+            }
             if (release.target_commitish !== e.GITHUB_REF_NAME && release.target_commitish !== targetSha) throw Error('Draft targets another branch or revision: ' + tag);
             selected.push({ name: p.name, directory: p.directory, version: manifest.version, major: Number(manifest.version.split('.')[0]), releaseId: String(release.id), releaseTag: tag, targetSha });
           }
