@@ -218,7 +218,6 @@ jobs:
 
           PACKAGE_NAME="$(jq -r '.name // empty' "$MANIFEST")"
           PACKAGE_VERSION="$(jq -r '.version // empty' "$MANIFEST")"
-          PACKAGE_REGISTRY="$(jq -r '.publishConfig.registry // "https://registry.npmjs.org"' "$MANIFEST")"
 
           # Reset must account for every registry supported by Publish, not only
           # publishConfig.registry. A version published to either registry is immutable.
@@ -410,7 +409,8 @@ jobs:
   reset-release:
     name: "stage: Unrelease to draft and delete version tag"
     needs: resolve
-    if: ${{ needs.resolve.result == 'success' && needs.resolve.outputs.blocked != 'true' }}
+    # Bulk reset intentionally skips the nested input summary upstream.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.blocked != 'true' }}
     runs-on: ubuntu-latest
     concurrency:
       group: release-record-write-${{ github.repository }}
@@ -583,7 +583,11 @@ jobs:
             echo "**Reset preview blocked:** version already published." >> "$GITHUB_STEP_SUMMARY"
           elif [ "${{ needs.resolve.result }}" = "success" ] &&
                [ "${{ needs.reset-release.result }}" = "success" ]; then
-            echo "**Reset stage completed successfully.**" >> "$GITHUB_STEP_SUMMARY"
+            if [ "${{ inputs.dry-run }}" = "true" ]; then
+              echo "**Reset preview completed.**" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "**Reset stage completed successfully.**" >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             echo "**Reset incomplete:** review failed or skipped jobs." >> "$GITHUB_STEP_SUMMARY"
           fi
