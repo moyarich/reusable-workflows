@@ -45,7 +45,16 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      - run: npm ci --include=optional --no-audit --no-fund
+      - name: Checkout upstream release tooling
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .release-tools
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Install release tooling dependencies
+        run: npm ci --prefix .release-tools --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
       - name: Prepare repository target
         id: plan
         env:
@@ -57,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts prepare "$RUNNER_TEMP/repository-releases.json"
+          node .release-tools/packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts prepare "$RUNNER_TEMP/repository-releases.json"
           git diff --check
           git diff --stat
       - name: Open repository release review PR
@@ -65,4 +74,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: node packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts
+        run: node .release-tools/packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts

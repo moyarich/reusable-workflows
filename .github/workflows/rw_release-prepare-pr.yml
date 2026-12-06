@@ -1,7 +1,7 @@
-name: "Release / Prepare Files PR"
+name: "Release / Prepare PR"
 
 run-name: >-
-  Release Create PR · ${{ inputs.package }} · ${{ inputs.version-mode }} ·
+  Release Prepare PR · ${{ inputs.target-scope }} · ${{ inputs.package }} · ${{ inputs.version-mode }} ·
   ${{ inputs.dry-run && 'preview only' || 'open PR' }}
 
 on:
