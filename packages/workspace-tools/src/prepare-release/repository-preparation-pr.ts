@@ -8,11 +8,24 @@ export { runPreparationCommand } from "./preparation-pr-operations.ts";
 export type { PreparationCommand } from "./preparation-pr-operations.ts";
 import { verifyRepositoryRevision } from "./repository-release-routing.ts";
 import semver from "semver";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 /** Open a review PR for root version changes, without publishing a release. */
 export function openRepositoryPreparationPr(
-  options: { repository: string; runId: string; version: string },
+  options: {
+    repository: string;
+    runId: string;
+    version: string;
+    forcePr?: boolean;
+  },
   run: PreparationCommand,
+  writeMarker: (version: string, runId: string) => void = (version, runId) => {
+    mkdirSync(".github", { recursive: true });
+    writeFileSync(
+      ".github/release-review.md",
+      `# Repository release review\n\nVersion: ${version}\nPreparation run: ${runId}\n`,
+    );
+  },
 ): { status: "unchanged" | "opened"; url?: string } {
   const { repository, runId, version } = options;
   if (
@@ -35,10 +48,10 @@ export function openRepositoryPreparationPr(
     "--porcelain",
     "--untracked-files=no",
   ]).trim();
-  if (!changed) return { status: "unchanged" };
-  const files = run("git", ["diff", "--name-only", "HEAD"])
-    .trim()
-    .split(/\r?\n/);
+  if (!changed && !options.forcePr) return { status: "unchanged" };
+  const files = changed
+    ? run("git", ["diff", "--name-only", "HEAD"]).trim().split(/\r?\n/)
+    : [];
   if (
     files.some((file) => !["package.json", "package-lock.json"].includes(file))
   )
@@ -46,7 +59,12 @@ export function openRepositoryPreparationPr(
   const branch = "release/repository-" + runId;
   const title = "release: prepare repository v" + version;
   createPreparationBranch(run, branch);
-  run("git", ["add", "--", "package.json", "package-lock.json"]);
+  if (changed) {
+    run("git", ["add", "--", "package.json", "package-lock.json"]);
+  } else {
+    writeMarker(version, runId);
+    run("git", ["add", "--", ".github/release-review.md"]);
+  }
   pushPreparationBranch(run, branch, title);
   const url = createPreparationPullRequest(run, {
     repository,

@@ -122,10 +122,9 @@ jobs:
       FROM_GIT: ${{ inputs.changelog-from-git }}
       OUTPUT: ${{ inputs.changelog-output }}
       STATE: ${{ inputs.changesets-state }}
-      FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
     steps:
       - run: |
-          if [[ "$BASE" != main || "$PACKAGE" != all || "$CHANGELOG" != false || "$FROM_GIT" != false || "$OUTPUT" != file || -n "$STATE" || "$FORCE_PR" != false ]]; then
+          if [[ "$BASE" != main || "$PACKAGE" != all || "$CHANGELOG" != false || "$FROM_GIT" != false || "$OUTPUT" != file || -n "$STATE" ]]; then
             echo "::error::Repository preparation requires main, default package selection and no package-specific options."
             exit 1
           fi
@@ -142,6 +141,7 @@ jobs:
       version-mode: ${{ inputs.version-mode }}
       version-bump: ${{ inputs.version-bump }}
       initial-version: ${{ inputs.initial-version }}
+      create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
       dry-run: ${{ inputs.dry-run }}
     secrets:
       workflow-token: ${{ secrets._WORKFLOW_TOKEN }}
