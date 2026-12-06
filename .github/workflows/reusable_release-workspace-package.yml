@@ -662,3 +662,20 @@ jobs:
               jq -r '.include[] | "| " + .name + " | " + .version + " |"' <<< "$PACKAGE_MATRIX"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+          # Annotations are reserved for actionable exceptions, not routine summaries.
+          if [[ "$DISCOVER_STATUS" == failure || "$SELECTION_STATUS" == failure || "$SELECT_STATUS" == failure || "$APPROVAL_STATUS" == failure || "$RELEASE_STATUS" == failure || "$ASSETS_STATUS" == failure ]]; then
+            echo "::error title=Package assets failed::Review the failed stage in the workflow summary and its job logs before retrying."
+          elif [[ "$DISCOVER_STATUS" == cancelled || "$SELECTION_STATUS" == cancelled || "$SELECT_STATUS" == cancelled || "$APPROVAL_STATUS" == cancelled || "$RELEASE_STATUS" == cancelled || "$ASSETS_STATUS" == cancelled ]]; then
+            : # Cancellation is already visible in the workflow status.
+          elif [[ "$SELECT_STATUS" == success && "$SELECT_COUNT" == 0 ]]; then
+            if [[ "$SELECTION_SOURCE" == manual ]]; then
+              echo "::warning title=No packages selected::Check the requested package selector and discovery filters."
+            fi
+          elif [[ "$RELEASE_STATUS" == success && "$ASSETS_STATUS" == success ]]; then
+            : # Routine success and dry-run completion belong in the summary.
+          elif [[ "$RELEASE_STATUS" == success && "$ASSETS_STATUS" == skipped ]]; then
+            echo "::warning title=Package assets unexpectedly skipped::Inspect the asset job condition and rerun package asset preparation before publishing."
+          else
+            echo "::warning title=Package preparation incomplete::Review selection and approval results before retrying."
+          fi
