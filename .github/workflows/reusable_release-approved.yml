@@ -78,6 +78,7 @@ jobs:
     uses: ./.github/workflows/reusable_release-drafter.yml
     with:
       show-input-summary: false
+      target-scope: package
       target-branch: ${{ inputs.expected-base }}
       version: ${{ matrix.version }}
       release-tag: ${{ format('{0}@{1}', matrix.name, matrix.version) }}
