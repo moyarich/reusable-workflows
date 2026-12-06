@@ -8,7 +8,7 @@ import {
 import { sqliteSearchPlugin } from "@moyarich/moyaforge-search-sqlite/vite";
 import { mdxRegistryPlugin } from "@moyarich/moyaforge-mdx/vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
-import registry from "./registry.config";
+import registry from "./registry.config.ts";
 
 const root = import.meta.dirname;
 const discovery = createContentDiscovery(registry, root);
