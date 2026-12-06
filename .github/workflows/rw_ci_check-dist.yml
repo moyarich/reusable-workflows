@@ -101,10 +101,10 @@ jobs:
     with:
       package: ${{ github.event_name == 'push' && 'packages/actions' || inputs.package || 'all' }}
       config-path: ${{ inputs.config-path || '.github/check-dist-config.yml' }}
-      required_workflows: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'rw_release-draft.yml,rw_release-drafter-auto.yml' || inputs.required_workflows || '' }}
+      required_workflows: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'rw_release-repository-draft-auto.yml,rw_release-package-draft-auto.yml' || inputs.required_workflows || '' }}
       workflow-inputs: >-
         ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-        '{"rw_release-draft.yml":{"dry-run":"false"},"rw_release-drafter-auto.yml":{"dry-run":"false","changed-packages-only":"true"}}' || inputs.workflow-inputs || '{}' }}
+        '{"rw_release-repository-draft-auto.yml":{"dry-run":"false"},"rw_release-package-draft-auto.yml":{"dry-run":"false","changed-packages-only":"true"}}' || inputs.workflow-inputs || '{}' }}
       dist-path: ${{ github.event_name == 'push' && 'actions/' || inputs.dist-path }}
       build-command: ${{ github.event_name == 'push' && 'npm run build:actions' || inputs.build-command }}
       install-command: ${{ github.event_name == 'push' && 'npm install --no-package-lock --no-audit --no-fund' || inputs.install-command || 'npm ci --ignore-scripts' }}
