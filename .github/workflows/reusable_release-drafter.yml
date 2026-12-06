@@ -956,11 +956,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          read_release_api() {
+            local attempt response
+            for attempt in 1 2 3; do
+              if response="$(gh api "$@")"; then printf '%s\n' "$response"; return 0; fi
+              echo "::warning::Release API read failed (attempt $attempt/3)." >&2
+              if [[ "$attempt" != 3 ]]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
           if [ "$ACTUAL_TAG" != "$EXPECTED_TAG" ] || [ "$(cat "$BODY_FILE")" != "$(printf '%s' "$ACTUAL_BODY")" ]; then
             echo "::error::Native write preview would alter release identity or curated notes."
             exit 1
           fi
-          ACTUAL_HEAD="$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+          ACTUAL_HEAD="$(read_release_api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
           if [[ "$ACTUAL_HEAD" != "$EXPECTED_HEAD" ]]; then
             echo "Expected head: $EXPECTED_HEAD; actual head: $ACTUAL_HEAD"
             if [[ "$SUPERSEDE_ALLOWED" == true ]]; then
@@ -972,7 +981,7 @@ jobs:
             echo "::error::Target branch changed during drafting; rerun."
             exit 1
           fi
-          RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+          RELEASES="$(read_release_api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
           MATCHES="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
           if [ -n "$EXISTING_ID" ]; then
             jq -e --arg id "$EXISTING_ID" '.draft and (.id | tostring) == $id' <<< "$MATCHES" >/dev/null || { echo "::error::Canonical draft identity changed for $EXPECTED_TAG (expected ID $EXISTING_ID)."; exit 1; }
@@ -1005,7 +1014,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ACTUAL_HEAD="$(gh api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
+          read_release_api() {
+            local attempt response
+            for attempt in 1 2 3; do
+              if response="$(gh api "$@")"; then printf '%s\n' "$response"; return 0; fi
+              echo "::warning::Release API read failed (attempt $attempt/3)." >&2
+              if [[ "$attempt" != 3 ]]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
+          ACTUAL_HEAD="$(read_release_api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
           if [[ "$ACTUAL_HEAD" != "$EXPECTED_HEAD" ]]; then
             echo "Expected head: $EXPECTED_HEAD; actual head: $ACTUAL_HEAD"
             if [[ "$SUPERSEDE_ALLOWED" == true ]]; then
@@ -1017,7 +1035,8 @@ jobs:
             echo "::error::Target branch changed during drafting; rerun."
             exit 1
           fi
-          matches="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
+          RELEASES="$(read_release_api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+          matches="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG" <<< "$RELEASES")"
           if [[ -n "$EXISTING_ID" ]]; then
             jq -e --arg id "$EXISTING_ID" '.draft and (.id | tostring) == $id' <<< "$matches" >/dev/null || { echo "::error::Canonical draft identity changed for $RELEASE_TAG (expected ID $EXISTING_ID)."; exit 1; }
             [[ "$(jq -r '.body // ""' <<< "$matches")" == "$(cat "$EXISTING_BODY_FILE")" ]] || { echo "::error::Draft changed during backup; rerun drafting"; exit 1; }
@@ -1036,8 +1055,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          read_release_api() {
+            local attempt response
+            for attempt in 1 2 3; do
+              if response="$(gh api "$@")"; then printf '%s\n' "$response"; return 0; fi
+              echo "::warning::Release API read failed (attempt $attempt/3)." >&2
+              if [[ "$attempt" != 3 ]]; then sleep "$attempt"; fi
+            done
+            return 1
+          }
           endpoint="repos/$GH_REPO/releases"
-          canonical="$(gh api --paginate --slurp "$endpoint?per_page=100" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
+          RELEASES="$(read_release_api --paginate --slurp "$endpoint?per_page=100")"
+          canonical="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG" <<< "$RELEASES")"
           if [[ -n "$EXISTING_ID" ]]; then
             jq -e --arg id "$EXISTING_ID" '.draft == true and (.id | tostring) == $id' <<< "$canonical" >/dev/null
             release="$(jq -n --arg name "$RELEASE_NAME" --rawfile body "$BODY_FILE" '{name:$name,body:$body}' |
