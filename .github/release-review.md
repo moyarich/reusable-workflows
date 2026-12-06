@@ -1,4 +1,4 @@
-# Release review
+# Repository release review
 
-Preparation run: 47498644349 (attempt 1)
-Prepared at: 2026-12-05T08:22:59Z
+Version: 0.2.3
+Preparation run: 47589752941
