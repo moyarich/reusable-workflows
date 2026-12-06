@@ -92,7 +92,6 @@ For contributor guidance, local builds and advanced repository configuration, se
 <details>
 <summary>Local development and build commands</summary>
 
-
 The npm workspace includes `packages/workspace-tools` for `@moyarich/workspace-tools` and `apps/playground`. Action manifests live in `packages/actions/actions/`; root `actions/` is generated. The CLI bundles the Commander-based browser extension publisher into a standalone npm executable.
 
 ```bash
