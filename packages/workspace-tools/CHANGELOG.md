@@ -30,6 +30,9 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 - **Verified release state:** Supply `--changesets-state <path>` with published versions, approved targets, explicitly excluded pending packages and reviewed changelog notes. A null published version denotes a verified first publication, not a failed registry query.
 - **Preparation diagnostics:** Use `--manifest <path>` to export the release plan and `--report <path>` to inspect stable planning diagnostics, including published versions, selection reasons and unresolved pending releases. Without `--write`, preparation previews changes without updating manifests or the lockfile.
 
+- **Release target discovery:** Resolve repository and package release scopes separately from artifact types, including explicitly configured VS Code and browser extension targets. Repository releases do not imply npm publication.
+- **Release review operations:** Reuse preparation branch creation, review PR generation and approval selection across repository and package scopes. Report published, current and prepared versions, including pending declared versions that need review without another bump.
+
 #### Release notes
 
 - **Changelog preparation:** Use `--changelog` to finalize Keep a Changelog entries from existing Unreleased notes, reviewed state, GitHub draft notes and dependency changes. New entries use the UTC preparation date; existing versioned entries and historical sections are preserved.
@@ -45,7 +48,9 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 
 ### Changed
 
-- **Package distribution:** The npm package retains its name and existing eight executable commands after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The release archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
+- **Shared release and registry APIs:** Centralize exact release content resolution, canonical GitHub Release reconciliation, publication guards and registry selection for npm and extension artifacts in Workspace Tools. Resolve registry configuration and validate endpoints consistently across artifact types.
+- **Verified workflow reference pinning:** Resolve caller references against the selected repository release and verify referenced workflow files exist, preserving the bootstrap workflow during synchronization.
+- **Package distribution:** The npm package retains its name and existing eight executable commands, and adds four executable entry points for approved release planning, release preparation, JSDoc checks and combined automation after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The release archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
 - **Safer stable version planning:** Reconcile registry-published versions and approved targets before preparing manifests. Refuse ambiguous registry state, and require explicit review of unresolved pending releases before writing changes.
 - **JSDoc parser:** Use Oxc to parse TypeScript and TSX, report parse failures and calculate diagnostic positions from source offsets. Native parser bindings are runtime dependencies of the compiled CLI rather than embedded in executable bundles.
 - **TypeScript API consistency:** Convert release preparation, publication-state and changelog modules to strict TypeScript; expose typed planning results, Git baselines, changelog links and registry state. Improve JSDoc for public declarations and configuration properties so editor hover and parameter hints are more informative.
@@ -53,6 +58,8 @@ Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%
 
 ### Fixed
 
+- **Native TypeScript compatibility:** Use explicit source extensions in workspace discovery and typed preparation reporting so release planning and review helpers can run directly from the checked-out TypeScript source.
+- **Release reconciliation safeguards:** Reject unexpected changes to release record identity and reviewed publication state rather than overwriting a conflicting release.
 - **Automatic version rollback:** Recognize both directory-scoped and package-name-scoped historical tags and avoid resolving an automatic version below the manifest's existing version.
 - **Explicit release selection:** `workspace-prepare-release --package all --version-mode package-json` or `exact` includes all publishable packages, even when unchanged since their last tags. Automatic and bump planning retain change-based selection.
 - **Unchanged packages and private roots:** Avoid unnecessary version and lockfile churn, preserve compatible internal ranges, and skip private workspace manifests, including private roots without versions.
