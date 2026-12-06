@@ -158,6 +158,7 @@ jobs:
       pull-requests: read
     uses: ./.github/workflows/reusable_release-drafter.yml
     with:
+      target-scope: repository
       target-branch: main
       version: ${{ needs.verify.outputs.version }}
       release-tag: ${{ needs.verify.outputs.tag }}
