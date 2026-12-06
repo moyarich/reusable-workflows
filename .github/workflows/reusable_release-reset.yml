@@ -35,6 +35,10 @@ on:
         required: false
         default: ""
         type: string
+      write-input-summary:
+        description: Write reset inputs when not already reported by the caller
+        type: boolean
+        default: true
       dry-run:
         description: Preview the reset without mutating the release or tag
         required: false
@@ -50,6 +54,7 @@ concurrency:
 jobs:
   dispatch-input-summary:
     name: "job: Workflow parameters"
+    if: ${{ inputs.write-input-summary }}
     permissions:
       contents: read
     uses: $/.github/workflows/reusable_dispatch-input-summary.yml
@@ -136,13 +141,6 @@ jobs:
           SAFE_SELECTOR="$(printf '%s' "$SELECTOR" | tr '/@:' '---' | tr -cd '[:alnum:]_.-')"
           echo "artifact-name=reset-before-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SAFE_SELECTOR" >> "$GITHUB_OUTPUT"
           echo "after-artifact-name=reset-after-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SAFE_SELECTOR" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Before recovery (GitHub API)"
-            echo
-            echo '~~~json'
-            jq '.' before.json
-            echo '~~~'
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Persist original state
         uses: actions/upload-artifact@v7
         with:
@@ -153,6 +151,7 @@ jobs:
 
   resolve:
     needs: [dispatch-input-summary, preflight]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && (needs.dispatch-input-summary.result == 'success' || !inputs.write-input-summary) }}
     name: "job: Resolve reset target"
     runs-on: ubuntu-latest
     permissions:
@@ -387,21 +386,6 @@ jobs:
             echo "backup-updated-at=$BACKUP_UPDATED_AT"
           } >> "$GITHUB_OUTPUT"
 
-          {
-            echo "# Reset release"
-            echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            printf '| Package | `%s` |\n' "$PACKAGE_NAME"
-            printf '| Version | `%s` |\n' "$PACKAGE_VERSION"
-            printf '| Release tag | `%s` |\n' "$RELEASE_TAG"
-            printf '| Configured package registry | `%s` |\n' "$PACKAGE_REGISTRY"
-            echo "| Registry guard | **passed: version is unpublished in all supported registries** |"
-            printf '| Previous tag commit | `%s` |\n' "${PREVIOUS_TAG_COMMIT:-missing}"
-            echo "| Tag action | **preserve existing canonical tag** |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
         with:
@@ -527,7 +511,7 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "## After recovery"
+            echo "# Release reset · Verified state"
             echo
             if [ -z "$RELEASE_TAG" ]; then
               echo "Recovery target was not resolved; no after-state can be verified."
@@ -556,7 +540,7 @@ jobs:
             echo "| --- | --- |"
             printf '| Canonical tag | `%s` |\n' "$RELEASE_TAG"
             printf '| Tag lookup | `%s` |\n' "$TAG_STATUS"
-            printf '| Tag object SHA | `%s` |\n' "${TAG_SHA:-unknown}"
+            if [ "$TAG_STATUS" = present ]; then printf '| Tag object SHA | `%s` |\n' "${TAG_SHA:-unknown}"; fi
             if [ -n "$RELEASE" ]; then
               printf '| Release ID | `%s` |\n' "$(jq -r '.id' <<< "$RELEASE")"
               printf '| Release state | `%s` |\n' "$(jq -r 'if .draft then "draft" else "published" end' <<< "$RELEASE")"
@@ -571,7 +555,7 @@ jobs:
             elif [ "$RESOLVE_RESULT" != "success" ]; then
               echo "Recovery failed during resolution; after-state recorded for diagnosis."
             else
-              echo "After-state independently queried from GitHub; compare it with Before recovery above."
+              echo "After-state independently queried from GitHub. Original state is retained in the before-state audit artifact."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$RELEASE_TAG" ]; then
@@ -593,16 +577,16 @@ jobs:
       - name: Reset result
         shell: bash
         run: |
-          {
-            echo "# Release reset result"
-            echo
-            echo "| Stage | Result |"
-            echo "| --- | --- |"
-            echo "| Resolve package and registry state | **${{ needs.resolve.result }}** |"
-            echo "| Unrelease to draft and delete version tag | **${{ needs.reset-release.result }}** |"
-            echo
-            echo "Reset deletes the canonical version tag. Restore recreates or repositions it at a selected historical commit."
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ inputs.dry-run }}" = "true" ] &&
+             [ "${{ needs.resolve.outputs.blocked }}" = "true" ] &&
+             [ "${{ needs.resolve.result }}" = "success" ]; then
+            echo "**Reset preview blocked:** version already published." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ needs.resolve.result }}" = "success" ] &&
+               [ "${{ needs.reset-release.result }}" = "success" ]; then
+            echo "**Reset stage completed successfully.**" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**Reset incomplete:** review failed or skipped jobs." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "${{ inputs.dry-run }}" = "true" ] &&
              [ "${{ needs.resolve.outputs.blocked }}" = "true" ] &&
              [ "${{ needs.resolve.result }}" = "success" ]; then
