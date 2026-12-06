@@ -609,102 +609,56 @@ jobs:
     if: ${{ always() }}
     needs: [discover-packages, select-packages, select, gate, release, package-assets]
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
+    permissions: {}
     steps:
       - name: Consolidated release report
         shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
           DISCOVER_STATUS: ${{ needs.discover-packages.result }}
-          DISCOVERED_JSON: ${{ needs.discover-packages.outputs.packages }}
           SELECTION_STATUS: ${{ needs.select-packages.result }}
           SELECT_STATUS: ${{ needs.select.result }}
           PACKAGE_MATRIX: ${{ needs.select.outputs.matrix }}
-          PREPARE_STATUS: ${{ needs.select.result }}
-          VALIDATE_STATUS: ${{ needs.gate.result }}
+          SELECT_COUNT: ${{ needs.select.outputs.count }}
+          APPROVAL_STATUS: ${{ needs.gate.result }}
           RELEASE_STATUS: ${{ needs.release.result }}
-          REQUESTED_PACKAGE: ${{ inputs.package }}
+          ASSETS_STATUS: ${{ needs.package-assets.result }}
           SELECTION_SOURCE: ${{ inputs.selection-source }}
-          VERSION_MODE: ${{ inputs.version-mode }}
-          VERSION_BUMP: ${{ inputs.version-bump }}
           DRY_RUN: ${{ inputs.dry-run }}
-          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
           {
-            echo "# Workspace package release · Summary"
+            echo "# Package assets · Summary"
             echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            printf '| Repository | `%s` |\n' "$GITHUB_REPOSITORY"
-            printf '| Requested packages | `%s` |\n' "$REQUESTED_PACKAGE"
-            printf '| Selection source | `%s` |\n' "$SELECTION_SOURCE"
-            printf '| Version mode | `%s` |\n' "$VERSION_MODE"
-            printf '| Version bump | `%s` |\n' "$VERSION_BUMP"
-            printf '| Dry run | **%s** |\n' "$DRY_RUN"
-            printf '| Draft release | **%s** |\n' "$DRAFT"
-            echo
-            echo "## Job outcomes"
+            if [[ "$DISCOVER_STATUS" == failure || "$SELECTION_STATUS" == failure || "$SELECT_STATUS" == failure || "$APPROVAL_STATUS" == failure || "$RELEASE_STATUS" == failure || "$ASSETS_STATUS" == failure ]]; then
+              echo "**Failed** — review the unsuccessful stages below."
+            elif [[ "$DISCOVER_STATUS" == cancelled || "$SELECTION_STATUS" == cancelled || "$SELECT_STATUS" == cancelled || "$APPROVAL_STATUS" == cancelled || "$RELEASE_STATUS" == cancelled || "$ASSETS_STATUS" == cancelled ]]; then
+              echo "**Cancelled.**"
+            elif [[ "$SELECT_STATUS" == success && "$SELECT_COUNT" == 0 ]]; then
+              echo "**No matching packages.**"
+            elif [[ "$RELEASE_STATUS" == success && "$ASSETS_STATUS" == success && "$DRY_RUN" == true ]]; then
+              echo "**Dry-run completed** — no release or tag mutations requested."
+            elif [[ "$RELEASE_STATUS" == success && "$ASSETS_STATUS" == success ]]; then
+              echo "**Package asset preparation completed.**"
+            else
+              echo "**Incomplete or skipped** — review the stage results below."
+            fi
             echo
             echo "| Stage | Result |"
             echo "| --- | --- |"
             printf '| Discover packages | **%s** |\n' "$DISCOVER_STATUS"
-            printf '| Select packages | **%s** |\n' "$SELECTION_STATUS"
-            printf '| Resolve versions | **%s** |\n' "$SELECT_STATUS"
-            printf '| Prepare manifests | **%s** |\n' "$PREPARE_STATUS"
-            printf '| Build and validate tarballs | **%s** |\n' "$VALIDATE_STATUS"
-            printf '| GitHub package releases | **%s** |\n' "$RELEASE_STATUS"
-            echo
-            echo "## Discovered packages"
-            echo
-            if jq -e '.included | type == "array"' >/dev/null 2>&1 <<< "$DISCOVERED_JSON"; then
-              printf 'Discovered: **%s**\n\n' "$(jq '.included | length' <<< "$DISCOVERED_JSON")"
-            else
-              echo "Discovery did not return a package inventory."
+            if [[ "$SELECTION_SOURCE" == manual ]]; then
+              printf '| Select requested packages | **%s** |\n' "$SELECTION_STATUS"
             fi
+            printf '| Resolve package selection | **%s** |\n' "$SELECT_STATUS"
+            printf '| Approve preparation | **%s** |\n' "$APPROVAL_STATUS"
+            printf '| Prepare GitHub drafts and tags | **%s** |\n' "$RELEASE_STATUS"
+            printf '| Build and attach canonical assets | **%s** |\n' "$ASSETS_STATUS"
             echo
-            echo "## Selected packages and versions"
-            echo
-            if jq -e '.include | type == "array"' >/dev/null 2>&1 <<< "$PACKAGE_MATRIX"; then
-              printf 'Selected: **%s**\n\n' "$(jq '.include | length' <<< "$PACKAGE_MATRIX")"
-              echo "| Package | Directory | Release version | Expected Git tag |"
-              echo "| --- | --- | --- | --- |"
-              jq -r '.include[] | "| `" + .name + "` | `" + .directory + "` | `" + .version + "` | `" + .name + "@" + .version + "` |"' <<< "$PACKAGE_MATRIX"
-            else
-              echo "Selection or version resolution did not complete."
+            if jq -e '.include | type == "array" and length > 0' >/dev/null 2>&1 <<< "$PACKAGE_MATRIX"; then
+              echo "## Selected packages"
+              echo
+              echo "| Package | Version |"
+              echo "| --- | --- |"
+              jq -r '.include[] | "| " + .name + " | " + .version + " |"' <<< "$PACKAGE_MATRIX"
             fi
-            echo
-            echo "## Individual package release jobs"
-            echo
-            echo "| Job | Result |"
-            echo "| --- | --- |"
-            if jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name | contains("GitHub package release") and endswith("job: Release")) | [.name, (.conclusion // .status)] | @tsv' 2>/dev/null)"; then
-              if [ -n "$jobs" ]; then
-                while IFS="$(printf '\t')" read -r job outcome; do
-                  printf '| %s | **%s** |\n' "$job" "$outcome"
-                done <<< "$jobs"
-              else
-                echo "| No per-package release jobs ran | skipped |"
-              fi
-            else
-              echo "| Package-level details | Unable to retrieve job results; see the Actions job list |"
-            fi
-            echo
-            echo "## Overall result"
-            echo
-            if [[ "$DISCOVER_STATUS" == failure || "$SELECTION_STATUS" == failure || "$SELECT_STATUS" == failure || "$PREPARE_STATUS" == failure || "$VALIDATE_STATUS" == failure || "$RELEASE_STATUS" == failure ]]; then
-              echo "**Failed** — see unsuccessful jobs above; dry-run mode does not imply success."
-            elif [[ "$SELECT_STATUS" == success && "$SELECTION_SOURCE" == drafts && "$RELEASE_STATUS" == skipped ]]; then
-              echo '**No matching package drafts to release.**'
-            elif [[ "$RELEASE_STATUS" == success && "$DRY_RUN" == true ]]; then
-              echo "**Dry-run completed** — no release or tag mutations requested."
-            elif [[ "$RELEASE_STATUS" == success ]]; then
-              echo "**Release workflow completed.**"
-            else
-              echo "**Incomplete or skipped** — review the job outcomes above."
-            fi
-            echo
-            echo "_Per-package release details and immutable-tag warnings remain available in the individual job summaries._"
           } >> "$GITHUB_STEP_SUMMARY"
