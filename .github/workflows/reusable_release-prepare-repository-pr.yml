@@ -18,6 +18,10 @@ on:
         description: Exact stable repository version with reviewed changelog section
         type: string
         default: ""
+      create-pr-without-version-changes:
+        description: Open an editable review PR even when root version is unchanged
+        type: boolean
+        default: false
       dry-run:
         description: Preview without opening a PR
         type: boolean
@@ -74,4 +78,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
+          FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
         run: node .release-tools/packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts

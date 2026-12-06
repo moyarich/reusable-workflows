@@ -8,6 +8,7 @@ const result = openRepositoryPreparationPr(
     repository: process.env.GITHUB_REPOSITORY || "",
     runId: process.env.GITHUB_RUN_ID || "",
     version: process.env.VERSION || "",
+    forcePr: process.env.FORCE_PR === "true",
   },
   runPreparationCommand,
 );
