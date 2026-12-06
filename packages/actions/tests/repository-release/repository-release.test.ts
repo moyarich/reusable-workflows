@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
@@ -11,7 +11,7 @@ const read = (name: string) =>
   );
 const shared = read("reusable_release.yml");
 const repository = read("rw_release-repository.yml");
-const preparation = read("rw_release-prepare-files-pr.yml");
+const preparation = read("rw_release-prepare-pr.yml");
 const steps = shared.jobs.release.steps;
 const step = (name: string) =>
   steps.find((s: { name?: string }) => s.name === name);
@@ -46,6 +46,19 @@ describe("repository release workflow contract", () => {
   });
 
   it("routes repository preparation without invoking the npm package planner", () => {
+    expect(preparation.name).toBe("Release / Prepare PR");
+    for (const obsolete of [
+      "rw_release-prepare-files-pr.yml",
+      "rw_release-prepare-repository-pr.yml",
+    ]) {
+      expect(
+        existsSync(new URL("../../../../.github/workflows/" + obsolete, import.meta.url)),
+      ).toBe(false);
+    }
+    expect(preparation.on.workflow_dispatch.inputs["target-scope"].options).toEqual([
+      "package",
+      "repository",
+    ]);
     expect(preparation.jobs.prepare.if).toContain(
       "inputs.target-scope == 'package'",
     );
