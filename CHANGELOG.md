@@ -6,8 +6,6 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## [0.2.3]
 
-Changes since the repository release [v0.2.2](https://github.com/moyarich/reusable-workflows/releases/tag/v0.2.2), published October 13, 2026. Workspace Tools npm package changes are tracked separately in [its changelog](packages/workspace-tools/CHANGELOG.md).
-
 ### Upgrade notes
 
 - **Reusable workflow filenames** — Update callers to the current `reusable_*` workflow names and synchronize caller templates from [reusable-workflows-callers](https://github.com/moyarich/reusable-workflows-callers). Replace legacy preparation callers with `release-prepare-pr.yml`. Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points; review existing pinned references before upgrading.
