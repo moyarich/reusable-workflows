@@ -16,6 +16,11 @@ Changes since the repository release [v0.2.2](https://github.com/moyarich/reusab
 
 ### Release preparation and review
 
+- **First-class repository release targets** — Version the private root manifest and root lockfile independently of workspace packages. Repository scope produces a GitHub Release and conventional source tag without publishing an npm package; target scope, artifact type and publication destination remain distinct.
+- **Unified preparation workflow** — Use `Release / Prepare PR` (`rw_release-prepare-pr.yml` locally, `release-prepare-pr.yml` in distributed callers) for package and repository targets. Select stable automatic, bump, manifest or exact version modes for repository releases. The redundant repository-only and files-preparation dispatch workflows have been retired.
+- **Repository review without a version bump** — Open an editable review PR even when the root version is unchanged using `create-pr-without-version-changes`. The distributed caller defaults this option to true. Review-only repository PRs contain an informational `.github/release-review.md` marker; preparation never publishes a release.
+- **Approved repository publication** — Reconcile the repository draft after merging a recognized repository preparation PR. Publish separately through `Release / Repository`, with exact main revision verification, reviewed root changelog, release environment approval, generated Actions checks and immutable tag protection.
+
 - **Editable release preparation PRs** — Preview package versions, internal dependency updates and release manifests before publication. Open reviewable PRs, including explicit review-only requests when the prepared version is already in the manifest. The preparation workflow never publishes packages.
 - **Shared release planning** — Stable automatic and bump modes use the internal Changesets planner; exact, package-json and prerelease requests use the native resolver. Supply verified publication state and approved targets where needed.
 - **Optional changelog generation** — Prepare notes from reviewed entries, existing drafts, package-scoped history and dependency changes. Choose file, Markdown or JSON output; preview generated notes without editing changelog files.
@@ -48,7 +53,7 @@ Changes since the repository release [v0.2.2](https://github.com/moyarich/reusab
 
 - **Discoverable release and publish choices** — Synchronize publishable workspace package options in manual release, draft and publish workflows. Retain `all`, remove obsolete choices and leave unchanged selectors untouched.
 - **Authorized workflow updates** — Support caller-mapped `workflow-token` secrets when updating workflow files, independently of the caller's secret naming convention.
-- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and avoid oversized diff buffers.
+- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and avoid oversized diff buffers. Retire `release-create-pr.yml`, `release-prepare-files-pr.yml` and `release-prepare-repository-pr.yml` only when their unified replacement is selected for synchronization.
 - **Synchronization visibility** — Report discovered packages, targeted workflows, destination status and resulting commits in Actions summaries. Support manual and repository-triggered synchronization.
 - **Caller parity** — Keep local repository workflow entry points aligned with distributed caller templates, including opt-in cross-platform npm validation.
 
