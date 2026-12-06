@@ -6,17 +6,17 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## [0.2.3]
 
-Changes since the repository release [v0.2.2](https://github.com/moyarich/reusable-workflows/releases/tag/v0.2.2), published October 13, 2026. Workspace Tools npm package changes are tracked separately in [its changelog](packages/workspace-tools/CHANGELOG.md).
-
 ### Upgrade notes
 
-- **Reusable workflow filenames** — Update callers to the current `reusable_*` workflow names and synchronize caller templates from [reusable-workflows-callers](https://github.com/moyarich/reusable-workflows-callers). Release preparation, selection, recovery, publishing and CI now use consistently named reusable entry points; review existing pinned references before upgrading.
+- **Reusable workflow filenames** — Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points;
 - **Workspace Tools distribution** — The repository now contains the independently versioned `@moyarich/workspace-tools` npm workspace. Workflows can resolve tools from a registry, the current checkout or a version-matched upstream checkout. Standalone Actions use bundled runtime entry points rather than requiring the npm executable at runtime.
 - **Registry configuration** — Shared package, VS Code and browser registry defaults live under `.github/reusable-configurations/`. Use the appropriate caller configuration and map registry credentials through the supported workflow secrets rather than assuming one registry or token fits every destination.
 
 ### Release preparation and review
 
-- **Editable release preparation PRs** — Preview package versions, internal dependency updates and release manifests before publication. Open reviewable PRs, including explicit review-only requests when the prepared version is already in the manifest. The preparation workflow never publishes packages.
+- **Release target selection** — Prepare package releases or repository releases through a single distributed `release-prepare-pr.yml` caller. Repository targets use a conventional source tag and GitHub Release without npm publication; package targets select their artifact type and configured publication destinations independently.
+- **Editable release preparation PRs** — Preview version changes, internal dependency updates and release manifests before publication. Use `create-pr-without-version-changes` for editable review PRs even when the selected version is unchanged, in either target scope. Distributed callers enable this by default; dry-run mode remains available. Preparation never publishes a release.
+- **Repository preparation portability** — Use the upstream reusable repository preparation workflow to select stable automatic, bump, manifest or exact versions independently of workspace package versions. Release tooling is checked out from the called workflow revision, rather than requiring consumers to maintain their own copy.
 - **Shared release planning** — Stable automatic and bump modes use the internal Changesets planner; exact, package-json and prerelease requests use the native resolver. Supply verified publication state and approved targets where needed.
 - **Optional changelog generation** — Prepare notes from reviewed entries, existing drafts, package-scoped history and dependency changes. Choose file, Markdown or JSON output; preview generated notes without editing changelog files.
 - **Approved release routing** — Recognize merged release preparation PRs on the target branch or explicitly replay a merged PR by number. Verify the approved package selection and merge revision before drafting from the reviewed versioned changelog.
@@ -28,7 +28,6 @@ Changes since the repository release [v0.2.2](https://github.com/moyarich/reusab
 - **Separate packaging, publication and finalization** — Prepare canonical release assets from the selected version, publish to configured registries, and finalize the staged GitHub Release only when the required publication checks succeed. Keep draft releases from advancing major compatibility tags.
 - **Release verification and visibility** — Report release identity, selected packages, registry verification progress, required versus optional destinations, and skipped or blocked outcomes in workflow summaries. Preserve a staged draft while required publication remains pending.
 - **Concurrent drafting safeguards** — Skip superseded automatic draft writes when the target branch advances; approved and explicit requests continue to fail on revision mismatch. Report expected and actual revisions and reject unexpected changes to existing release identity or curated notes.
-- **Post-repair draft refresh** — After an automated distribution repair changes `main`, explicitly dispatch repository and workspace draft refreshes with writes enabled and verify the dispatched run IDs and repaired commit. Unchanged distributions do not trigger refreshes.
 
 ### Publishing and registries
 
@@ -48,9 +47,8 @@ Changes since the repository release [v0.2.2](https://github.com/moyarich/reusab
 
 - **Discoverable release and publish choices** — Synchronize publishable workspace package options in manual release, draft and publish workflows. Retain `all`, remove obsolete choices and leave unchanged selectors untouched.
 - **Authorized workflow updates** — Support caller-mapped `workflow-token` secrets when updating workflow files, independently of the caller's secret naming convention.
-- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and avoid oversized diff buffers.
+- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and handle large synchronization changes. Retire `release-create-pr.yml`, `release-prepare-files-pr.yml` and `release-prepare-repository-pr.yml` only when their unified replacement is selected for synchronization.
 - **Synchronization visibility** — Report discovered packages, targeted workflows, destination status and resulting commits in Actions summaries. Support manual and repository-triggered synchronization.
-- **Caller parity** — Keep local repository workflow entry points aligned with distributed caller templates, including opt-in cross-platform npm validation.
 
 ### CI and package quality
 
@@ -60,12 +58,11 @@ Changes since the repository release [v0.2.2](https://github.com/moyarich/reusab
 - **Reliable CI repairs** — Retry lockfile and Prettier updates after concurrent pushes, avoid dirty checkout failures, and support guarded atomic security-only dependency repairs.
 - **Current GitHub Actions tooling** — Update official Actions and Node.js compatibility, validate workflows with Actionlint, and fall back to a Go build if the pinned Actionlint download encounters a server error.
 
-### Standalone Actions and distribution
+### Standalone Actions and runtime compatibility
 
-- **Independent distribution builds** — Build Workspace Tools separately from the private Actions consumer; generate standalone action entry points and release helpers from shared implementation modules without duplicating release management logic.
+- **Self-contained standalone Actions** — Use bundled runtime entry points without installing a separate Workspace Tools CLI in consumer jobs.
 - **Version-matched runtime resolution** — Resolve bundled action code and shared schemas from the reusable workflow revision, keeping consumer checkout and runtime source separate.
 - **Verified workflow dispatch** — Dispatch required workflows with explicit inputs and verify the returned run ID, branch, commit and successful conclusion rather than inferring which run belongs to a request.
-- **Distribution self-healing** — Rebuild generated Actions output from an empty distribution directory, verify entry points, and repair changed output separately from authored source.
 
 ## [0.2.2] - 2026-10-13
 
