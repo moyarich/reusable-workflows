@@ -42,6 +42,10 @@ on:
         type: boolean
   workflow_call:
     inputs:
+      target-scope:
+        description: Explicit repository or package scope; empty preserves legacy inference
+        type: string
+        default: ""
       show-input-summary:
         description: Report effective reusable workflow inputs; set false when the caller already reports them
         required: false
@@ -206,6 +210,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      TARGET_SCOPE: ${{ inputs.target-scope }}
       TARGET_BRANCH: ${{ inputs.target-branch }}
       TARGET_PATH: ${{ inputs.package-directory }}
       INCLUDE_PATHS: ${{ inputs.include-paths }}
@@ -429,7 +434,7 @@ jobs:
         run: |
           set -euo pipefail
           enabled=false
-          if [[ -n "$PERSISTENT_VERSION" ]]; then
+          if [[ "$TARGET_SCOPE" == repository || -n "$PERSISTENT_VERSION" ]]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
