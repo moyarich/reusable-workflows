@@ -4,7 +4,7 @@ CLI utilities for npm workspaces: package discovery, dependency checks, lockfile
 
 ## Requirements
 
-Node.js 24+ and npm 11+.
+Node.js 22+ and npm 11+.
 
 ## Install
 
