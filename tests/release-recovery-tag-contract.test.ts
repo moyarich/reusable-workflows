@@ -36,3 +36,32 @@ describe("release recovery tag contract", () => {
     });
   }
 });
+
+describe("release cleanup verification contract", () => {
+  const source = readFileSync(
+    new URL(
+      "../.github/workflows/reusable_release-delete-tag.yml",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+
+  it("requires confirmed absence before deletion and after cleanup", () => {
+    const resolve = source
+      .split("- name: Resolve release and tag")[1]!
+      .split("- name: Delete release and tag")[0]!;
+    const verify = source
+      .split("- name: Verify cleanup")[1]!
+      .split("- name: Summary")[0]!;
+    for (const step of [resolve, verify]) {
+      expect(step).toContain("HTTP 404");
+      expect(step).toContain('2>"$REF_ERROR"');
+      expect(step).toContain("state is unknown");
+      expect(step).toContain("exit 1");
+    }
+    expect(resolve).toContain("jq -er");
+    expect(source).toContain(
+      "deleted: ${{ steps.verify.outputs.deleted || 'false' }}",
+    );
+  });
+});
