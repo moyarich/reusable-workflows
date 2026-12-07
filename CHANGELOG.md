@@ -28,6 +28,7 @@
 ### Fixed
 
 - **Release drafts** — Preserve curated notes and existing assets, skip superseded automatic draft updates and refresh drafts after distribution repairs.
+- **Automatic draft selection** — Prefer published releases over staged duplicates and reject conflicting release identities or ambiguous staged baselines before preparing another release.
 - **Reliable release validation** — Retry temporary GitHub API read failures during draft previews, revalidation and release updates, without retrying writes. Report GitHub CLI and Node.js release lookup failures separately, and block release changes when the release identity cannot be verified.
 - **Package asset preparation** — Prepare assets after draft selection and verify existing tagged source when resuming interrupted releases.
 - **Publication checks** — Build workspace dependencies before packaging, recognize already published versions and keep staged releases pending until required registry checks succeed.
