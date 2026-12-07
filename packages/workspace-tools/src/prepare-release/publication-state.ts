@@ -20,17 +20,18 @@ export type RegistryCommand = (
 // Registry/network/authentication failures are never treated as first releases.
 /** An unsuccessful registry query; it never establishes publication state. */
 export class PublicationLookupError extends Error {
-  constructor(
-    public readonly packageName: string,
-    public readonly notFound: boolean,
-    cause: unknown,
-  ) {
+  readonly packageName: string;
+  readonly notFound: boolean;
+
+  constructor(packageName: string, notFound: boolean, cause: unknown) {
     super(
       "Unable to verify publication state for " +
         packageName +
         "; check registry access or supply verified --changesets-state",
       { cause },
     );
+    this.packageName = packageName;
+    this.notFound = notFound;
   }
 }
 
