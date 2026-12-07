@@ -4,13 +4,17 @@ CLI utilities for npm workspaces: package discovery, dependency checks, lockfile
 
 ## Requirements
 
-Node.js 22+ and npm 11+.
+Node.js 24.11.0+ and npm 11+.
 
 ## Install
 
 ```sh
 npm install --save-dev @moyarich/workspace-tools
 ```
+
+## Upgrading to 0.3.0
+
+Workspace Tools is independently versioned from reusable GitHub workflows. Workflow consumers do not need to install the CLI separately when using workflows that manage tooling setup. For direct CLI consumers, discovery JSON output now returns an object with `included`, `filtered` and `total`; migrate scripts that previously consumed a bare array to `.included`. See the [changelog](./CHANGELOG.md) for other upgrade notes.
 
 ## Combined automation CLI
 
@@ -42,6 +46,9 @@ No Actions package or root distribution is required for the package build. GitHu
 | `sim-version-resolver`       | Preview semantic version changes                    |
 | `workspace-publish`          | Validate and publish package artifacts              |
 | `issue-dependency-tree`      | Inspect GitHub issue dependencies                   |
+| `workspace-approved-release` | Validate an approved release plan                   |
+| `workspace-check-jsdoc`      | Audit TypeScript documentation coverage             |
+| `workspace-tools`            | Run combined automation commands                    |
 
 Run any tool with `npm exec` or consult its `--help` output:
 
