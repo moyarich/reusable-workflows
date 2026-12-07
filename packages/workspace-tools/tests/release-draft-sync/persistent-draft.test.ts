@@ -84,6 +84,22 @@ describe("persistent draft selection", () => {
     ).toThrow("Ambiguous staged baseline");
   });
 
+  it("rejects a scoped draft claim even if publication metadata names another scope", () => {
+    expect(() =>
+      selectPersistentDraft(
+        [
+          {
+            ...staged,
+            body:
+              staged.body +
+              "\n<!-- release-draft-sync:v2\ntag=other@1.3.0\n-->",
+          },
+        ],
+        { ...options, prefix: "other@" },
+      ),
+    ).toThrow("Conflicting release identity");
+  });
+
   it("fails closed on a changed baseline or conflicting identity", () => {
     expect(() =>
       selectPersistentDraft([staged], {
