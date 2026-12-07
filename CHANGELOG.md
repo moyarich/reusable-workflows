@@ -1,7 +1,5 @@
 # Changelog
 
-User-facing changes to the reusable workflows and standalone GitHub Actions published by this repository are documented here.
-
 ## Unreleased
 
 ### Changed — upgrade notes
