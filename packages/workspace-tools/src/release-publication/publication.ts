@@ -144,6 +144,8 @@ export function validatePublication(
       throw Error("Invalid publication registry configuration");
     aliases.add(t.alias);
   }
+  if (!info.targets.some((target) => target.required !== false))
+    throw Error("Publication metadata requires at least one required registry");
   return info;
 }
 /**

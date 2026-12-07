@@ -56,6 +56,7 @@ function validatePublication(info, release) {
 		].includes(t.tokenSource ?? "") || (t.query?.type ?? "npm") !== "npm" || t.tokenSource === "github-token" && url.origin !== "https://npm.pkg.github.com" || t.tokenSource === "npm-token" && url.origin !== "https://registry.npmjs.org") || type === "vscode" && !["openvsx", "marketplace"].includes(t.query?.type ?? "") || type === "browser" && !["chrome", "firefox"].includes(t.query?.type ?? "")) throw Error("Invalid publication registry configuration");
 		aliases.add(t.alias);
 	}
+	if (!info.targets.some((target) => target.required !== false)) throw Error("Publication metadata requires at least one required registry");
 	return info;
 }
 /**

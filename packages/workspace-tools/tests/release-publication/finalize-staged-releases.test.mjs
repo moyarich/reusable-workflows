@@ -435,3 +435,30 @@ test("npm finalization rejects availability without archive checksum evidence", 
     ).rejects.toThrow("Published artifact differs or checksum unavailable");
   }
 });
+
+test("all-optional publication metadata cannot authorize finalization", async () => {
+  const optional = {
+    ...info,
+    targets: info.targets.map((target) => ({ ...target, required: false })),
+  };
+  const draft = { ...release, body: writePublication("Notes", optional) };
+  const api = {
+    listReleases: async () => [draft],
+    commit: async () => {
+      throw Error("Invalid policy must not reach tag verification");
+    },
+    publish: async () => {
+      throw Error("Invalid policy must never publish");
+    },
+  };
+  for (const dryRun of [true, false]) {
+    await expect(
+      finalizeRelease(draft, api, async () => false, dryRun),
+    ).rejects.toThrow(
+      "Publication metadata requires at least one required registry",
+    );
+  }
+  await expect(recordPendingPublication(draft, optional, api)).rejects.toThrow(
+    "Publication metadata requires at least one required registry",
+  );
+});
