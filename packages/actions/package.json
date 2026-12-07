@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git",
-    "@moyarich/workspace-tools": "0.3.0"
+    "@moyarich/workspace-tools": "file:../workspace-tools"
   },
   "devDependencies": {
     "vite": "^8.3.4"
