@@ -84,7 +84,10 @@ function discoverWorkspacePackages(): DiscoveredPackage[] {
   const root = process.cwd();
   const patterns = declaredWorkspacePatterns(root) ?? [];
   return trackedWorkspaceManifestFiles(root, patterns).map((file) => {
-    const directory = path.relative(root, path.dirname(file)).split(path.sep).join("/");
+    const directory = path
+      .relative(root, path.dirname(file))
+      .split(path.sep)
+      .join("/");
     return packageFromManifest(
       directory,
       readManifest(file),
