@@ -83,9 +83,14 @@ if (!supportsChangesets && values.changesetsState)
 const outputNotes = values.changelogOutput !== "file";
 if (
   values.draftScope &&
-  (!supportsChangesets || values.write || values.package === "all" ||
-    values.changesetsState || values.report || values.changelog ||
-    values.changelogFromGit || outputNotes)
+  (!supportsChangesets ||
+    values.write ||
+    values.package === "all" ||
+    values.changesetsState ||
+    values.report ||
+    values.changelog ||
+    values.changelogFromGit ||
+    outputNotes)
 )
   throw new Error("Draft scope requires a single read-only automatic plan");
 const generatedChangelogs = [];
