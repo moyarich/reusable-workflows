@@ -321,9 +321,23 @@ jobs:
             echo "effective-version=$EFFECTIVE_VERSION"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Determine whether automatic draft selection is needed
+        id: automatic-planner
+        env:
+          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          STATE: ${{ inputs.changesets-state }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          enabled=false
+          if [[ "$MODE" == auto && -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && -z "$STATE" ]]; then
+            enabled=true
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
       - name: Checkout automatic draft planner
         id: automatic-planner-checkout
-        if: ${{ (steps.typed.outputs.version-mode || inputs.version-mode || 'auto') == 'auto' && inputs.changesets-state == '' }}
+        if: steps.automatic-planner.outputs.enabled == 'true'
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
@@ -341,16 +355,12 @@ jobs:
 
       - name: Preserve existing automatic draft identity
         id: persistent
+        if: steps.automatic-planner.outputs.enabled == 'true'
         env:
-          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
-          STATE: ${{ inputs.changesets-state }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$MODE" != auto || -n "$INPUT_VERSION" || -n "$RELEASE_TAG_INPUT" || -n "$STATE" ]]; then
-            exit 0
-          fi
           RELEASES_FILE="$RUNNER_TEMP/persistent-draft-releases.json"
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
