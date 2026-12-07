@@ -433,6 +433,9 @@ jobs:
             selector=.
           fi
           args=()
+          if [[ -z "$STATE" ]]; then
+            args+=(--draft-scope)
+          fi
           if [[ -n "$STATE" ]]; then
             printf '%s\n' "$STATE" > "$plan/state.json"
             args+=(--changesets-state "$plan/state.json")
