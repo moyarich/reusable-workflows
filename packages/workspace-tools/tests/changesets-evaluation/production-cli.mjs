@@ -470,11 +470,24 @@ try {
   const provisional = JSON.parse(provisionalRun(provisionalArgs));
   assert.equal(provisional.packages[0].version, "0.3.2");
   assert.deepEqual(provisional.changedFiles, []);
-  assert.equal(JSON.parse(readFileSync(firstManifest, "utf8")).version, "0.0.0");
-  assert.throws(() => provisionalRun(provisionalArgs.filter((arg) => arg !== "--draft-scope")), /Unable to verify publication state/);
-  assert.throws(() => provisionalRun([...provisionalArgs, "--write"]), /Draft scope requires/);
+  assert.equal(
+    JSON.parse(readFileSync(firstManifest, "utf8")).version,
+    "0.0.0",
+  );
+  assert.throws(
+    () =>
+      provisionalRun(provisionalArgs.filter((arg) => arg !== "--draft-scope")),
+    /Unable to verify publication state/,
+  );
+  assert.throws(
+    () => provisionalRun([...provisionalArgs, "--write"]),
+    /Draft scope requires/,
+  );
   git("tag", "@fixture/first@0.1.0");
-  assert.throws(() => provisionalRun(provisionalArgs), /Unable to verify publication state/);
+  assert.throws(
+    () => provisionalRun(provisionalArgs),
+    /Unable to verify publication state/,
+  );
   git("tag", "-d", "@fixture/first@0.1.0");
 
   write(state, {
