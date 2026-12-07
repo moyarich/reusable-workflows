@@ -37,8 +37,8 @@ This example calls the reusable Actionlint workflow on pushes and pull requests.
 
 Choose how your repository receives workflow updates:
 
-- `@v0` — Follow compatible updates within the v0 release series.
-- `@v0.2.2` — Pin to a specific published release; use `@v0.2.3` once that release is published.
+- `@v0` — Follow the moving v0 release alias. Review the changelog before adopting updates, since pre-1.0 releases may change interfaces.
+- `@v0.2.2` — Pin to a specific published repository release.
 - `@<commit-sha>` — Pin to an immutable commit for maximum reproducibility.
 
 Only `reusable_*` workflow files are supported cross-repository workflow entry points. The caller supplies required inputs, secrets and permissions. Use `@main` only to test unreleased changes.
@@ -57,6 +57,24 @@ Use the distributed `release-prepare-pr.yml` caller from [reusable-workflows-cal
 
 Configure publication destinations and credentials using the supported caller inputs and secrets. Dependency installation settings are separate from publication registry settings. See the [release preparation guide](docs/release-preparation.md) and [workflow reference](docs/03-reference/01-workflows/page.mdx).
 
+## Choose a workflow
+
+Use the distributed caller templates for ready-to-run workflows, or call a reusable workflow directly from your own jobs.
+
+| Goal | Reusable workflow |
+| --- | --- |
+| Validate GitHub Actions | [Actionlint](.github/workflows/reusable_actionlint.yml) |
+| Check npm package contents | [npm package lint](.github/workflows/reusable_ci_npm-package-lint.yml) |
+| Test packages on Linux, Windows and macOS | [Cross-platform npm CI](.github/workflows/reusable_ci_npm-cross-platform.yml) |
+| Run browser or component checks | [Playwright](.github/workflows/reusable_ci_playwright.yml) / [Storybook](.github/workflows/reusable_ci_storybook.yml) |
+| Deploy a static site | [GitHub Pages](.github/workflows/reusable_github-pages.yml) |
+| Discover workspace packages | [Package discovery](.github/workflows/reusable_discover-packages.yml) |
+| Publish npm packages | [Single package](.github/workflows/reusable_npm-publish.yml) / [Workspace publishing](.github/workflows/reusable_bulk-npm-publish.yml) |
+| Publish extensions | [VS Code](.github/workflows/reusable_vscode-publish.yml) / [Browser extensions](.github/workflows/reusable_browser-extension-publish.yml) |
+| Recover original release assets | [Asset backfill](.github/workflows/reusable_release-backfill-assets.yml) |
+
+For package discovery, use the `matrix` output for downstream matrix jobs. The `packages` output is a structured report containing `included`, `filtered` and `total`.
+
 ## Documentation
 
 **[Explore the documentation](https://moyarich.github.io/reusable-workflows/)**
@@ -67,7 +85,7 @@ Configure publication destinations and credentials using the supported caller in
 | [Available Workflows](docs/02-workflows/page.mdx)             | Discover workflows by purpose and capability.                             |
 | [Workflow Reference](docs/03-reference/01-workflows/page.mdx) | Explore supported inputs, secrets, permissions, and outputs.              |
 | [Examples](examples/)                                         | Browse practical, copyable workflow configurations.                       |
-| [Release Preparation](docs/release-preparation.md)            | Prepare workspace release PRs using native or opt-in Changesets planning. |
+| [Release Preparation](docs/release-preparation.md)            | Prepare repository and package release review PRs. |
 | [Release Drafter](docs/release-drafter-dispatch/page.mdx)     | Configure release drafting and synchronization.                           |
 | [CI Self-Healing](examples/ci-self-heal/page.mdx)             | Explore automated CI recovery and safeguards.                             |
 
@@ -88,20 +106,3 @@ The repository release version (`v0.x.y`) controls reusable workflow references 
 The independently versioned [`@moyarich/workspace-tools`](packages/workspace-tools/) CLI provides workspace discovery, package validation and release tooling. See its [changelog](packages/workspace-tools/CHANGELOG.md) for package-specific changes. Standalone GitHub Actions use bundled runtime entry points and do not require consumers to install the CLI separately.
 
 For contributor guidance, local builds and advanced repository configuration, see the [Maintainer Documentation](docs/04-development/04-maintainer-and-advanced-workflows/page.mdx).
-
-<details>
-<summary>Local development and build commands</summary>
-
-The npm workspace includes `packages/workspace-tools` for `@moyarich/workspace-tools` and `apps/playground`. Action manifests live in `packages/actions/actions/`; root `actions/` is generated. The CLI bundles the Commander-based browser extension publisher into a standalone npm executable.
-
-```bash
-npm run build:cli
-npm run build:package
-node packages/workspace-tools/dist/bin/workspace-tools.mjs --help
-```
-
-GitHub Action bundles are generated by the `@moyarich/vite-github-actions` plugin, maintained in [vite-github-actions](https://github.com/moyarich/vite-github-actions), and output to the existing `actions/dist/*.mjs` paths.
-
-> The Git-sourced Vite plugin is used until its npm registry release is available. Publishing the CLI to npm is a separate release action.
-
-</details>
