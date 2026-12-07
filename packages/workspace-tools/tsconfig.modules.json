@@ -117,6 +117,7 @@
     "src/release-publication/query-publication.ts",
     "src/release-publication/registry-policy.ts",
     "src/release-publication/registry-selection.ts",
+    "src/release-publication/registry-results.ts",
     "src/release-publication/extension-registry-policy.ts",
     "src/release-publication/extension-registry-policy-cli.ts",
     "src/release-publication/release-artifact.ts",
