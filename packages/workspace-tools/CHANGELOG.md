@@ -6,10 +6,6 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
-## [0.2.2]
-
-Changes since [0.2.1](https://github.com/moyarich/workspace-tools/releases/tag/%40moyarich%2Fworkspace-tools%400.2.1), including development in the original Workspace Tools repository and after consolidation into reusable-workflows.
-
 ### Upgrade notes
 
 - **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
