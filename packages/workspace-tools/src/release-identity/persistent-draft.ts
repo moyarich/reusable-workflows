@@ -33,11 +33,17 @@ export function selectPersistentDraft(
   const scoped = releases.flatMap((release) => {
     const info = release.draft ? readPublication(release.body) : null;
     const marker = release.draft ? readDraftTag(release.body ?? "") : undefined;
+    const claims = new Set([release.tag_name, info?.tag, marker]);
+    for (const claim of claims) {
+      if (!claim?.startsWith(prefix)) continue;
+      const claimedVersion = claim.slice(prefix.length);
+      if (/^\d+\.\d+\.\d+/.test(claimedVersion) && semver.valid(claimedVersion))
+        matchesCanonicalTag(release, claim);
+    }
     const tag = info?.tag || marker || release.tag_name;
     if (!tag.startsWith(prefix)) return [];
     const version = tag.slice(prefix.length);
     if (!/^\d+\.\d+\.\d+/.test(version) || !semver.valid(version)) return [];
-    matchesCanonicalTag(release, tag);
     if (
       info &&
       (info.schemaVersion !== 1 ||
