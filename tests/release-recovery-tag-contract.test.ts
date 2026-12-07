@@ -9,6 +9,14 @@ const snapshot = readFileSync(
   "utf8",
 );
 
+const afterState = readFileSync(
+  new URL(
+    "../.github/workflows/reusable_release-recovery-after-state.yml",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
 describe("release recovery tag contract", () => {
   for (const operation of ["reset", "restore"]) {
     it(`${operation} uses manifest names for root and workspace packages`, () => {
@@ -87,13 +95,16 @@ describe("recovery audit snapshots", () => {
       expect(source).toContain(
         "uses: ./.github/workflows/reusable_release-recovery-snapshot.yml",
       );
-      expect(source).toContain("after-state is ambiguous");
       expect(source).toContain(
+        "uses: ./.github/workflows/reusable_release-recovery-after-state.yml",
+      );
+      expect(afterState).toContain("after-state is ambiguous");
+      expect(afterState).toContain(
         "After-state tag response has no valid object SHA",
       );
-      expect(source).toContain("RELEASE_STATUS=unknown");
-      expect(source).toContain("TAG_STATUS=unknown");
-      expect(source.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
+      expect(afterState).toContain("RELEASE_STATUS=unknown");
+      expect(afterState).toContain("TAG_STATUS=unknown");
+      expect(afterState.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
       expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
     });
   }
