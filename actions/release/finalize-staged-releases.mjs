@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-dgwLQQ0m.mjs";
-import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-BKm-g_VH.mjs";
+import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-6vgnloSd.mjs";
 import { t as queryNpmField } from "./npm-registry-COMgYglO.mjs";
-import { n as selectCanonicalRelease } from "./find-canonical-release-Dimzj1Q_.mjs";
+import { n as selectCanonicalRelease } from "./find-canonical-release-B98K-mtL.mjs";
 import { t as loadRegistryPolicy } from "./registry-policy-cli-BXukl_6t.mjs";
 // ../workspace-tools/dist/release-publication/verify-extension-publication.js
 async function verifyExtensionPublication(info, target, options = {}) {

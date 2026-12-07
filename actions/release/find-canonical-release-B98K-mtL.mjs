@@ -1,4 +1,4 @@
-import { t as readPublication } from "./publication-BKm-g_VH.mjs";
+import { t as readPublication } from "./publication-6vgnloSd.mjs";
 // ../workspace-tools/dist/release-publication/release-selection.js
 /**
 * Select the release record that owns a tag before writing release metadata.
