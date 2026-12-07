@@ -180,7 +180,7 @@ jobs:
     with:
       target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
       version-mode: auto
-      # The preview checks out the base branch, which may still contain the legacy CLI.
+      # A declared version ahead of this simulated published baseline must be preserved.
       changesets-state: '{"publishedVersions":{"@moyarich/workspace-tools":"0.2.1"}}'
       package-name: "@moyarich/workspace-tools"
       package-directory: packages/workspace-tools
@@ -197,6 +197,9 @@ jobs:
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
       - name: Verify prepared version and tag
         env:
           VERSION: ${{ needs.shared-planner.outputs.version }}
@@ -206,8 +209,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$VERSION" = "0.2.2"
-          test "$TAG" = "self-test-shared-v0.2.2"
+          declared="$(jq -er '.version' packages/workspace-tools/package.json)"
+          expected="$(printf '%s\n' "$declared" '0.2.2' | sort -V | tail -1)"
+          if [[ "$VERSION" != "$expected" || "$TAG" != "self-test-shared-v$expected" ]]; then
+            echo "::error::Expected version $expected and tag self-test-shared-v$expected; got $VERSION and $TAG."
+            exit 1
+          fi
           test "$ACTION" = "previewed"
           test -z "$URL"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
