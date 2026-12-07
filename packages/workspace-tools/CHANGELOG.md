@@ -6,7 +6,11 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Upgrade notes
+
+- **Workflow compatibility:** Moving shared implementation into Workspace Tools does not by itself require changes to reusable workflow callers. Direct CLI consumers must review the following changes; workflow interface changes are tracked in the repository changelog.
 
 - **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
 - **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
