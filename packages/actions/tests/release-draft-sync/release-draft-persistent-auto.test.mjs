@@ -4,24 +4,18 @@ import {
   writeFileSync,
   mkdtempSync,
   rmSync,
-  cpSync,
-  mkdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 
-const workflow = readFileSync(
+const cli = fileURLToPath(
   new URL(
-    "../../../../.github/workflows/reusable_release-drafter.yml",
+    "../../../workspace-tools/src/release-identity/persistent-draft-cli.ts",
     import.meta.url,
   ),
-  "utf8",
 );
-const script = workflow
-  .split("      - name: Preserve existing automatic draft identity")[1]
-  .split("node --input-type=module <<'NODE'")[1]
-  .split("\n          NODE")[0];
 const release = (version, draft = true, target = "main") => ({
   tag_name: "@example/pkg@" + version,
   draft,
@@ -30,26 +24,6 @@ const release = (version, draft = true, target = "main") => ({
 function select(version, releases) {
   const root = mkdtempSync(join(tmpdir(), "persistent-draft-"));
   try {
-    const runtime = join(
-      root,
-      ".github/reusable-workflows-runtime/actions/release",
-    );
-    mkdirSync(runtime, { recursive: true });
-    cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
-      recursive: true,
-    });
-    const markerDirectory = join(
-      root,
-      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
-    );
-    mkdirSync(markerDirectory, { recursive: true });
-    cpSync(
-      new URL(
-        "../../../workspace-tools/src/release-identity/release-marker.ts",
-        import.meta.url,
-      ),
-      join(markerDirectory, "release-marker.ts"),
-    );
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
     git("init");
@@ -64,7 +38,8 @@ function select(version, releases) {
       "release",
     );
     const commit = git("rev-parse", "HEAD");
-    releases = releases.map((r) => {
+    releases = releases.map((record, index) => {
+      const r = { id: index + 1, ...record };
       if (!r.staged) return r;
       const tag = r.canonicalTag ?? r.tag_name;
       git("tag", tag);
@@ -84,7 +59,7 @@ function select(version, releases) {
     writeFileSync(join(root, "output"), "");
     const result = spawnSync(
       process.execPath,
-      ["--input-type=module", "-e", script],
+      [cli],
       {
         cwd: root,
         encoding: "utf8",
