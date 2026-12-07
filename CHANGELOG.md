@@ -1,66 +1,40 @@
 # Changelog
 
-User-facing changes to the reusable workflows and standalone GitHub Actions published by this repository are documented here.
-
 ## Unreleased
 
-### Upgrade notes
+### Changed — upgrade notes
 
-- **Reusable workflow filenames** — Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points;
-- **Workspace Tools distribution** — The repository now contains the independently versioned `@moyarich/workspace-tools` npm workspace. Workflows can resolve tools from a registry, the current checkout or a version-matched upstream checkout. Standalone Actions use bundled runtime entry points rather than requiring the npm executable at runtime.
-- **Registry configuration** — Shared package, VS Code and browser registry defaults live under `.github/reusable-configurations/`. Use the appropriate caller configuration and map registry credentials through the supported workflow secrets rather than assuming one registry or token fits every destination.
+- **Unified release preparation** — Replace the separate release preparation callers with `release-prepare-pr.yml`, which supports both repository and package releases.
+- **Renamed automatic draft workflows** — Update caller and dispatch references to the separate **Release / Repository Draft Auto** and **Release / Package Draft Auto** workflows.
+- **Package discovery output** — The `packages` output now includes matching packages under `included` and exclusions under `filtered`. The separate `matrix` output remains available for matrix jobs.
+- **Version-matched tooling** — Workflows resolve Workspace Tools from the selected workflow revision by default, without a separate CLI installation. Explicit `workspace-tools-source` overrides remain supported.
 
-### Release preparation and review
+### Added — release management
 
-- **Release target selection** — Prepare package releases or repository releases through a single distributed `release-prepare-pr.yml` caller. Repository targets use a conventional source tag and GitHub Release without npm publication; package targets select their artifact type and configured publication destinations independently.
-- **Editable release preparation PRs** — Preview version changes, internal dependency updates and release manifests before publication. Use `create-pr-without-version-changes` for editable review PRs even when the selected version is unchanged, in either target scope. Distributed callers enable this by default; dry-run mode remains available. Preparation never publishes a release.
-- **Repository preparation portability** — Use the upstream reusable repository preparation workflow to select stable automatic, bump, manifest or exact versions independently of workspace package versions. Release tooling is checked out from the called workflow revision, rather than requiring consumers to maintain their own copy.
-- **Shared release planning** — Stable automatic and bump modes use the internal Changesets planner; exact, package-json and prerelease requests use the native resolver. Supply verified publication state and approved targets where needed.
-- **Optional changelog generation** — Prepare notes from reviewed entries, existing drafts, package-scoped history and dependency changes. Choose file, Markdown or JSON output; preview generated notes without editing changelog files.
-- **Approved release routing** — Recognize merged release preparation PRs on the target branch or explicitly replay a merged PR by number. Verify the approved package selection and merge revision before drafting from the reviewed versioned changelog.
+- **Independent repository releases** — Prepare, draft and release a repository version without publishing its npm packages.
+- **Release review without version changes** — Enable `create-pr-without-version-changes` to review release notes or other changes without another version bump; distributed preparation callers enable this by default.
+- **Configurable release notes** — Package preparation supports `changelog`, `changelog-from-git` and `changelog-output` for reviewed notes, Git-derived notes and fileless Markdown or JSON artifacts.
+- **Draft-based package assets** — **Release / Package Assets** can select existing drafts through `selection-source: drafts` (default), or resolve versions manually. Dry runs validate packaging without creating tags or uploading assets.
+- **Published asset recovery** — `reusable_release-backfill-assets.yml` can recover original npm and extension artifacts using an exact release tag and independently recorded SHA-256 checksum.
 
-### Release drafts and lifecycle
+### Added — publishing and CI
 
-- **Persistent draft reconciliation** — Use Release Drafter v7.11.0 with exact canonical identity checks. Preserve curated draft notes, reconcile newly eligible PRs, recognize versioned and Unreleased changelog sections, and avoid drafting unchanged or test-only packages.
-- **Canonical GitHub Release identity** — Reuse existing releases by canonical tag and release ID even when GitHub exposes an opaque draft identifier. Prefer published releases, reject ambiguous matches, and preserve existing release notes and assets during reconciliation.
-- **Separate packaging, publication and finalization** — Prepare canonical release assets from the selected version, publish to configured registries, and finalize the staged GitHub Release only when the required publication checks succeed. Keep draft releases from advancing major compatibility tags.
-- **Release verification and visibility** — Report release identity, selected packages, registry verification progress, required versus optional destinations, and skipped or blocked outcomes in workflow summaries. Preserve a staged draft while required publication remains pending.
-- **Concurrent drafting safeguards** — Skip superseded automatic draft writes when the target branch advances; approved and explicit requests continue to fail on revision mismatch. Report expected and actual revisions and reject unexpected changes to existing release identity or curated notes.
+- **Registry-based publishing** — Configure npm, VS Code Marketplace, Open VSX, Chrome Web Store and Firefox Add-ons destinations, including required and optional registries and supported `token-source` credentials.
+- **Cross-platform package validation** — Opt into `reusable_ci_npm-cross-platform.yml` with configurable `runners-json` and `node-versions-json` to test installable npm tarballs across Linux, Windows and macOS.
+- **Standalone project support** — Package and browser validation supports projects without workspace-specific scripts.
+- **Flexible package discovery** — Public package candidates no longer require explicit `publishConfig` by default; use `require-publish-config: true` to retain that filter.
+- **Caller synchronization** — Manual release and publish selectors stay synchronized with eligible packages. Caller-mapped `workflow-token` secrets support authorized workflow updates.
 
-### Publishing and registries
+### Fixed
 
-- **Unified npm publishing** — Use the registry matrix as the single publishing path, with dry-run identity validation, dependency-ordered workspace publication, isolated per-package archives and registry-specific results.
-- **Config-driven registry credentials** — Resolve npm and VS Code registry authentication through configured `token-source` values, including GitHub-provided tokens and caller secrets. Keep publication registry routing separate from dependency installation defaults.
-- **Registry-aware npm publication** — Support npm staging, recognize already published versions without attempting duplicate publication, and verify archive identity before reporting success. Build workspace dependencies before canonical packaging.
-- **VS Code extensions** — Consolidate Marketplace and Open VSX publishing through configured registry destinations and attach verified VSIX artifacts to canonical release drafts.
-- **Browser extensions** — Configure Chrome Web Store and Firefox Add-ons destinations with enabled and required policies, validate extension identity, and use an approval environment for non-preview store submissions.
-
-### Release recovery
-
-- **Published asset backfill** — Recover original npm, VS Code or browser archives from supported retained artifacts or registries using the exact release tag and independently recorded SHA-256 digest. Require approval for actual attachment and preserve existing matching assets.
-- **Safer reset and restore** — Support explicit legacy tags and canonical package-name tags, isolate registry probes, and report artifact equivalence diagnostics. Historical recovery can use current verification tooling while checking the original tagged package content.
-- **Publication protections** — Preserve finalized or immutable releases and reject mismatched canonical archives instead of silently replacing published content.
-
-### Workflow synchronization and caller integration
-
-- **Discoverable release and publish choices** — Synchronize publishable workspace package options in manual release, draft and publish workflows. Retain `all`, remove obsolete choices and leave unchanged selectors untouched.
-- **Authorized workflow updates** — Support caller-mapped `workflow-token` secrets when updating workflow files, independently of the caller's secret naming convention.
-- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and handle large synchronization changes. Retire `release-create-pr.yml`, `release-prepare-files-pr.yml` and `release-prepare-repository-pr.yml` only when their unified replacement is selected for synchronization.
-- **Synchronization visibility** — Report discovered packages, targeted workflows, destination status and resulting commits in Actions summaries. Support manual and repository-triggered synchronization.
-
-### CI and package quality
-
-- **Cross-platform npm validation** — Opt in to `reusable_ci_npm-cross-platform.yml` to validate package tarballs on configurable runner and Node.js matrices. Defaults cover Linux x64 and ARM, Windows, and macOS ARM and Intel with Node.js 24.
-- **Installable package checks** — Validate isolated tarball installation, executable syntax, modern Node.js exports including subpath and wildcard exports, CLI-only packages and browser-only packages. Support standalone projects without workspace scripts.
-- **Browser and documentation checks** — Discover Playwright configurations, run optional playground navigation tests, and provide reusable Storybook validation.
-- **Reliable CI repairs** — Retry lockfile and Prettier updates after concurrent pushes, avoid dirty checkout failures, and support guarded atomic security-only dependency repairs.
-- **Current GitHub Actions tooling** — Update official Actions and Node.js compatibility, validate workflows with Actionlint, and fall back to a Go build if the pinned Actionlint download encounters a server error.
-
-### Standalone Actions and runtime compatibility
-
-- **Self-contained standalone Actions** — Use bundled runtime entry points without installing a separate Workspace Tools CLI in consumer jobs.
-- **Version-matched runtime resolution** — Resolve bundled action code and shared schemas from the reusable workflow revision, keeping consumer checkout and runtime source separate.
-- **Verified workflow dispatch** — Dispatch required workflows with explicit inputs and verify the returned run ID, branch, commit and successful conclusion rather than inferring which run belongs to a request.
+- **Release drafts** — Preserve curated notes and existing assets, skip superseded automatic draft updates and refresh drafts after distribution repairs.
+- **Reliable release validation** — Retry temporary GitHub API read failures during draft previews, revalidation and release updates, without retrying writes. Report GitHub CLI and Node.js release lookup failures separately, and block release changes when the release identity cannot be verified.
+- **Package asset preparation** — Prepare assets after draft selection and verify existing tagged source when resuming interrupted releases.
+- **Publication checks** — Build workspace dependencies before packaging, recognize already published versions and keep staged releases pending until required registry checks succeed.
+- **Release recovery** — Preserve immutable and finalized releases and improve verification of canonical and legacy tags.
+- **Workflow summaries** — Remove redundant discovery columns and duplicate asset and reset reporting; annotate missing changelog data.
+- **CI concurrency** — Cancel superseded PR validation, isolate independent CI operations and retry supported formatting and lockfile repairs after concurrent updates.
+- **Workflow runtime** — Avoid failures caused by unpublished internal tooling versions.
 
 ## [0.2.2] - 2026-10-13
 
