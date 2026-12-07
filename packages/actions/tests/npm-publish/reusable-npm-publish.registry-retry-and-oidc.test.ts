@@ -133,3 +133,19 @@ describe("npm registry publishing is safe to retry", () => {
     expect(step).toContain("Registry $REGISTRY_ALIAS rejected publishing");
   });
 });
+
+describe("npm registry result identity", () => {
+  it("requires one valid publication result per selected registry", () => {
+    expect(workflow).toContain(
+      "(map(.registryAlias) | sort) == ($expected | map(.alias) | sort)",
+    );
+    expect(workflow).toContain(
+      "(map(.registryAlias) | unique | length) == length",
+    );
+    expect(workflow).toContain('.operation == "publish"');
+    expect(workflow).toContain("index($status) != null");
+    expect(workflow).toContain(
+      "Registry results contain missing, duplicate, unexpected or invalid records",
+    );
+  });
+});

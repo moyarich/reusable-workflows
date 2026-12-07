@@ -841,6 +841,16 @@ jobs:
           files=()
           while IFS= read -r -d '' file; do files+=("$file"); done < <(find "$RUNNER_TEMP/registry-results" -name result.json -print0)
           [ "${#files[@]}" -gt 0 ] || { echo "::error::No registry results"; exit 1; }
+          # Every selected registry must report exactly once, with a known status.
+          if ! jq -se --argjson expected "$EXPECTED" '
+            (map(.registryAlias) | sort) == ($expected | map(.alias) | sort)
+            and (map(.registryAlias) | unique | length) == length
+            and all(.[]; .operation == "publish" and
+              (.status as $status | ["success", "preview", "skipped", "staged", "blocked", "failed"] | index($status) != null))
+          ' "${files[@]}" >/dev/null; then
+            echo "::error::Registry results contain missing, duplicate, unexpected or invalid records"
+            exit 1
+          fi
           result="$(jq -sc '{operation:"publish", registries:., status:(if any(.[]; .status=="failed") then "failed" elif any(.[]; .status=="blocked") then "blocked" elif any(.[]; .status=="staged") then "staged" elif all(.[]; .status=="skipped") then "skipped" else "success" end),canPublish:all(.[]; .status=="success" or .status=="preview" or .status=="skipped" or .status=="staged"),fullyPublished:all(.[]; .status=="success" or .status=="skipped")}' "${files[@]}")"
           expected="$(jq 'length' <<< "$EXPECTED")"
           actual="$(jq '.registries|length' <<< "$result")"
