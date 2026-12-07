@@ -69,6 +69,8 @@
     "src/prepare-release/release-drafter-config-cli.ts",
     "src/publish/bulk-publish-plan-cli.ts",
     "src/release-identity/draft-release-version-cli.ts",
+    "src/release-identity/persistent-draft-cli.ts",
+    "src/release-identity/persistent-draft.ts",
     "src/prepare-release/release-package-selection-cli.ts",
     "src/release-publication/recover-vsix.ts",
     "src/check-jsdoc/check-jsdoc.ts",
