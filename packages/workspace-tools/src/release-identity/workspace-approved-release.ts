@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve, relative, sep } from "node:path";
 import { dependencyLevels } from "../workspace/dependency-graph.ts";
+import { releaseIdentity } from "./release-identity.ts";
 import { publishDependencyNames } from "../workspace/workspace.ts";
 
 interface ApprovedPackage {
@@ -69,7 +70,8 @@ export function planApprovedRelease(
     }
     selected.set(item.name, {
       ...item,
-      tag: item.directory + "@" + item.version,
+      tag: releaseIdentity({ directory: item.directory, manifest: actual })
+        .tagName,
       dependencies: publishDependencyNames(actual),
       stage: -1,
     });

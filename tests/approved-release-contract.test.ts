@@ -47,3 +47,16 @@ describe("approved-release workflow contract", () => {
     expect(release).toContain("if: ${{ !inputs.dry-run }}");
   });
 });
+
+describe("approved release identity matrix", () => {
+  it("derives draft identity from the version-matched shared policy", () => {
+    const approved = workflow("reusable_release-approved");
+    expect(approved).toContain("ref: ${{ job.workflow_sha }}");
+    expect(approved).toContain('pkg.version, "package-name"');
+    expect(approved).toContain("release-tag: ${{ matrix.identity.tagName }}");
+    expect(approved).toContain("tag-prefix: ${{ matrix.identity.tagPrefix }}");
+    expect(approved).toContain(
+      "release-name: ${{ matrix.identity.releaseName }}",
+    );
+  });
+});

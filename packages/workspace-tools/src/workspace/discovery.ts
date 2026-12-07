@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -41,6 +42,51 @@ export function globRegex(glob: string) {
   return new RegExp(pattern + "$");
 }
 
+function workspaceMatcher(patterns: string[]) {
+  const normalized = patterns.map((pattern) => {
+    const exclude = pattern.startsWith("!");
+    const value = (exclude ? pattern.slice(1) : pattern)
+      .replace(/^\.\//, "")
+      .replace(/\/$/, "");
+    return { exclude, value };
+  });
+  const include = normalized
+    .filter(({ exclude, value }) => !exclude && value)
+    .map(({ value }) => globRegex(value));
+  const exclude = normalized
+    .filter((pattern) => pattern.exclude && pattern.value)
+    .map(({ value }) => globRegex(value));
+  return (directory: string) =>
+    include.some((pattern) => pattern.test(directory)) &&
+    !exclude.some((pattern) => pattern.test(directory));
+}
+
+/**
+ * Discover Git-tracked workspace manifests with the shared workspace glob rules.
+ * @param root - Repository root directory.
+ * @param patterns - Declared inclusion and exclusion globs.
+ * @returns Sorted absolute paths to tracked workspace manifests.
+ */
+export function trackedWorkspaceManifestFiles(
+  root: string,
+  patterns: string[],
+): string[] {
+  if (!patterns.length) return [];
+  const matches = workspaceMatcher(patterns);
+  const output = execFileSync(
+    "git",
+    ["ls-files", "--cached", "-z", "--", ":(glob)**/package.json"],
+    { cwd: root, encoding: "utf8" },
+  );
+  return [...new Set(output.split("\0").filter(Boolean))]
+    .filter((file) => {
+      const directory = path.posix.dirname(file);
+      return directory !== "." && matches(directory);
+    })
+    .map((file) => path.resolve(root, file))
+    .sort();
+}
+
 /**
  * Discover declared workspace manifests from the working tree, including untracked files.
  * @param root - Repository root directory.
@@ -51,16 +97,8 @@ export function workspaceManifestFiles(
   root: string,
   patterns: string[],
 ): string[] {
-  const normalized = patterns.map((p) =>
-    p.replace(/^\.\//, "").replace(/\/$/, ""),
-  );
-  const include = normalized
-    .filter((p) => p && !p.startsWith("!"))
-    .map(globRegex);
-  const exclude = normalized
-    .filter((p) => p.startsWith("!"))
-    .map((p) => globRegex(p.slice(1)));
-  if (!include.length) return [];
+  if (!patterns.length) return [];
+  const matches = workspaceMatcher(patterns);
   const result: string[] = [];
   function walk(directory: string) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -72,12 +110,7 @@ export function workspaceManifestFiles(
       const full = path.join(directory, entry.name);
       const relative = path.relative(root, full).split(path.sep).join("/");
       const file = path.join(full, "package.json");
-      if (
-        include.some((p) => p.test(relative)) &&
-        !exclude.some((p) => p.test(relative)) &&
-        existsSync(file)
-      )
-        result.push(file);
+      if (matches(relative) && existsSync(file)) result.push(file);
       walk(full);
     }
   }

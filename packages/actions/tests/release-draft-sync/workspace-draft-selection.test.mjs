@@ -42,6 +42,18 @@ function select(releases, selector = "all") {
     cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
       recursive: true,
     });
+    const identityRuntime = join(
+      cwd,
+      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
+    );
+    mkdirSync(identityRuntime, { recursive: true });
+    cpSync(
+      new URL(
+        "../../../workspace-tools/src/release-identity/release-identity.ts",
+        import.meta.url,
+      ),
+      join(identityRuntime, "release-identity.ts"),
+    );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(
       "git",
@@ -125,6 +137,7 @@ describe("existing package draft selection", () => {
         major: 0,
         releaseId: "42",
         releaseTag: "@example/ui@0.2.0",
+        releaseName: "@example/ui v0.2.0",
         targetSha: expect.stringMatching(/^[a-f0-9]{40}$/),
       },
     ]);
@@ -142,8 +155,10 @@ describe("existing package draft selection", () => {
     expect(actual.matrix.include[0].releaseId).toBe("42");
   });
   it("does not invent releases when there are no matching drafts", () => {
-    expect(select([]).matrix.include).toEqual([]);
-    expect(select([draft], "packages/core").matrix.include).toEqual([]);
+    for (const actual of [select([]), select([draft], "packages/core")]) {
+      expect(actual.result.status, actual.result.stderr).toBe(0);
+      expect(actual.matrix.include).toEqual([]);
+    }
   });
   it("ignores future drafts until their manifest version is prepared", () => {
     expect(

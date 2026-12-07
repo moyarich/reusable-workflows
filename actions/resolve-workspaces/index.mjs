@@ -38,6 +38,18 @@ function globRegex(glob) {
 	}
 	return new RegExp(pattern + "$");
 }
+function workspaceMatcher(patterns) {
+	const normalized = patterns.map((pattern) => {
+		const exclude = pattern.startsWith("!");
+		return {
+			exclude,
+			value: (exclude ? pattern.slice(1) : pattern).replace(/^\.\//, "").replace(/\/$/, "")
+		};
+	});
+	const include = normalized.filter(({ exclude, value }) => !exclude && value).map(({ value }) => globRegex(value));
+	const exclude = normalized.filter((pattern) => pattern.exclude && pattern.value).map(({ value }) => globRegex(value));
+	return (directory) => include.some((pattern) => pattern.test(directory)) && !exclude.some((pattern) => pattern.test(directory));
+}
 /**
 * Discover declared workspace manifests from the working tree, including untracked files.
 * @param root - Repository root directory.
@@ -45,10 +57,8 @@ function globRegex(glob) {
 * @returns Sorted absolute package.json paths; generated and dependency directories are skipped.
 */
 function workspaceManifestFiles(root, patterns) {
-	const normalized = patterns.map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""));
-	const include = normalized.filter((p) => p && !p.startsWith("!")).map(globRegex);
-	const exclude = normalized.filter((p) => p.startsWith("!")).map((p) => globRegex(p.slice(1)));
-	if (!include.length) return [];
+	if (!patterns.length) return [];
+	const matches = workspaceMatcher(patterns);
 	const result = [];
 	function walk(directory) {
 		for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -61,7 +71,7 @@ function workspaceManifestFiles(root, patterns) {
 			const full = path.join(directory, entry.name);
 			const relative = path.relative(root, full).split(path.sep).join("/");
 			const file = path.join(full, "package.json");
-			if (include.some((p) => p.test(relative)) && !exclude.some((p) => p.test(relative)) && existsSync(file)) result.push(file);
+			if (matches(relative) && existsSync(file)) result.push(file);
 			walk(full);
 		}
 	}

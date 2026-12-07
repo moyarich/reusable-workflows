@@ -321,102 +321,50 @@ jobs:
             echo "effective-version=$EFFECTIVE_VERSION"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Preserve existing automatic draft identity
-        id: persistent
+      - name: Determine whether automatic draft selection is needed
+        id: automatic-planner
         env:
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           STATE: ${{ inputs.changesets-state }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          enabled=false
+          if [[ "$MODE" == auto && -z "$INPUT_VERSION" && -z "$RELEASE_TAG_INPUT" && -z "$STATE" ]]; then
+            enabled=true
+          fi
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout automatic draft planner
+        id: automatic-planner-checkout
+        if: steps.automatic-planner.outputs.enabled == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime/workspace-tools
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Build automatic draft lifecycle
+        if: steps.automatic-planner-checkout.outcome == 'success'
+        run: |
+          tools=.github/reusable-workflows-runtime/workspace-tools
+          npm ci --prefix "$tools" --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
+          npm run --prefix "$tools" --workspace @moyarich/workspace-tools build:modules
+
+      - name: Preserve existing automatic draft identity
+        id: persistent
+        if: steps.automatic-planner.outputs.enabled == 'true'
+        env:
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$MODE" != auto || -n "$INPUT_VERSION" || -n "$RELEASE_TAG_INPUT" || -n "$STATE" ]]; then
-            exit 0
-          fi
           RELEASES_FILE="$RUNNER_TEMP/persistent-draft-releases.json"
           gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
           export RELEASES_FILE
-          node --input-type=module <<'NODE'
-          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
-          import { readDraftTag } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-marker.ts";
-          import { readFileSync, appendFileSync } from "node:fs";
-          import { join } from "node:path";
-          const e = process.env;
-          const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
-          const prefix = e.TAG_PREFIX;
-          const publication = r => readPublication(r.body);
-          const canonicalTag = r => (r.draft && (publication(r)?.tag || readDraftTag(r.body ?? ""))) || r.tag_name;
-          const versionOf = r => canonicalTag(r).startsWith(prefix) ? canonicalTag(r).slice(prefix.length) : "";
-          const valid = v => /^\d+\.\d+\.\d+(?:-[\da-zA-Z.-]+)?(?:\+[\da-zA-Z.-]+)?$/.test(v);
-          const staged = r => {
-            const info = r.draft && publication(r);
-            if (!info) return false;
-            if (info.schemaVersion !== 1 || info.tag !== canonicalTag(r) || info.version !== versionOf(r) || !/^[a-f0-9]{40}$/.test(info.commit))
-              throw Error("Invalid publication metadata: " + r.tag_name);
-            return true;
-          };
-          const scoped = releases.filter(r => valid(versionOf(r)));
-          const completed = scoped.filter(r => !r.draft || staged(r));
-          const compare = (a, b) => {
-            const parse = v => v.split("+")[0].split(/-(.*)/s);
-            const [ac, ap] = parse(a), [bc, bp] = parse(b);
-            const av = ac.split(".").map(BigInt), bv = bc.split(".").map(BigInt);
-            for (let i=0; i<3; i++) if (av[i] !== bv[i]) return av[i] > bv[i] ? 1 : -1;
-            if (ap === bp) return 0;
-            if (!ap || !bp) return ap ? -1 : 1;
-            const ax=ap.split("."), bx=bp.split(".");
-            for(let i=0;i<Math.max(ax.length,bx.length);i++){
-              if(ax[i]===bx[i]) continue;
-              if(ax[i]===undefined) return -1;
-              if(bx[i]===undefined) return 1;
-              const an=/^\d+$/.test(ax[i]), bn=/^\d+$/.test(bx[i]);
-              if(an && bn) return BigInt(ax[i])>BigInt(bx[i])?1:-1;
-              if(an!==bn) return an?-1:1;
-              return ax[i]>bx[i]?1:-1;
-            }
-            return 0;
-          };
-          completed.sort((a,b) => compare(versionOf(b),versionOf(a)));
-          const baseline = completed[0];
-          const stagedBaseline = baseline && staged(baseline);
-          const candidates = scoped.filter(r => r.draft && !staged(r) &&
-            (!baseline || compare(versionOf(r), versionOf(baseline)) > 0));
-          if (stagedBaseline) {
-            const info = publication(baseline);
-            const {execFileSync} = await import("node:child_process");
-            const git = (...args) => execFileSync("git", args, {encoding:"utf8"}).trim();
-            if (git("rev-list","-n","1","refs/tags/" + canonicalTag(baseline)) !== info.commit)
-              throw Error("Staged baseline tag changed");
-            git("merge-base","--is-ancestor",info.commit,"HEAD");
-            appendFileSync(e.GITHUB_OUTPUT, "baseline-tag=" + canonicalTag(baseline) + "\n" + "baseline-sha=" + info.commit + "\n");
-          }
-          let manifest = "";
-          try {
-            manifest = JSON.parse(readFileSync(join(e.TARGET_PATH || ".", "package.json"), "utf8")).version;
-          } catch (error) {
-            if (error.code !== "ENOENT") throw error;
-          }
-          const exact = candidates.filter(r => versionOf(r) === manifest);
-          if (exact.length > 1 || (!exact.length && candidates.length > 1))
-            throw Error("Multiple unpublished drafts for " + prefix + "; reconcile them before automatic drafting");
-          const selected = exact[0] || candidates[0];
-          if (selected) {
-            if (selected.target_commitish !== e.TARGET_BRANCH)
-              throw Error("Existing draft targets another branch: " + selected.tag_name);
-            appendFileSync(e.GITHUB_OUTPUT, "version=" + versionOf(selected) + "\n");
-          } else if (stagedBaseline) {
-            const previous = versionOf(baseline);
-            if (!/^\d+\.\d+\.\d+$/.test(previous)) throw Error("Staged prerelease requires explicit next version");
-            const v = previous.split(".").map(Number);
-            const bump = e.BUMP || "patch";
-            if (bump === "major") { v[0]++; v[1]=v[2]=0; }
-            else if (bump === "minor") { v[1]++; v[2]=0; }
-            else if (bump === "patch") v[2]++;
-            else throw Error("Unsupported automatic staged baseline bump: " + bump);
-            const next = v.join(".");
-            appendFileSync(e.GITHUB_OUTPUT, "version=" + (manifest && valid(manifest) && compare(manifest,next)>0 ? manifest : next) + "\n");
-          }
-          NODE
+          node .github/reusable-workflows-runtime/workspace-tools/packages/workspace-tools/dist/release-identity/persistent-draft-cli.js
 
       - name: Select shared release planning
         id: planner
@@ -447,7 +395,7 @@ jobs:
           echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
 
       - name: Checkout shared release planner
-        if: steps.planner.outputs.enabled == 'true'
+        if: steps.planner.outputs.enabled == 'true' && steps.automatic-planner-checkout.outcome != 'success'
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
@@ -463,11 +411,14 @@ jobs:
           MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
+          AUTOMATIC_PLANNER_CHECKOUT: ${{ steps.automatic-planner-checkout.outcome }}
         shell: bash
         run: |
           set -euo pipefail
           tools=.github/reusable-workflows-runtime/workspace-tools
-          npm ci --prefix "$tools" --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
+          if [[ "$AUTOMATIC_PLANNER_CHECKOUT" != success ]]; then
+            npm ci --prefix "$tools" --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
+          fi
           npm exec --prefix "$tools" --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
           plan="$(mktemp -d "$RUNNER_TEMP/draft-plan.XXXXXX")"
           trap 'rm -rf "$plan"' EXIT

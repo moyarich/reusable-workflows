@@ -1,4 +1,5 @@
 import { Option, program } from "commander";
+import { resolveRecoveryIdentity } from "./recovery-identity.ts";
 import { resolveReleaseVersions } from "./release-versions.ts";
 import { releaseIdentity } from "../release-identity/release-identity.ts";
 import { verifyRestoreArtifactEquivalenceAny } from "../release-identity/restore-equivalence.ts";
@@ -15,7 +16,31 @@ program
     "Resolve canonical workspace package release identity and historical restore sources.",
   );
 
-if (resolveVersionsMode) {
+if (process.argv[2] === "recovery-identity") {
+  program
+    .requiredOption("--package-name <name>", "Manifest package name")
+    .requiredOption("--package-directory <directory>", "Workspace directory")
+    .requiredOption("--version <version>", "Manifest version")
+    .option("--tag-prefix <prefix>", "Custom tag prefix", "")
+    .option("--match-mode <mode>", "Recovery match mode", "package-json")
+    .option("--exact-tag <tag>", "Exact recovery tag", "")
+    .action((options) => {
+      const identity = resolveRecoveryIdentity({
+        packageName: options.packageName,
+        packageDirectory: options.packageDirectory,
+        version: options.version,
+        customTagPrefix: options.tagPrefix,
+        matchMode: options.matchMode,
+        exactTag: options.exactTag,
+      });
+      process.stdout.write(JSON.stringify(identity));
+    });
+  await program.parseAsync([
+    process.argv[0]!,
+    process.argv[1]!,
+    ...process.argv.slice(3),
+  ]);
+} else if (resolveVersionsMode) {
   program
     .requiredOption(
       "--packages-json <json>",

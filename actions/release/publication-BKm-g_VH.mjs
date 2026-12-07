@@ -10,10 +10,18 @@ var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
 * @remarks Decoding alone does not validate the publication contract.
 */
 function readPublication(body = "") {
-	const matches = [...(body ?? "").matchAll(marker)];
-	if (matches.length > 1) throw Error("Duplicate publication metadata");
-	if (!matches.length) return null;
-	return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
+	const text = body ?? "";
+	const claims = [...text.matchAll(/<!--\s*release-publication:/g)];
+	if (claims.length > 1) throw Error("Duplicate publication metadata");
+	if (!claims.length) return null;
+	const matches = [...text.matchAll(marker)];
+	if (matches.length !== 1) throw Error("Malformed or unsupported publication metadata");
+	const encoded = matches[0][1];
+	const bytes = Buffer.from(encoded, "base64");
+	if (bytes.toString("base64") !== encoded) throw Error("Malformed publication metadata encoding");
+	const value = JSON.parse(bytes.toString("utf8"));
+	if (!value || typeof value !== "object" || Array.isArray(value) || !("schemaVersion" in value) || value.schemaVersion !== 1 || !("tag" in value) || typeof value.tag !== "string" || !value.tag) throw Error("Invalid publication metadata identity");
+	return value;
 }
 /**
 * Append publication metadata without replacing an existing identity.
@@ -56,6 +64,7 @@ function validatePublication(info, release) {
 		].includes(t.tokenSource ?? "") || (t.query?.type ?? "npm") !== "npm" || t.tokenSource === "github-token" && url.origin !== "https://npm.pkg.github.com" || t.tokenSource === "npm-token" && url.origin !== "https://registry.npmjs.org") || type === "vscode" && !["openvsx", "marketplace"].includes(t.query?.type ?? "") || type === "browser" && !["chrome", "firefox"].includes(t.query?.type ?? "")) throw Error("Invalid publication registry configuration");
 		aliases.add(t.alias);
 	}
+	if (!info.targets.some((target) => target.required !== false)) throw Error("Publication metadata requires at least one required registry");
 	return info;
 }
 /**

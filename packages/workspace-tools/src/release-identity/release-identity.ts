@@ -22,12 +22,14 @@ export interface ReleaseIdentity {
  * Derive a canonical directory-scoped release identity. Root packages use their package name as the tag scope.
  * @param pkg - Workspace package directory and manifest identity.
  * @param version - Target version; defaults to the manifest version.
+ * @param scope - Explicit tag convention; defaults to the historical CLI directory scope.
  * @returns Normalized package identity, tag name, tag prefix, and display name.
  * @throws Error when the package name, directory, or version is empty.
  */
 export function releaseIdentity(
   pkg: Pick<WorkspacePackage, "directory" | "manifest">,
   version: string = pkg.manifest.version,
+  scope: "directory" | "package-name" = "directory",
 ): ReleaseIdentity {
   const packageName = pkg.manifest.name?.trim();
   const packageDirectory = pkg.directory
@@ -45,7 +47,10 @@ export function releaseIdentity(
     throw new Error("Version is required for release identity.");
   }
 
-  const tagScope = packageDirectory === "." ? packageName : packageDirectory;
+  const tagScope =
+    scope === "package-name" || packageDirectory === "."
+      ? packageName
+      : packageDirectory;
 
   return {
     packageName,

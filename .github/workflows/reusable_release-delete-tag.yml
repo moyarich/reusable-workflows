@@ -58,7 +58,7 @@ jobs:
       resolved-tag: ${{ steps.resolve.outputs.tag }}
       tag-existed: ${{ steps.resolve.outputs.tag-exists }}
       release-existed: ${{ steps.resolve.outputs.release-exists }}
-      deleted: ${{ steps.delete.outputs.deleted || 'false' }}
+      deleted: ${{ steps.verify.outputs.deleted || 'false' }}
       previous-tag-sha: ${{ steps.resolve.outputs.sha }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -140,9 +140,13 @@ jobs:
           TAG_EXISTS=false
           TAG_SHA=""
           ENCODED_TAG="$(jq -rn --arg value "$RESOLVED_TAG" '$value | @uri')"
-          if REF="$(gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" 2>/dev/null)"; then
+          REF_ERROR="$(mktemp)"
+          if REF="$(gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" 2>"$REF_ERROR")"; then
             TAG_EXISTS=true
-            TAG_SHA="$(jq -r '.object.sha' <<< "$REF")"
+            TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' <<< "$REF")"
+          elif ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
+            echo "::error::Cannot verify existing tag $RESOLVED_TAG; state is unknown."
+            exit 1
           fi
 
           MATCHING_RELEASES="$(
@@ -215,9 +219,14 @@ jobs:
 
           ENCODED_TAG="$(jq -rn --arg value "$RESOLVED_TAG" '$value | @uri')"
 
-          if gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" >/dev/null 2>&1; then
+          REF_ERROR="$(mktemp)"
+          if gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" >/dev/null 2>"$REF_ERROR"; then
             echo "deleted=false" >> "$GITHUB_OUTPUT"
             echo "::error::Git tag still exists after cleanup: $RESOLVED_TAG"
+            exit 1
+          elif ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
+            echo "deleted=false" >> "$GITHUB_OUTPUT"
+            echo "::error::Cannot verify cleanup of $RESOLVED_TAG; tag state is unknown."
             exit 1
           fi
 

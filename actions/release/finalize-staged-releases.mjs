@@ -155,7 +155,7 @@ async function verifyReleasePublication(release, info, api, query, report, progr
 				const field = checksum?.integrity ? "integrity" : "shasum";
 				progress(row.target.alias + " " + field + ": expected " + safeDigest(field === "integrity" ? archive.integrity : archive.sha1) + "; registry returned " + safeDigest(checksum?.[field]));
 			}
-			if (!(row.result === true || verifyRegistryDist(row.result, archive, row.target.alias))) throw Error("Registry verification failed: " + row.target.alias);
+			if (!((info.artifactType ?? "npm") === "npm" ? verifyRegistryDist(row.result, archive, row.target.alias) : row.result === true)) throw Error("Registry verification failed: " + row.target.alias);
 			report(row.target, (info.artifactType ?? "npm") === "npm" ? "checksum verified" : "version verified");
 		} catch (error) {
 			report(row.target, "blocked: " + errorMessage(error));

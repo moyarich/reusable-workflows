@@ -1,6 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import {
+  declaredWorkspacePatterns,
+  trackedWorkspaceManifestFiles,
+} from "../workspace/discovery.ts";
 
 export type DiscoverPackagesOptions = {
   packagesDirectory: string;
@@ -34,7 +37,6 @@ type PackageManifest = {
   private?: boolean;
   publishConfig?: { access?: string } | null;
   scripts?: Record<string, unknown>;
-  workspaces?: string[] | { packages?: string[] };
 };
 
 function readManifest(file: string): PackageManifest {
@@ -79,35 +81,13 @@ function packageFromManifest(
 }
 
 function discoverWorkspacePackages(): DiscoveredPackage[] {
-  if (!existsSync("package.json")) return [];
-
-  const root = readManifest("package.json");
-  const raw = Array.isArray(root.workspaces)
-    ? root.workspaces
-    : Array.isArray(root.workspaces?.packages)
-      ? root.workspaces.packages
-      : [];
-
-  const patterns = raw
-    .map((value: unknown) => String(value).replace(/\/$/, ""))
-    .filter(Boolean);
-
-  const files = new Set<string>();
-
-  for (const pattern of patterns) {
-    const output = execFileSync(
-      "git",
-      ["ls-files", "--cached", "-z", "--", `:(glob)${pattern}/package.json`],
-      { encoding: "utf8" },
-    );
-
-    for (const file of output.split("\0").filter(Boolean)) {
-      files.add(file);
-    }
-  }
-
-  return [...files].map((file) => {
-    const directory = path.posix.dirname(file);
+  const root = process.cwd();
+  const patterns = declaredWorkspacePatterns(root) ?? [];
+  return trackedWorkspaceManifestFiles(root, patterns).map((file) => {
+    const directory = path
+      .relative(root, path.dirname(file))
+      .split(path.sep)
+      .join("/");
     return packageFromManifest(
       directory,
       readManifest(file),

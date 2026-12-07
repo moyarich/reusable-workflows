@@ -28,6 +28,8 @@ const info = {
     },
   ],
 };
+const registryChecksum = "a".repeat(40);
+const registryDist = { shasum: registryChecksum };
 const release = {
   id: 2,
   tag_name: info.tag,
@@ -57,7 +59,7 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     listReleases: async () => [release],
     release: async () => release,
     commit: async () => info.commit,
-    archive: async () => ({}),
+    archive: async () => ({ sha1: registryChecksum }),
     publish: async (id, tag) => {
       expect(id).toBe(2);
       expect(tag).toBe(info.tag);
@@ -68,7 +70,7 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     await finalizeRelease(
       { ...release, body: "Unprepared candidate" },
       api,
-      async () => true,
+      async () => registryDist,
       false,
     ),
   ).toBe("skipped");
@@ -76,26 +78,31 @@ test("finalizes only marked drafts with canonical archives and all registries ve
     await finalizeRelease(
       release,
       api,
-      async (_, t) => t.alias === "github",
+      async (_, t) => t.alias === "github" && registryDist,
       false,
     ),
   ).toBe("awaiting registry publication");
-  expect(await finalizeRelease(release, api, async () => true, true)).toBe(
-    "ready (preview)",
-  );
+  expect(
+    await finalizeRelease(release, api, async () => registryDist, true),
+  ).toBe("ready (preview)");
   expect(count).toBe(0);
-  expect(await finalizeRelease(release, api, async () => true, false)).toBe(
-    "published",
-  );
+  expect(
+    await finalizeRelease(release, api, async () => registryDist, false),
+  ).toBe("published");
   expect(count).toBe(1);
   await expect(
-    finalizeRelease({ ...release, assets: [] }, api, async () => true, false),
+    finalizeRelease(
+      { ...release, assets: [] },
+      api,
+      async () => registryDist,
+      false,
+    ),
   ).rejects.toThrow();
   await expect(
     finalizeRelease(
       release,
       { ...api, commit: async () => "changed" },
-      async () => true,
+      async () => registryDist,
       false,
     ),
   ).rejects.toThrow();
@@ -109,25 +116,25 @@ test("temporary GitHub draft tags retain canonical publication identity", async 
     release: async () => draft,
     tagExists: async (tag) => tag === "v9.9.9",
     commit: async () => info.commit,
-    archive: async () => ({}),
+    archive: async () => ({ sha1: registryChecksum }),
     publish: async (id, tag) => published.push({ id, tag }),
   };
-  expect(await finalizeRelease(draft, api, async () => true, true)).toBe(
-    "ready (preview)",
-  );
+  expect(
+    await finalizeRelease(draft, api, async () => registryDist, true),
+  ).toBe("ready (preview)");
   expect(published).toEqual([]);
   expect(await finalizeRelease(draft, api, async () => false, false)).toBe(
     "awaiting registry publication",
   );
-  expect(await finalizeRelease(draft, api, async () => true, false)).toBe(
-    "published",
-  );
+  expect(
+    await finalizeRelease(draft, api, async () => registryDist, false),
+  ).toBe("published");
   expect(published).toEqual([{ id: draft.id, tag: info.tag }]);
   await expect(
     finalizeRelease(
       { ...draft, tag_name: "v9.9.9" },
       api,
-      async () => true,
+      async () => registryDist,
       false,
     ),
   ).rejects.toThrow("Draft refers to a different existing Git tag");
@@ -135,7 +142,7 @@ test("temporary GitHub draft tags retain canonical publication identity", async 
     finalizeRelease(
       draft,
       { ...api, commit: async () => "changed" },
-      async () => true,
+      async () => registryDist,
       false,
     ),
   ).rejects.toThrow("Canonical tag changed");
@@ -183,7 +190,7 @@ test("pending required registries defer archive download; optional failures do n
     commit: async () => info.commit,
     archive: async () => {
       downloads++;
-      return {};
+      return { sha1: registryChecksum };
     },
     publish: async () => {},
   };
@@ -197,7 +204,7 @@ test("pending required registries defer archive download; optional failures do n
       api,
       async (_, target) => {
         if (target.required === false) throw Error("optional unavailable");
-        return true;
+        return registryDist;
       },
       false,
     ),
@@ -399,15 +406,59 @@ test("a competing publication found in the final check prevents a second write",
       listReleases: async () =>
         ++reads === 1 ? [release] : [release, published],
       commit: async () => info.commit,
-      archive: async () => ({}),
+      archive: async () => ({ sha1: registryChecksum }),
       release: async () => release,
       publish: async () => {
         throw Error("A release already owns the tag");
       },
     },
-    async () => true,
+    async () => registryDist,
     false,
   );
   expect(status).toBe("skipped — canonical release already published");
   expect(reads).toBe(2);
+});
+
+test("npm finalization rejects availability without archive checksum evidence", async () => {
+  const api = {
+    listReleases: async () => [release],
+    release: async () => release,
+    commit: async () => info.commit,
+    archive: async () => ({ sha1: registryChecksum }),
+    publish: async () => {
+      throw Error("Unverified publication must never write");
+    },
+  };
+  for (const dryRun of [true, false]) {
+    await expect(
+      finalizeRelease(release, api, async () => true, dryRun),
+    ).rejects.toThrow("Published artifact differs or checksum unavailable");
+  }
+});
+
+test("all-optional publication metadata cannot authorize finalization", async () => {
+  const optional = {
+    ...info,
+    targets: info.targets.map((target) => ({ ...target, required: false })),
+  };
+  const draft = { ...release, body: writePublication("Notes", optional) };
+  const api = {
+    listReleases: async () => [draft],
+    commit: async () => {
+      throw Error("Invalid policy must not reach tag verification");
+    },
+    publish: async () => {
+      throw Error("Invalid policy must never publish");
+    },
+  };
+  for (const dryRun of [true, false]) {
+    await expect(
+      finalizeRelease(draft, api, async () => false, dryRun),
+    ).rejects.toThrow(
+      "Publication metadata requires at least one required registry",
+    );
+  }
+  await expect(recordPendingPublication(draft, optional, api)).rejects.toThrow(
+    "Publication metadata requires at least one required registry",
+  );
 });

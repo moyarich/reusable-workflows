@@ -11,6 +11,12 @@ Resolve the canonical Git tag and GitHub Release name for the root package:
 npm exec -- workspace-release-identity --package . --pretty-json
 ```
 
+## Tag scope compatibility
+
+The release identity CLI and approved workspace planner retain directory-scoped tags for nested packages. Root packages use their manifest name. The current approved release workflow, npm publishing and recovery default to manifest-name tags. Recovery also accepts an exact directory-scoped tag for the selected version, or an explicit custom tag prefix.
+
+The shared identity API supports both policies explicitly. A directory-scoped tag is not automatically renamed or substituted for a manifest-name tag: callers must preserve the identity of the existing release.
+
 Resolve a typed Restore Release source (historical examples refer to the original standalone repository):
 
 ```sh

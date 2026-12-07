@@ -53,9 +53,13 @@ Git tag:        @moyarich/workspace-tools@0.1.0
 Release name:   @moyarich/workspace-tools v0.1.0
 ```
 
-Use `workspace-release-identity` when another tool or workflow needs the package identity.
+Use `workspace-release-identity` when another tool needs the historical CLI identity. For nested packages, the CLI defaults to the directory-scoped tag shown above; the reusable approved draft, package assets, npm publishing and recovery workflows default to manifest-name scope. Root package tags use the manifest name in either policy. Recovery can select an existing directory-scoped tag explicitly; existing tags are not migrated automatically.
 
 The package-specific release job handles versioning, changelog updates, commit creation, and the immutable package tag. GitHub Release creation is a separate release surface from registry publication. A release draft can remain open after npmjs.org publication, and an already-published GitHub Release does not prevent publishing the same canonical package version to a missing registry.
+
+### Registry completion
+
+Publication attempts and release finalization are separate. An existing immutable registry version is skipped rather than republished, whether its checksum matches, differs or cannot be verified. A skipped attempt is not proof of archive equivalence. The finalizer independently verifies all recorded required destinations against the canonical archive; npm requires matching checksums, whereas extension registries use their artifact-specific publication checks. Optional registry failures do not block scheduled finalization. Selected registry job failures still fail the immediate publishing workflow. Publication metadata must identify at least one required registry; malformed or duplicate markers are rejected.
 
 ## Reusable workflow releases
 

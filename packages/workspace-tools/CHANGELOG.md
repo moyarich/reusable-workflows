@@ -6,6 +6,17 @@ Reusable GitHub workflows and standalone actions are released separately from `m
 
 ## [Unreleased]
 
+### Changed
+
+- Share workspace declaration normalization and matching across tracked and working-tree discovery without changing their selection boundaries.
+- Share persistent draft selection, staged baseline resolution, recovery identity and explicit directory/name tag scope policies.
+- Provide registry result aggregation with exact destination coverage and separate existing-version checksum evidence.
+
+### Fixed
+
+- Reject malformed, duplicate or unsupported publication markers and require at least one mandatory registry in staged publication metadata.
+- Require matching npm archive checksum evidence before release finalization; registry availability alone is insufficient.
+
 ## [0.3.0] - 2026-12-06
 
 ### Upgrade notes

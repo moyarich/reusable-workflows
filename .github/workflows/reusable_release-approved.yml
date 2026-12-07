@@ -45,6 +45,19 @@ jobs:
     outputs:
       matrix: ${{ steps.packages.outputs.matrix }}
     steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Checkout version-matched release identity
+        uses: actions/checkout@v7
+        with:
+          repository: moyarich/reusable-workflows
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          persist-credentials: false
+          sparse-checkout: |
+            packages/workspace-tools/src/release-identity/release-identity.ts
+          sparse-checkout-cone-mode: false
       - name: Validate selected packages
         id: packages
         env:
@@ -59,8 +72,16 @@ jobs:
             | if all(.[]; (.name | type == "string" and length > 0) and
                             (.directory | type == "string" and test("^(packages|apps)/[A-Za-z0-9_./-]+$") and (contains("..") | not)) and
                             (.version | type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"))) then . else error("Invalid release package") end
-            | {include: .}
-          ' <<< "$PACKAGES" | { read -r matrix; echo "matrix=$matrix" >> "$GITHUB_OUTPUT"; }
+          ' <<< "$PACKAGES" | node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { releaseIdentity } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-identity.ts";
+            const packages = JSON.parse(readFileSync(0, "utf8"));
+            const include = packages.map((pkg) => ({
+              ...pkg,
+              identity: releaseIdentity({ directory: pkg.directory, manifest: pkg }, pkg.version, "package-name"),
+            }));
+            console.log("matrix=" + JSON.stringify({ include }));
+          ' >> "$GITHUB_OUTPUT"
           echo "## Approved release package matrix" >> "$GITHUB_STEP_SUMMARY"
           jq -r '.[] | "- " + .name + "@" + .version + " (" + .directory + ")"' <<< "$PACKAGES" >> "$GITHUB_STEP_SUMMARY"
 
@@ -80,14 +101,14 @@ jobs:
       show-input-summary: false
       target-branch: ${{ inputs.expected-base }}
       version: ${{ matrix.version }}
-      release-tag: ${{ format('{0}@{1}', matrix.name, matrix.version) }}
-      tag-prefix: ${{ format('{0}@', matrix.name) }}
+      release-tag: ${{ matrix.identity.tagName }}
+      tag-prefix: ${{ matrix.identity.tagPrefix }}
       package-name: ${{ matrix.name }}
       package-directory: ${{ matrix.directory }}
       target-key: ${{ matrix.directory }}
       approved-changelog: true
       approved-sha: ${{ needs.verify.outputs.merge-sha }}
-      release-name: ${{ format('{0} v{1}', matrix.name, matrix.version) }}
+      release-name: ${{ matrix.identity.releaseName }}
       changelog-path: ${{ format('{0}/CHANGELOG.md', matrix.directory) }}
       dry-run: ${{ inputs.dry-run }}
 
