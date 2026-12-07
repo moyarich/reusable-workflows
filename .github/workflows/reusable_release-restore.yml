@@ -132,14 +132,20 @@ jobs:
             TAG="$EXACT_TAG"
           fi
           RELEASES="$(gh api --paginate --slurp "$REPO/releases?per_page=100")"
-          RELEASE="$(jq -c --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | first // empty' <<< "$RELEASES")"
+          MATCHING_RELEASES="$(jq -c --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)]' <<< "$RELEASES")"
+          if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
+            echo "::error::Several release records share $TAG; before-state is ambiguous."
+            exit 1
+          fi
+          RELEASE="$(jq -c 'first // empty' <<< "$MATCHING_RELEASES")"
           TAG_STATE=absent
           TAG_SHA=""
           RESPONSE="$(mktemp)"
-          if gh api "$REPO/git/ref/tags/$TAG" > "$RESPONSE" 2>"$RESPONSE.err"; then
+          ENCODED_TAG="$(jq -rn --arg value "$TAG" '$value | @uri')"
+          if gh api "$REPO/git/ref/tags/$ENCODED_TAG" > "$RESPONSE" 2>"$RESPONSE.err"; then
+            TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' < "$RESPONSE")"
             TAG_STATE=present
-            TAG_SHA="$(jq -r '.object.sha' < "$RESPONSE")"
-          elif grep -q 'HTTP 404' "$RESPONSE.err"; then
+          elif grep -Eq '\(HTTP 404\)$' "$RESPONSE.err"; then
             TAG_STATE=absent
           else
             echo "::error::Cannot verify existing tag $TAG; state is unknown."
@@ -665,17 +671,27 @@ jobs:
             RELEASE_STATUS=unknown
             RELEASE=""
             if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/after-releases.json"; then
-              RELEASE="$(jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty' "$RUNNER_TEMP/after-releases.json")"
-              RELEASE_STATUS="$([ -n "$RELEASE" ] && echo present || echo absent)"
+              MATCHING_RELEASES="$(jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)]' "$RUNNER_TEMP/after-releases.json")"
+              if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
+                echo "::warning::Several release records share $RELEASE_TAG; after-state is ambiguous."
+              else
+                RELEASE="$(jq -c 'first // empty' <<< "$MATCHING_RELEASES")"
+                RELEASE_STATUS="$([ -n "$RELEASE" ] && echo present || echo absent)"
+              fi
             else
               echo "::warning::Unable to fetch after-state releases."
             fi
             TAG_STATUS=unknown
             TAG_SHA=""
-            if gh api -i "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" > "$RUNNER_TEMP/after-tag-response" 2>&1; then
-              TAG_STATUS=present
-              TAG_SHA="$(sed -n '/^{/,$p' "$RUNNER_TEMP/after-tag-response" | jq -r '.object.sha // empty' 2>/dev/null || true)"
-            elif grep -Eq 'HTTP/[0-9.]+ 404|404 Not Found' "$RUNNER_TEMP/after-tag-response"; then
+            ENCODED_TAG="$(jq -rn --arg value "$RELEASE_TAG" '$value | @uri')"
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ENCODED_TAG" > "$RUNNER_TEMP/after-tag-response" 2>"$RUNNER_TEMP/after-tag-error"; then
+              if TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' "$RUNNER_TEMP/after-tag-response")"; then
+                TAG_STATUS=present
+              else
+                TAG_SHA=""
+                echo "::warning::After-state tag response has no valid object SHA."
+              fi
+            elif grep -Eq '\(HTTP 404\)$' "$RUNNER_TEMP/after-tag-error"; then
               TAG_STATUS=absent
             else
               echo "::warning::Unable to fetch after-state tag."

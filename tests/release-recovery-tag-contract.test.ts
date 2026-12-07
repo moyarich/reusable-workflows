@@ -64,3 +64,25 @@ describe("release cleanup verification contract", () => {
     );
   });
 });
+
+describe("recovery audit snapshots", () => {
+  for (const operation of ["reset", "restore"]) {
+    it(`${operation} rejects ambiguous before-state and reports unknown after-state`, () => {
+      const source = readFileSync(
+        new URL(
+          `../.github/workflows/reusable_release-${operation}.yml`,
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      expect(source).toContain("before-state is ambiguous");
+      expect(source).toContain("after-state is ambiguous");
+      expect(source).toContain(
+        "After-state tag response has no valid object SHA",
+      );
+      expect(source).toContain("RELEASE_STATUS=unknown");
+      expect(source).toContain("TAG_STATUS=unknown");
+      expect(source.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(2);
+    });
+  }
+});
