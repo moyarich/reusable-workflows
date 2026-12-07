@@ -78,7 +78,9 @@ describe("npm registry publishing is safe to retry", () => {
   it("treats skipped existing versions as completed without hiding genuine registry failures", () => {
     expect(workflow).toContain("aggregateRegistryResults(");
     expect(workflow).toContain("One or more registry jobs failed");
-    expect(workflow).toContain("Required registry publication did not complete");
+    expect(workflow).toContain(
+      "Required registry publication did not complete",
+    );
   });
 
   it("uses OIDC for npm trusted publishing and propagates id-token permission through every nested stage", () => {
