@@ -532,6 +532,7 @@ jobs:
     if: ${{ needs.resolve.result == 'success' && needs.restore-tag.result == 'success' }}
     permissions:
       contents: write
+      packages: read
       pull-requests: read
     uses: $/.github/workflows/reusable_release-drafter.yml
     with:
