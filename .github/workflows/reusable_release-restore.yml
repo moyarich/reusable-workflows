@@ -225,7 +225,9 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-identity-runtime
           persist-credentials: false
-          sparse-checkout: actions
+          sparse-checkout: |
+            actions
+            packages/workspace-tools/src/release-identity/recovery-identity.ts
           sparse-checkout-cone-mode: false
 
       - name: Resolve Workspace Tools CLI
@@ -325,18 +327,14 @@ jobs:
           else
             CHANGELOG_PATH="$PACKAGE_DIRECTORY/CHANGELOG.md"
           fi
-          TAG_PREFIX="$PACKAGE_NAME@"
-
-          if [ -n "$CUSTOM_TAG_PREFIX" ]; then
-            TAG_PREFIX="$CUSTOM_TAG_PREFIX"
-          fi
-
-          RELEASE_TAG="$TAG_PREFIX$PACKAGE_VERSION"
-          if [ "$MATCH_MODE" = exact ] && [ "$PACKAGE_DIRECTORY" != "." ] && [ "$EXACT_TAG" = "$PACKAGE_DIRECTORY@$PACKAGE_VERSION" ]; then
-            TAG_PREFIX="$PACKAGE_DIRECTORY@"
-            RELEASE_TAG="$EXACT_TAG"
-          fi
-          RELEASE_NAME="$PACKAGE_NAME v$PACKAGE_VERSION"
+          IDENTITY="$(node --input-type=module -e '
+            import { resolveRecoveryIdentity } from "./.github/reusable-workflows-identity-runtime/packages/workspace-tools/src/release-identity/recovery-identity.ts";
+            const [packageName, packageDirectory, version, customTagPrefix, matchMode, exactTag] = process.argv.slice(1);
+            console.log(JSON.stringify(resolveRecoveryIdentity({ packageName, packageDirectory, version, customTagPrefix, matchMode, exactTag })));
+          ' "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
+          TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
+          RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"
+          RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"
 
           NPM_REGISTRY_STATE="unknown"
           GITHUB_REGISTRY_STATE="unknown"
@@ -422,26 +420,7 @@ jobs:
             exit 1
           fi
 
-          case "$MATCH_MODE" in
-            package-json)
-              RELEASE_QUERY="$RELEASE_TAG"
-              ;;
-            exact)
-              if [ -z "$EXACT_TAG" ]; then
-                echo "::error::exact-tag is required when match-mode is exact."
-                exit 1
-              fi
-              if [ "$EXACT_TAG" != "$RELEASE_TAG" ]; then
-                echo "::error::Exact tag must match the selected package and version (canonical or legacy): $RELEASE_TAG"
-                exit 1
-              fi
-              RELEASE_QUERY="$EXACT_TAG"
-              ;;
-            *)
-              echo "::error::match-mode must be package-json or exact."
-              exit 1
-              ;;
-          esac
+          RELEASE_QUERY="$RELEASE_TAG"
 
           TAGS="$(
             gh api --paginate "repos/${{ github.repository }}/tags?per_page=100" --jq '.[].name'
