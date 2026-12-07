@@ -9,7 +9,11 @@ import {
   finalizeChangelog,
   releaseChangelogEntry,
 } from "./keep-a-changelog.ts";
-import { discoverPublishedVersions } from "./publication-state.ts";
+import {
+  discoverPublishedVersions,
+  PublicationLookupError,
+} from "./publication-state.ts";
+import semver from "semver";
 import { draftPlanningPackages } from "./draft-planning-packages.ts";
 import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
 import { execFileSync } from "node:child_process";
@@ -169,9 +173,71 @@ async function prepareWithChangesets() {
   const planningPackages = values.draftScope
     ? draftPlanningPackages(eligible, selected)
     : eligible;
-  const publishedVersions = Object.hasOwn(state, "publishedVersions")
-    ? state.publishedVersions
-    : discoverPublishedVersions(root, planningPackages);
+  let publishedVersions;
+  try {
+    publishedVersions = Object.hasOwn(state, "publishedVersions")
+      ? state.publishedVersions
+      : discoverPublishedVersions(
+          root,
+          values.draftScope
+            ? [
+                ...selected,
+                ...planningPackages.filter((p) => !selected.includes(p)),
+              ]
+            : planningPackages,
+        );
+  } catch (error) {
+    // A provisional draft is not evidence of publication. Only the selected
+    // untagged target may use this path; preparation and writes remain strict.
+    const target = selected[0];
+    if (
+      !values.draftScope ||
+      values.versionMode !== "auto" ||
+      selected.length !== 1 ||
+      !(error instanceof PublicationLookupError) ||
+      !error.notFound ||
+      error.packageName !== target.manifest.name
+    )
+      throw error;
+    const prefixes = [target.manifest.name + "@", target.directory + "@"];
+    if (target.directory === ".") prefixes.push("v");
+    const tags = execFileSync(
+      "git",
+      ["tag", "--list", ...prefixes.map((p) => p + "*")],
+      {
+        cwd: root,
+        encoding: "utf8",
+      },
+    ).trim();
+    const current = target.manifest.version;
+    const initial = values.initialVersion;
+    if (
+      tags ||
+      !semver.valid(current) ||
+      semver.prerelease(current) ||
+      !semver.valid(initial) ||
+      semver.prerelease(initial)
+    )
+      throw error;
+    const version = semver.gt(current, initial) ? current : initial;
+    console.error(
+      "::warning::Registry publication state is unverified for " +
+        target.manifest.name +
+        "; proposing a provisional draft only. Verify publication before preparation.",
+    );
+    return {
+      schemaVersion: 1,
+      packages: [
+        {
+          name: target.manifest.name,
+          directory: target.directory,
+          currentVersion: current,
+          version,
+        },
+      ],
+      changedFiles: [],
+    };
+  }
   const allChangelogs =
     values.changelog || values.changelogFromGit || outputNotes;
   const plan = await planChangesetsRelease(root, planningPackages, selected, {

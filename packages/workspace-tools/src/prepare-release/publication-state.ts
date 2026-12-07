@@ -18,6 +18,23 @@ export type RegistryCommand = (
 
 // Query actual registry versions rather than assuming a local tag was published.
 // Registry/network/authentication failures are never treated as first releases.
+/** An unsuccessful registry query; it never establishes publication state. */
+export class PublicationLookupError extends Error {
+  readonly packageName: string;
+  readonly notFound: boolean;
+
+  constructor(packageName: string, notFound: boolean, cause: unknown) {
+    super(
+      "Unable to verify publication state for " +
+        packageName +
+        "; check registry access or supply verified --changesets-state",
+      { cause },
+    );
+    this.packageName = packageName;
+    this.notFound = notFound;
+  }
+}
+
 /** Query stable versions from configured registries; never infer first releases from failed requests. */
 export function discoverPublishedVersions(
   root: string,
@@ -48,12 +65,16 @@ export function discoverPublishedVersions(
     } catch (error) {
       // A registry may conceal unauthorized packages with 404. Do not
       // infer a first release or fall back to a version bump on this error.
-      throw new Error(
-        "Unable to verify publication state for " +
-          name +
-          "; check registry access or supply verified --changesets-state",
-        { cause: error },
-      );
+      let notFound = false;
+      if (error && typeof error === "object" && "stdout" in error) {
+        try {
+          const response = JSON.parse(String(error.stdout));
+          notFound = response?.error?.code === "E404";
+        } catch {
+          // Unstructured failures are not eligible for a provisional draft.
+        }
+      }
+      throw new PublicationLookupError(name, notFound, error);
     }
     let versions: unknown;
     try {
