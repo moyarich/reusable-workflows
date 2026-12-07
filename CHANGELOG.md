@@ -32,7 +32,9 @@
 - **Reliable release validation** — Retry temporary GitHub API read failures during draft previews, revalidation and release updates, without retrying writes. Report GitHub CLI and Node.js release lookup failures separately, and block release changes when the release identity cannot be verified.
 - **Package asset preparation** — Prepare assets after draft selection and verify existing tagged source when resuming interrupted releases.
 - **Publication checks** — Build workspace dependencies before packaging, recognize already published versions and keep staged releases pending until required registry checks succeed.
-- **Release recovery** — Preserve immutable and finalized releases and improve verification of canonical and legacy tags.
+- **Release recovery** — Share Reset and Restore before/after audits, reject ambiguous release records and validate tag references before reporting state; preserve immutable and finalized releases.
+- **Publication verification** — Require matching npm archive checksums and at least one required registry before finalizing staged releases. Reject malformed or duplicate publication markers and invalid registry result records.
+- **Release identity** — Share tag and release-name construction across drafting, recovery, publishing and package asset preparation while retaining existing tag scope conventions.
 - **Workflow summaries** — Remove redundant discovery columns and duplicate asset and reset reporting; annotate missing changelog data.
 - **CI concurrency** — Cancel superseded PR validation, isolate independent CI operations and retry supported formatting and lockfile repairs after concurrent updates.
 - **Workflow runtime** — Avoid failures caused by unpublished internal tooling versions.
