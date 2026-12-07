@@ -4,63 +4,62 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## Unreleased
 
+## [0.2.3]
+
+This release makes reusable workflows easier to adopt and operate across repositories, with independent repository releases, reviewable package releases, safer publishing and clearer CI results.
+
 ### Upgrade notes
 
-- **Reusable workflow filenames** — Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points;
-- **Workspace Tools distribution** — The repository now contains the independently versioned `@moyarich/workspace-tools` npm workspace. Workflows can resolve tools from a registry, the current checkout or a version-matched upstream checkout. Standalone Actions use bundled runtime entry points rather than requiring the npm executable at runtime.
-- **Registry configuration** — Shared package, VS Code and browser registry defaults live under `.github/reusable-configurations/`. Use the appropriate caller configuration and map registry credentials through the supported workflow secrets rather than assuming one registry or token fits every destination.
+- **Update renamed workflow references.** Repository and package automatic draft workflows now have distinct names. Refresh distributed callers and update any manual dispatch or workflow filename references. The unified `release-prepare-pr.yml` caller replaces the separate release preparation callers.
+- **Review registry configuration.** Use the shared defaults under `.github/reusable-configurations/` and map registry credentials through the supported workflow secrets.
+- **No separate CLI installation for normal workflow callers.** Workspace Tools is independently versioned and resolved by the workflows. Direct CLI users should consult the [Workspace Tools changelog](packages/workspace-tools/CHANGELOG.md) for compatibility changes.
 
 ### Release preparation and review
 
-- **Release target selection** — Prepare package releases or repository releases through a single distributed `release-prepare-pr.yml` caller. Repository targets use a conventional source tag and GitHub Release without npm publication; package targets select their artifact type and configured publication destinations independently.
-- **Editable release preparation PRs** — Preview version changes, internal dependency updates and release manifests before publication. Use `create-pr-without-version-changes` for editable review PRs even when the selected version is unchanged, in either target scope. Distributed callers enable this by default; dry-run mode remains available. Preparation never publishes a release.
-- **Repository preparation portability** — Use the upstream reusable repository preparation workflow to select stable automatic, bump, manifest or exact versions independently of workspace package versions. Release tooling is checked out from the called workflow revision, rather than requiring consumers to maintain their own copy.
-- **Shared release planning** — Stable automatic and bump modes use the internal Changesets planner; exact, package-json and prerelease requests use the native resolver. Supply verified publication state and approved targets where needed.
-- **Optional changelog generation** — Prepare notes from reviewed entries, existing drafts, package-scoped history and dependency changes. Choose file, Markdown or JSON output; preview generated notes without editing changelog files.
-- **Approved release routing** — Recognize merged release preparation PRs on the target branch or explicitly replay a merged PR by number. Verify the approved package selection and merge revision before drafting from the reviewed versioned changelog.
+- **Release the repository independently of its packages.** Prepare a source tag and GitHub Release without publishing an npm package. Package releases independently select the artifact type and publication destinations. ([#415](https://github.com/moyarich/reusable-workflows/pull/415))
+- **One release preparation workflow.** Select repository or package releases, preview versions and dependency updates, and review the proposed changes in a pull request before publication. Review PRs can also be created without a version bump; distributed callers enable this by default. ([#418](https://github.com/moyarich/reusable-workflows/pull/418), [#419](https://github.com/moyarich/reusable-workflows/pull/419))
+- **Flexible version and changelog preparation.** Select automatic, bump, manifest or exact versions; preview release notes as Markdown or JSON, or write reviewed notes to changelog files. Approved releases verify the reviewed merge revision and package selection.
 
-### Release drafts and lifecycle
+### Release drafts and assets
 
-- **Persistent draft reconciliation** — Use Release Drafter v7.11.0 with exact canonical identity checks. Preserve curated draft notes, reconcile newly eligible PRs, recognize versioned and Unreleased changelog sections, and avoid drafting unchanged or test-only packages.
-- **Canonical GitHub Release identity** — Reuse existing releases by canonical tag and release ID even when GitHub exposes an opaque draft identifier. Prefer published releases, reject ambiguous matches, and preserve existing release notes and assets during reconciliation.
-- **Separate packaging, publication and finalization** — Prepare canonical release assets from the selected version, publish to configured registries, and finalize the staged GitHub Release only when the required publication checks succeed. Keep draft releases from advancing major compatibility tags.
-- **Release verification and visibility** — Report release identity, selected packages, registry verification progress, required versus optional destinations, and skipped or blocked outcomes in workflow summaries. Preserve a staged draft while required publication remains pending.
-- **Concurrent drafting safeguards** — Skip superseded automatic draft writes when the target branch advances; approved and explicit requests continue to fail on revision mismatch. Report expected and actual revisions and reject unexpected changes to existing release identity or curated notes.
+- **Separate repository and package draft workflows.** Find the appropriate automatic draft workflow more easily and keep distributed callers synchronized. ([#422](https://github.com/moyarich/reusable-workflows/pull/422))
+- **Reliable draft updates.** Preserve curated notes and existing assets, reuse matching drafts, and avoid duplicate releases or stale updates when branches advance. Refresh drafts after automated distribution repairs. ([#412](https://github.com/moyarich/reusable-workflows/pull/412), [#413](https://github.com/moyarich/reusable-workflows/pull/413), [#430](https://github.com/moyarich/reusable-workflows/pull/430))
+- **Prepare assets after draft selection.** Resume asset preparation from the verified tagged source when a tag already exists, rather than rebuilding from an unrelated revision. ([#423](https://github.com/moyarich/reusable-workflows/pull/423), [#427](https://github.com/moyarich/reusable-workflows/pull/427))
+- **Safer release finalization.** Keep drafts staged until required registry publication checks pass. Preserve existing assets and notes, and advance major compatibility tags only after publication.
 
 ### Publishing and registries
 
-- **Unified npm publishing** — Use the registry matrix as the single publishing path, with dry-run identity validation, dependency-ordered workspace publication, isolated per-package archives and registry-specific results.
-- **Config-driven registry credentials** — Resolve npm and VS Code registry authentication through configured `token-source` values, including GitHub-provided tokens and caller secrets. Keep publication registry routing separate from dependency installation defaults.
-- **Registry-aware npm publication** — Support npm staging, recognize already published versions without attempting duplicate publication, and verify archive identity before reporting success. Build workspace dependencies before canonical packaging.
-- **VS Code extensions** — Consolidate Marketplace and Open VSX publishing through configured registry destinations and attach verified VSIX artifacts to canonical release drafts.
-- **Browser extensions** — Configure Chrome Web Store and Firefox Add-ons destinations with enabled and required policies, validate extension identity, and use an approval environment for non-preview store submissions.
+- **Unified npm publishing.** Publish packages in dependency order to configured registries, with dry-run validation, isolated archives and accurate reporting for already published versions.
+- **Configurable credentials and destinations.** Map registry authentication through `token-source` values, including GitHub tokens and caller secrets. Distinguish required and optional destinations.
+- **VS Code and browser extension publishing.** Configure Marketplace, Open VSX, Chrome Web Store and Firefox Add-ons destinations. Attach verified extension artifacts to release drafts and require approval for actual browser store submissions.
+- **Reliable packaging.** Build workspace dependencies before packaging, verify canonical archive identity and avoid duplicate publication.
 
 ### Release recovery
 
-- **Published asset backfill** — Recover original npm, VS Code or browser archives from supported retained artifacts or registries using the exact release tag and independently recorded SHA-256 digest. Require approval for actual attachment and preserve existing matching assets.
-- **Safer reset and restore** — Support explicit legacy tags and canonical package-name tags, isolate registry probes, and report artifact equivalence diagnostics. Historical recovery can use current verification tooling while checking the original tagged package content.
-- **Publication protections** — Preserve finalized or immutable releases and reject mismatched canonical archives instead of silently replacing published content.
+- **Recover missing release assets.** Backfill original npm or extension archives from supported retained artifacts or registries using the exact release tag and independently recorded checksum.
+- **Safer reset and restore.** Preview recovery, support canonical and legacy tags, and protect finalized or immutable releases from unintended modification.
 
 ### Workflow synchronization and caller integration
 
-- **Discoverable release and publish choices** — Synchronize publishable workspace package options in manual release, draft and publish workflows. Retain `all`, remove obsolete choices and leave unchanged selectors untouched.
-- **Authorized workflow updates** — Support caller-mapped `workflow-token` secrets when updating workflow files, independently of the caller's secret naming convention.
-- **Safe workflow file synchronization** — Refresh existing synchronization PRs, preserve intentional base-branch deletions, handle workflow filename migrations and safe removals, and handle large synchronization changes. Retire `release-create-pr.yml`, `release-prepare-files-pr.yml` and `release-prepare-repository-pr.yml` only when their unified replacement is selected for synchronization.
-- **Synchronization visibility** — Report discovered packages, targeted workflows, destination status and resulting commits in Actions summaries. Support manual and repository-triggered synchronization.
+- **Keep manual package choices current.** Discover eligible packages, preserve the `all` choice and remove obsolete options without rewriting unchanged selectors.
+- **Safer caller updates.** Support caller-mapped workflow authorization tokens, refresh synchronization PRs and migrate retired workflow filenames only when their replacement is selected. ([#401](https://github.com/moyarich/reusable-workflows/pull/401), [#402](https://github.com/moyarich/reusable-workflows/pull/402))
 
-### CI and package quality
+### CI and quality checks
 
-- **Cross-platform npm validation** — Opt in to `reusable_ci_npm-cross-platform.yml` to validate package tarballs on configurable runner and Node.js matrices. Defaults cover Linux x64 and ARM, Windows, and macOS ARM and Intel with Node.js 24.
-- **Installable package checks** — Validate isolated tarball installation, executable syntax, modern Node.js exports including subpath and wildcard exports, CLI-only packages and browser-only packages. Support standalone projects without workspace scripts.
-- **Browser and documentation checks** — Discover Playwright configurations, run optional playground navigation tests, and provide reusable Storybook validation.
-- **Reliable CI repairs** — Retry lockfile and Prettier updates after concurrent pushes, avoid dirty checkout failures, and support guarded atomic security-only dependency repairs.
-- **Current GitHub Actions tooling** — Update official Actions and Node.js compatibility, validate workflows with Actionlint, and fall back to a Go build if the pinned Actionlint download encounters a server error.
+- **Optional cross-platform npm package validation.** Test installable tarballs on configurable Linux, Windows and macOS runners and Node.js versions. ([#408](https://github.com/moyarich/reusable-workflows/pull/408))
+- **Support standalone projects.** Validate modern package exports, CLI and browser packages, and standalone browser test scripts without requiring workspace-specific scripts. ([#416](https://github.com/moyarich/reusable-workflows/pull/416))
+- **More reliable CI repairs and validation.** Retry lockfile and formatting repairs after concurrent pushes, isolate CI concurrency and cancel superseded PR validation. ([#429](https://github.com/moyarich/reusable-workflows/pull/429))
+- **Current GitHub Actions support.** Update official Actions and Node.js compatibility, validate workflow definitions with Actionlint, and support configurable Playwright and Storybook checks.
 
-### Standalone Actions and runtime compatibility
+### Workflow summaries and diagnostics
 
-- **Self-contained standalone Actions** — Use bundled runtime entry points without installing a separate Workspace Tools CLI in consumer jobs.
-- **Version-matched runtime resolution** — Resolve bundled action code and shared schemas from the reusable workflow revision, keeping consumer checkout and runtime source separate.
-- **Verified workflow dispatch** — Dispatch required workflows with explicit inputs and verify the returned run ID, branch, commit and successful conclusion rather than inferring which run belongs to a request.
+- **Clearer package discovery and asset summaries.** Show relevant package and publication information without redundant columns or repeated output. ([#424](https://github.com/moyarich/reusable-workflows/pull/424), [#425](https://github.com/moyarich/reusable-workflows/pull/425))
+- **Actionable annotations.** Highlight missing release changelog data and remove duplicate reset summaries. ([#426](https://github.com/moyarich/reusable-workflows/pull/426), [#428](https://github.com/moyarich/reusable-workflows/pull/428))
+
+### Runtime compatibility
+
+- **Version-matched tooling.** Reusable workflows resolve shared tooling from the selected workflow revision; standalone Actions use bundled entry points. Internal builds use the local Workspace Tools package without requiring an unpublished registry version. ([#431](https://github.com/moyarich/reusable-workflows/pull/431))
+- **Verified workflow dispatch.** Verify the resulting workflow run, branch, commit and conclusion when coordinating automated operations.
 
 ## [0.2.2] - 2026-10-13
 
