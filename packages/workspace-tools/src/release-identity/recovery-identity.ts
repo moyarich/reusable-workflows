@@ -24,10 +24,7 @@ export function resolveRecoveryIdentity(input: {
     if (!exactTag) {
       throw new Error("exact-tag is required when match-mode is exact.");
     }
-    if (
-      directory.packageDirectory !== "." &&
-      exactTag === directory.tagName
-    ) {
+    if (directory.packageDirectory !== "." && exactTag === directory.tagName) {
       tagPrefix = directory.tagPrefix;
     }
     if (exactTag !== `${tagPrefix}${named.version}`) {

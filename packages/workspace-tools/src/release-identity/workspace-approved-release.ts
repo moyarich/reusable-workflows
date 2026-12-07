@@ -70,7 +70,8 @@ export function planApprovedRelease(
     }
     selected.set(item.name, {
       ...item,
-      tag: releaseIdentity({ directory: item.directory, manifest: actual }).tagName,
+      tag: releaseIdentity({ directory: item.directory, manifest: actual })
+        .tagName,
       dependencies: publishDependencyNames(actual),
       stage: -1,
     });
