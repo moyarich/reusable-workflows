@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+const snapshot = readFileSync(
+  new URL(
+    "../.github/workflows/reusable_release-recovery-snapshot.yml",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
 describe("release recovery tag contract", () => {
   for (const operation of ["reset", "restore"]) {
     it(`${operation} uses manifest names for root and workspace packages`, () => {
@@ -11,7 +19,7 @@ describe("release recovery tag contract", () => {
         ),
         "utf8",
       );
-      expect(source).toContain('TAG="$PACKAGE_NAME@$VERSION"');
+      expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
       expect(source).toContain("resolveRecoveryIdentity");
       expect(source).toContain(
         "packages/workspace-tools/src/release-identity/recovery-identity.ts",
@@ -21,7 +29,7 @@ describe("release recovery tag contract", () => {
       expect(source).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
       expect(source).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
       expect(source).toContain(".immutable // false");
-      expect(source).toContain('TAG="$EXACT_TAG"');
+      expect(snapshot).toContain('TAG="$EXACT_TAG"');
       const bulk = readFileSync(
         new URL(
           `../.github/workflows/reusable_release-bulk-${operation}.yml`,
@@ -75,14 +83,18 @@ describe("recovery audit snapshots", () => {
         ),
         "utf8",
       );
-      expect(source).toContain("before-state is ambiguous");
+      expect(snapshot).toContain("before-state is ambiguous");
+      expect(source).toContain(
+        "uses: ./.github/workflows/reusable_release-recovery-snapshot.yml",
+      );
       expect(source).toContain("after-state is ambiguous");
       expect(source).toContain(
         "After-state tag response has no valid object SHA",
       );
       expect(source).toContain("RELEASE_STATUS=unknown");
       expect(source).toContain("TAG_STATUS=unknown");
-      expect(source.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(2);
+      expect(source.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
+      expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
     });
   }
 });
