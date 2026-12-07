@@ -37,6 +37,7 @@ jobs:
     name: Reusable release drafter
     permissions:
       contents: write
+      packages: read
       pull-requests: read
     uses: $/.github/workflows/reusable_release-drafter.yml
     with:
@@ -53,6 +54,7 @@ jobs:
     name: First release without changelog
     permissions:
       contents: write
+      packages: read
       pull-requests: read
     uses: $/.github/workflows/reusable_release-drafter.yml
     with:
@@ -118,6 +120,7 @@ jobs:
     name: First release without changelog or scoped history
     permissions:
       contents: write
+      packages: read
       pull-requests: read
     uses: $/.github/workflows/reusable_release-drafter.yml
     with:

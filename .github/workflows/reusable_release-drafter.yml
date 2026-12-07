@@ -188,6 +188,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: read
       pull-requests: read
     concurrency:
       # Read-only previews must not compete with the repository-wide write lock.
@@ -412,6 +413,7 @@ jobs:
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
           AUTOMATIC_PLANNER_CHECKOUT: ${{ steps.automatic-planner-checkout.outcome }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -422,6 +424,10 @@ jobs:
           npm exec --prefix "$tools" --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
           plan="$(mktemp -d "$RUNNER_TEMP/draft-plan.XXXXXX")"
           trap 'rm -rf "$plan"' EXIT
+          # Authenticate only to GitHub Packages; never send the GitHub token to npmjs.
+          umask 077
+          export npm_config_userconfig="$plan/npmrc"
+          printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$npm_config_userconfig"
           selector="${PACKAGE_NAME:-${TARGET_PATH:-.}}"
           if [[ "$TARGET_PATH" == "." && "$PACKAGE_NAME" == root ]]; then
             selector=.
