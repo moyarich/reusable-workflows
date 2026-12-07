@@ -55,6 +55,8 @@ describe("approved release identity matrix", () => {
     expect(approved).toContain('pkg.version, "package-name"');
     expect(approved).toContain("release-tag: ${{ matrix.identity.tagName }}");
     expect(approved).toContain("tag-prefix: ${{ matrix.identity.tagPrefix }}");
-    expect(approved).toContain("release-name: ${{ matrix.identity.releaseName }}");
+    expect(approved).toContain(
+      "release-name: ${{ matrix.identity.releaseName }}",
+    );
   });
 });
