@@ -1,10 +1,5 @@
 import { test, expect } from "vitest";
-import {
-  readFileSync,
-  writeFileSync,
-  mkdtempSync,
-  rmSync,
-} from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,23 +52,19 @@ function select(version, releases) {
     writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "output"), "");
-    const result = spawnSync(
-      process.execPath,
-      [cli],
-      {
-        cwd: root,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          TAG_PREFIX: "@example/pkg@",
-          TARGET_PATH: ".",
-          TARGET_BRANCH: "main",
-          BUMP: "patch",
-          RELEASES_FILE: join(root, "releases.json"),
-          GITHUB_OUTPUT: join(root, "output"),
-        },
+    const result = spawnSync(process.execPath, [cli], {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        TAG_PREFIX: "@example/pkg@",
+        TARGET_PATH: ".",
+        TARGET_BRANCH: "main",
+        BUMP: "patch",
+        RELEASES_FILE: join(root, "releases.json"),
+        GITHUB_OUTPUT: join(root, "output"),
       },
-    );
+    });
     return {
       status: result.status,
       output: readFileSync(join(root, "output"), "utf8").trim(),
