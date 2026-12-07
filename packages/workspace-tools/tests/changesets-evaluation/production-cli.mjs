@@ -404,6 +404,7 @@ try {
       [
         "const args = process.argv.slice(2);",
         'if (args[0] !== "view" || args[2] !== "versions" || !args.includes("--prefer-online")) process.exit(99);',
+        'if (process.env.FIXTURE_STRUCTURED_404) { console.log(JSON.stringify({error:{code:"E404"}})); process.exit(1); }',
         'if (process.env.FIXTURE_REGISTRY_FAILURE) { console.error("E404"); process.exit(1); }',
         'if (args[1] === "@fixture/core") console.log(JSON.stringify(["0.1.0", "0.3.0-beta.1", "0.0.9"]));',
         'else if (args[1] === "@fixture/addon") console.log(JSON.stringify("0.1.0"));',
@@ -451,6 +452,31 @@ try {
   mkdirSync(firstDir);
   const firstManifest = join(firstDir, "package.json");
   write(firstManifest, { name: "@fixture/first", version: "0.0.0" });
+  const provisionalArgs = [
+    cli,
+    "--package",
+    "@fixture/first",
+    "--draft-scope",
+    "--initial-version",
+    "0.3.2",
+  ];
+  const provisionalRun = (args) =>
+    execFileSync(process.execPath, args, {
+      cwd: root,
+      env: { ...env, FIXTURE_STRUCTURED_404: "1" },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  const provisional = JSON.parse(provisionalRun(provisionalArgs));
+  assert.equal(provisional.packages[0].version, "0.3.2");
+  assert.deepEqual(provisional.changedFiles, []);
+  assert.equal(JSON.parse(readFileSync(firstManifest, "utf8")).version, "0.0.0");
+  assert.throws(() => provisionalRun(provisionalArgs.filter((arg) => arg !== "--draft-scope")), /Unable to verify publication state/);
+  assert.throws(() => provisionalRun([...provisionalArgs, "--write"]), /Draft scope requires/);
+  git("tag", "@fixture/first@0.1.0");
+  assert.throws(() => provisionalRun(provisionalArgs), /Unable to verify publication state/);
+  git("tag", "-d", "@fixture/first@0.1.0");
+
   write(state, {
     publishedVersions: {
       "@fixture/core": "0.1.0",
