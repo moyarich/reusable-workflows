@@ -17,7 +17,7 @@ describe("release recovery tag contract", () => {
         "packages/workspace-tools/src/release-identity/recovery-identity.ts",
       );
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
-      expect(source).toContain("node-version: \"24\"");
+      expect(source).toContain('node-version: "24"');
       expect(source).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
       expect(source).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
       expect(source).toContain(".immutable // false");
