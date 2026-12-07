@@ -61,17 +61,17 @@ Configure publication destinations and credentials using the supported caller in
 
 Use the distributed caller templates for ready-to-run workflows, or call a reusable workflow directly from your own jobs.
 
-| Goal | Reusable workflow |
-| --- | --- |
-| Validate GitHub Actions | [Actionlint](.github/workflows/reusable_actionlint.yml) |
-| Check npm package contents | [npm package lint](.github/workflows/reusable_ci_npm-package-lint.yml) |
-| Test packages on Linux, Windows and macOS | [Cross-platform npm CI](.github/workflows/reusable_ci_npm-cross-platform.yml) |
-| Run browser or component checks | [Playwright](.github/workflows/reusable_ci_playwright.yml) / [Storybook](.github/workflows/reusable_ci_storybook.yml) |
-| Deploy a static site | [GitHub Pages](.github/workflows/reusable_github-pages.yml) |
-| Discover workspace packages | [Package discovery](.github/workflows/reusable_discover-packages.yml) |
-| Publish npm packages | [Single package](.github/workflows/reusable_npm-publish.yml) / [Workspace publishing](.github/workflows/reusable_bulk-npm-publish.yml) |
-| Publish extensions | [VS Code](.github/workflows/reusable_vscode-publish.yml) / [Browser extensions](.github/workflows/reusable_browser-extension-publish.yml) |
-| Recover original release assets | [Asset backfill](.github/workflows/reusable_release-backfill-assets.yml) |
+| Goal                                      | Reusable workflow                                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Validate GitHub Actions                   | [Actionlint](.github/workflows/reusable_actionlint.yml)                                                                                   |
+| Check npm package contents                | [npm package lint](.github/workflows/reusable_ci_npm-package-lint.yml)                                                                    |
+| Test packages on Linux, Windows and macOS | [Cross-platform npm CI](.github/workflows/reusable_ci_npm-cross-platform.yml)                                                             |
+| Run browser or component checks           | [Playwright](.github/workflows/reusable_ci_playwright.yml) / [Storybook](.github/workflows/reusable_ci_storybook.yml)                     |
+| Deploy a static site                      | [GitHub Pages](.github/workflows/reusable_github-pages.yml)                                                                               |
+| Discover workspace packages               | [Package discovery](.github/workflows/reusable_discover-packages.yml)                                                                     |
+| Publish npm packages                      | [Single package](.github/workflows/reusable_npm-publish.yml) / [Workspace publishing](.github/workflows/reusable_bulk-npm-publish.yml)    |
+| Publish extensions                        | [VS Code](.github/workflows/reusable_vscode-publish.yml) / [Browser extensions](.github/workflows/reusable_browser-extension-publish.yml) |
+| Recover original release assets           | [Asset backfill](.github/workflows/reusable_release-backfill-assets.yml)                                                                  |
 
 For package discovery, use the `matrix` output for downstream matrix jobs. The `packages` output is a structured report containing `included`, `filtered` and `total`.
 
@@ -79,15 +79,15 @@ For package discovery, use the `matrix` output for downstream matrix jobs. The `
 
 **[Explore the documentation](https://moyarich.github.io/reusable-workflows/)**
 
-| Resource                                                      | Description                                                               |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| [Getting Started](docs/01-getting-started/page.mdx)           | Set up your first reusable workflow.                                      |
-| [Available Workflows](docs/02-workflows/page.mdx)             | Discover workflows by purpose and capability.                             |
-| [Workflow Reference](docs/03-reference/01-workflows/page.mdx) | Explore supported inputs, secrets, permissions, and outputs.              |
-| [Examples](examples/)                                         | Browse practical, copyable workflow configurations.                       |
-| [Release Preparation](docs/release-preparation.md)            | Prepare repository and package release review PRs. |
-| [Release Drafter](docs/release-drafter-dispatch/page.mdx)     | Configure release drafting and synchronization.                           |
-| [CI Self-Healing](examples/ci-self-heal/page.mdx)             | Explore automated CI recovery and safeguards.                             |
+| Resource                                                      | Description                                                  |
+| ------------------------------------------------------------- | ------------------------------------------------------------ |
+| [Getting Started](docs/01-getting-started/page.mdx)           | Set up your first reusable workflow.                         |
+| [Available Workflows](docs/02-workflows/page.mdx)             | Discover workflows by purpose and capability.                |
+| [Workflow Reference](docs/03-reference/01-workflows/page.mdx) | Explore supported inputs, secrets, permissions, and outputs. |
+| [Examples](examples/)                                         | Browse practical, copyable workflow configurations.          |
+| [Release Preparation](docs/release-preparation.md)            | Prepare repository and package release review PRs.           |
+| [Release Drafter](docs/release-drafter-dispatch/page.mdx)     | Configure release drafting and synchronization.              |
+| [CI Self-Healing](examples/ci-self-heal/page.mdx)             | Explore automated CI recovery and safeguards.                |
 
 ## Copy workflow callers
 
