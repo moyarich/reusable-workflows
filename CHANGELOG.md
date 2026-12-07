@@ -4,8 +4,6 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## Unreleased
 
-## [0.2.3]
-
 ### Upgrade notes
 
 - **Reusable workflow filenames** — Release preparation, selection, recovery, publishing and CI use consistently named reusable entry points;
