@@ -82,16 +82,21 @@ test("finalizes only marked drafts with canonical archives and all registries ve
       false,
     ),
   ).toBe("awaiting registry publication");
-  expect(await finalizeRelease(release, api, async () => registryDist, true)).toBe(
-    "ready (preview)",
-  );
+  expect(
+    await finalizeRelease(release, api, async () => registryDist, true),
+  ).toBe("ready (preview)");
   expect(count).toBe(0);
-  expect(await finalizeRelease(release, api, async () => registryDist, false)).toBe(
-    "published",
-  );
+  expect(
+    await finalizeRelease(release, api, async () => registryDist, false),
+  ).toBe("published");
   expect(count).toBe(1);
   await expect(
-    finalizeRelease({ ...release, assets: [] }, api, async () => registryDist, false),
+    finalizeRelease(
+      { ...release, assets: [] },
+      api,
+      async () => registryDist,
+      false,
+    ),
   ).rejects.toThrow();
   await expect(
     finalizeRelease(
@@ -114,16 +119,16 @@ test("temporary GitHub draft tags retain canonical publication identity", async 
     archive: async () => ({ sha1: registryChecksum }),
     publish: async (id, tag) => published.push({ id, tag }),
   };
-  expect(await finalizeRelease(draft, api, async () => registryDist, true)).toBe(
-    "ready (preview)",
-  );
+  expect(
+    await finalizeRelease(draft, api, async () => registryDist, true),
+  ).toBe("ready (preview)");
   expect(published).toEqual([]);
   expect(await finalizeRelease(draft, api, async () => false, false)).toBe(
     "awaiting registry publication",
   );
-  expect(await finalizeRelease(draft, api, async () => registryDist, false)).toBe(
-    "published",
-  );
+  expect(
+    await finalizeRelease(draft, api, async () => registryDist, false),
+  ).toBe("published");
   expect(published).toEqual([{ id: draft.id, tag: info.tag }]);
   await expect(
     finalizeRelease(
