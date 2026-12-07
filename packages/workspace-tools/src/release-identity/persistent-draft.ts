@@ -1,6 +1,7 @@
 import semver from "semver";
 import { readDraftTag } from "./release-marker.ts";
 import { readPublication } from "../release-publication/publication.ts";
+import { matchesCanonicalTag } from "../release-finalize/find-canonical-release.ts";
 
 interface DraftRecord {
   id: number;
@@ -36,8 +37,7 @@ export function selectPersistentDraft(
     if (!tag.startsWith(prefix)) return [];
     const version = tag.slice(prefix.length);
     if (!/^\d+\.\d+\.\d+/.test(version) || !semver.valid(version)) return [];
-    if (info && marker && info.tag !== marker)
-      throw Error("Conflicting release identity metadata: " + release.id);
+    matchesCanonicalTag(release, tag);
     if (
       info &&
       (info.schemaVersion !== 1 ||
@@ -50,8 +50,18 @@ export function selectPersistentDraft(
   });
   const completed = scoped
     .filter(({ release, info }) => !release.draft || info)
-    .sort((a, b) => semver.rcompare(a.version, b.version));
+    .sort(
+      (a, b) =>
+        semver.rcompare(a.version, b.version) ||
+        Number(a.release.draft) - Number(b.release.draft),
+    );
   const baseline = completed[0];
+  if (
+    baseline?.info &&
+    completed.filter(({ version }) => semver.eq(version, baseline.version))
+      .length > 1
+  )
+    throw Error("Ambiguous staged baseline: " + baseline.tag);
   const candidates = scoped.filter(
     ({ release, info, version }) =>
       release.draft &&
