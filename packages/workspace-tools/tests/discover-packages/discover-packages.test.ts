@@ -10,7 +10,10 @@ import {
   type DiscoverPackagesOptions,
 } from "../../src/discover-packages/discover-packages";
 
-import { declaredWorkspacePatterns, workspaceManifestFiles } from "../../src/workspace/discovery.ts";
+import {
+  declaredWorkspacePatterns,
+  workspaceManifestFiles,
+} from "../../src/workspace/discovery.ts";
 
 const originalCwd = process.cwd();
 const tempDirectories: string[] = [];
