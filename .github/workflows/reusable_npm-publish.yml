@@ -268,6 +268,7 @@ jobs:
           sparse-checkout: |
             actions
             actions/release
+            packages/workspace-tools/src/release-identity/release-identity.ts
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -307,6 +308,14 @@ jobs:
             echo "::error::Exact version is required when version-mode is exact."
             exit 1
           fi
+
+          publish_identity() {
+            node --experimental-strip-types --input-type=module -e '
+              import { releaseIdentity } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-identity.ts";
+              const [name, directory, version] = process.argv.slice(1);
+              console.log(JSON.stringify(releaseIdentity({ directory, manifest: { name, version } }, version, "package-name")));
+            ' "$1" "$2" "$3"
+          }
 
           REQUESTED_VERSION=""
           if [ "$VERSION_MODE" = "exact" ]; then
@@ -375,7 +384,8 @@ jobs:
 
             # Release drafts and immutable tags use the npm package name,
             # independently of the workspace directory or root location.
-            REQUESTED_RELEASE_TAG="$PACKAGE_NAME@$REQUESTED_VERSION"
+            REQUESTED_IDENTITY="$(publish_identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$REQUESTED_VERSION")"
+            REQUESTED_RELEASE_TAG="$(jq -er '.tagName' <<< "$REQUESTED_IDENTITY")"
 
             RELEASE_COMMIT="$(git rev-list -n 1 "$REQUESTED_RELEASE_TAG" 2>/dev/null || true)"
             if [ -z "$RELEASE_COMMIT" ]; then
@@ -445,12 +455,13 @@ jobs:
           {
             echo "name=$(jq -r '.packages[0].name' <<< "$PLAN")"
             echo "version=$PACKAGE_VERSION"
-            # Match reusable_release-workspace-package.yml's release identity.
-            # The Workspace Tools plan may still use a directory-based tag.
+            # Publication uses manifest-name scope even when a legacy plan uses directory scope.
             PACKAGE_NAME="$(jq -r '.packages[0].name' <<< "$PLAN")"
-            RELEASE_TAG="$PACKAGE_NAME@$PACKAGE_VERSION"
+            PACKAGE_DIRECTORY="$(jq -er '.packages[0].releaseIdentity.packageDirectory' <<< "$PLAN")"
+            IDENTITY="$(publish_identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION")"
+            RELEASE_TAG="$(jq -er '.tagName' <<< "$IDENTITY")"
             echo "release-tag=$RELEASE_TAG"
-            echo "release-name=$PACKAGE_NAME v$PACKAGE_VERSION"
+            echo "release-name=$(jq -er '.releaseName' <<< "$IDENTITY")"
             # Use one unique artifact namespace per npm package and version.
             # All nested reusable publishing calls share the same Actions run.
             ARTIFACT_KEY="$(printf '%s' "$PACKAGE_NAME@$PACKAGE_VERSION" | sha256sum | cut -c 1-24)"

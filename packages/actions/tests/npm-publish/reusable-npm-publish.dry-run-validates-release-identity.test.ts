@@ -39,6 +39,19 @@ describe("npm publish dry-run release identity validation", () => {
     expect(marker).toContain('required: "true"');
   });
 
+  it("uses version-matched manifest-name identity for both publication paths", () => {
+    const plan = step("Resolve publish plan", "Validate requested version");
+    expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
+    expect(plan).toContain('version, "package-name"');
+    expect(plan).toContain(
+      'publish_identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$REQUESTED_VERSION"',
+    );
+    expect(plan).toContain(
+      'publish_identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION"',
+    );
+    expect(plan).not.toContain('RELEASE_TAG="$PACKAGE_NAME@$PACKAGE_VERSION"');
+  });
+
   it("rejects missing requested release tags even in dry-run mode", () => {
     const plan = step("Resolve publish plan", "Validate requested version");
     expect(plan).toContain('if [ -z "$RELEASE_COMMIT" ]; then');
