@@ -1,3 +1,5 @@
+import { releaseIdentity } from "./release-identity.ts";
+
 /** Resolve recovery tags from a manifest at the selected source revision. */
 export function resolveRecoveryIdentity(input: {
   packageName: string;
@@ -11,18 +13,24 @@ export function resolveRecoveryIdentity(input: {
   if (!packageName || !packageDirectory || !version) {
     throw new Error("Package name, directory and version are required.");
   }
-  let tagPrefix = input.customTagPrefix || `${packageName}@`;
+  const pkg = {
+    directory: packageDirectory,
+    manifest: { name: packageName, version },
+  };
+  const named = releaseIdentity(pkg, version, "package-name");
+  const directory = releaseIdentity(pkg, version, "directory");
+  let tagPrefix = input.customTagPrefix || named.tagPrefix;
   if (matchMode === "exact") {
     if (!exactTag) {
       throw new Error("exact-tag is required when match-mode is exact.");
     }
     if (
-      packageDirectory !== "." &&
-      exactTag === `${packageDirectory}@${version}`
+      directory.packageDirectory !== "." &&
+      exactTag === directory.tagName
     ) {
-      tagPrefix = `${packageDirectory}@`;
+      tagPrefix = directory.tagPrefix;
     }
-    if (exactTag !== `${tagPrefix}${version}`) {
+    if (exactTag !== `${tagPrefix}${named.version}`) {
       throw new Error(
         "Exact tag must match the selected package and version (canonical or legacy).",
       );
@@ -32,8 +40,8 @@ export function resolveRecoveryIdentity(input: {
   }
 
   return {
-    tag: `${tagPrefix}${version}`,
+    tag: `${tagPrefix}${named.version}`,
     tagPrefix,
-    releaseName: `${packageName} v${version}`,
+    releaseName: named.releaseName,
   };
 }
