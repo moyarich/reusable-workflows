@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 const cli = fileURLToPath(
   new URL(
-    "../../../workspace-tools/src/release-identity/persistent-draft-cli.ts",
+    "../../../workspace-tools/dist/release-identity/persistent-draft-cli.js",
     import.meta.url,
   ),
 );
@@ -65,6 +65,12 @@ function select(version, releases) {
         GITHUB_OUTPUT: join(root, "output"),
       },
     });
+    if (result.error) throw result.error;
+    if (result.status !== 0) {
+      const expected = /Multiple unpublished drafts|Existing draft targets another branch/;
+      if (!expected.test(result.stderr))
+        throw new Error("Persistent draft CLI failed: " + result.stderr);
+    }
     return {
       status: result.status,
       output: readFileSync(join(root, "output"), "utf8").trim(),
