@@ -122,6 +122,7 @@ jobs:
           sparse-checkout: |
             actions
             actions/release
+            packages/workspace-tools/src/release-identity/release-identity.ts
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         if: ${{ inputs.selection-source == 'manual' }}
@@ -146,6 +147,7 @@ jobs:
           import { readFileSync, appendFileSync } from 'node:fs';
           import { execFileSync } from 'node:child_process';
           import { findCanonicalRelease } from './.github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs';
+          import { releaseIdentity } from './.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-identity.ts';
           const e = process.env;
           const packages = JSON.parse(e.DISCOVERED).included;
           if (!Array.isArray(packages)) throw Error('Invalid package inventory');
@@ -156,7 +158,8 @@ jobs:
             const manifest = JSON.parse(readFileSync(p.directory + '/package.json', 'utf8'));
             if (manifest.name !== p.name || manifest.private) throw Error('Package identity changed: ' + p.name);
             if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(manifest.version)) throw Error('Invalid manifest version: ' + p.name);
-            const tag = p.name + '@' + manifest.version;
+            const identity = releaseIdentity({ directory: p.directory, manifest }, manifest.version, 'package-name');
+            const tag = identity.tagName;
             const release = findCanonicalRelease(releases, tag);
             if (!release?.draft || (release.body || "").includes("<!-- release-publication:v1 ")) continue;
             if (!Number.isSafeInteger(release.id) || release.id <= 0) throw Error('Invalid draft identity: ' + tag);
@@ -173,7 +176,7 @@ jobs:
               console.log('Resuming package preparation from existing tag ' + tag + ' at ' + targetSha);
             }
             if (release.target_commitish !== e.GITHUB_REF_NAME && release.target_commitish !== targetSha) throw Error('Draft targets another branch or revision: ' + tag);
-            selected.push({ name: p.name, directory: p.directory, version: manifest.version, major: Number(manifest.version.split('.')[0]), releaseId: String(release.id), releaseTag: tag, targetSha });
+            selected.push({ name: p.name, directory: p.directory, version: manifest.version, major: Number(manifest.version.split('.')[0]), releaseId: String(release.id), releaseTag: tag, releaseName: identity.releaseName, targetSha });
           }
           if (!selected.length) console.log('No eligible prepared drafts.');
           const sha = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim();
@@ -199,7 +202,15 @@ jobs:
           if [[ "$DRY_RUN" != true ]]; then args+=(--write); fi
           node "$BIN/workspace-prepare-release.mjs" "${args[@]}"
           git diff --check
-          resolved="$(jq -ce '[.packages[] | . + {major: (.version | split(".")[0] | tonumber)}]' "$RUNNER_TEMP/prepared.json")"
+          resolved="$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { releaseIdentity } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-identity.ts";
+            const { packages } = JSON.parse(readFileSync(process.argv[1], "utf8"));
+            console.log(JSON.stringify(packages.map((pkg) => {
+              const identity = releaseIdentity({ directory: pkg.directory, manifest: pkg }, pkg.version, "package-name");
+              return { ...pkg, major: Number(pkg.version.split(".")[0]), releaseTag: pkg.releaseTag || identity.tagName, releaseName: identity.releaseName };
+            })));
+          ' "$RUNNER_TEMP/prepared.json")"
           [[ "$(jq length <<< "$resolved")" -gt 0 ]] || { echo "::error::No packages selected"; exit 1; }
           echo "matrix=$(jq -cn --argjson packages "$resolved" '{include:$packages}')" >> "$GITHUB_OUTPUT"
           echo "count=$(jq length <<< "$resolved")" >> "$GITHUB_OUTPUT"
@@ -251,8 +262,8 @@ jobs:
       target-scope: package
       artifact-type: npm
       version: ${{ matrix.version }}
-      release-tag: ${{ matrix.releaseTag || format('{0}@{1}', matrix.name, matrix.version) }}
-      release-name: ${{ format('{0} v{1}', matrix.name, matrix.version) }}
+      release-tag: ${{ matrix.releaseTag }}
+      release-name: ${{ matrix.releaseName }}
       changelog-file: ${{ matrix.directory == '.' && 'CHANGELOG.md' || format('{0}/CHANGELOG.md', matrix.directory) }}
       target-ref: ${{ matrix.targetSha || needs.select.outputs.target-sha }}
       existing-draft-id: ${{ matrix.releaseId || '' }}
@@ -299,7 +310,7 @@ jobs:
       - name: Resolve canonical release source
         id: source
         env:
-          TAG: ${{ matrix.releaseTag || format('{0}@{1}', matrix.name, matrix.version) }}
+          TAG: ${{ matrix.releaseTag }}
         run: |
           set -euo pipefail
           commit="$(git rev-parse HEAD)"
