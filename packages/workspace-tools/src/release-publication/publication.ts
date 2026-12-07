@@ -53,10 +53,30 @@ const marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
  * @remarks Decoding alone does not validate the publication contract.
  */
 export function readPublication(body: string | null = ""): Publication | null {
-  const matches = [...(body ?? "").matchAll(marker)];
-  if (matches.length > 1) throw Error("Duplicate publication metadata");
-  if (!matches.length) return null;
-  return JSON.parse(Buffer.from(matches[0][1], "base64").toString("utf8"));
+  const text = body ?? "";
+  const claims = [...text.matchAll(/<!--\s*release-publication:/g)];
+  if (claims.length > 1) throw Error("Duplicate publication metadata");
+  if (!claims.length) return null;
+  const matches = [...text.matchAll(marker)];
+  if (matches.length !== 1)
+    throw Error("Malformed or unsupported publication metadata");
+  const encoded = matches[0][1];
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.toString("base64") !== encoded)
+    throw Error("Malformed publication metadata encoding");
+  const value: unknown = JSON.parse(bytes.toString("utf8"));
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    !("schemaVersion" in value) ||
+    value.schemaVersion !== 1 ||
+    !("tag" in value) ||
+    typeof value.tag !== "string" ||
+    !value.tag
+  )
+    throw Error("Invalid publication metadata identity");
+  return value as Publication;
 }
 /**
  * Append publication metadata without replacing an existing identity.
