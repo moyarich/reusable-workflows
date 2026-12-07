@@ -24,8 +24,8 @@ describe("dependency-first build ordering", () => {
       "app",
     ]);
     selected.set("shared", ["app"]);
-    expect(() => dependencyLevels(selected, (name) => "Cycle: " + name)).toThrow(
-      "Cycle: app",
-    );
+    expect(() =>
+      dependencyLevels(selected, (name) => "Cycle: " + name),
+    ).toThrow("Cycle: app");
   });
 });
