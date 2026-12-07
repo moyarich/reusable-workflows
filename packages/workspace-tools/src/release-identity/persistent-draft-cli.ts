@@ -8,9 +8,9 @@ if (!e.GITHUB_OUTPUT || !e.RELEASES_FILE || !e.TARGET_BRANCH)
   throw Error("Expected release input and output paths");
 let manifest = "";
 try {
-  manifest = JSON.parse(
-    readFileSync(join(e.TARGET_PATH || ".", "package.json"), "utf8"),
-  ).version ?? "";
+  manifest =
+    JSON.parse(readFileSync(join(e.TARGET_PATH || ".", "package.json"), "utf8"))
+      .version ?? "";
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }

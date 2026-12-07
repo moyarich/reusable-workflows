@@ -15,7 +15,12 @@ const staged = {
   body:
     "<!-- release-publication:v1 " +
     Buffer.from(
-      JSON.stringify({ schemaVersion: 1, tag: "v1.3.0", version: "1.3.0", commit }),
+      JSON.stringify({
+        schemaVersion: 1,
+        tag: "v1.3.0",
+        version: "1.3.0",
+        commit,
+      }),
     ).toString("base64") +
     " -->",
 };

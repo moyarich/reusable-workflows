@@ -21,7 +21,13 @@ interface PersistentDraftOptions {
 /** Select an automatic draft or staged baseline without writing release state. */
 export function selectPersistentDraft(
   releases: DraftRecord[],
-  { prefix, branch, manifest, bump = "patch", verifyBaseline }: PersistentDraftOptions,
+  {
+    prefix,
+    branch,
+    manifest,
+    bump = "patch",
+    verifyBaseline,
+  }: PersistentDraftOptions,
 ): { version?: string; baselineTag?: string; baselineSha?: string } {
   const scoped = releases.flatMap((release) => {
     const info = release.draft ? readPublication(release.body) : null;
@@ -48,10 +54,15 @@ export function selectPersistentDraft(
   const baseline = completed[0];
   const candidates = scoped.filter(
     ({ release, info, version }) =>
-      release.draft && !info &&
+      release.draft &&
+      !info &&
       (!baseline || semver.gt(version, baseline.version)),
   );
-  const result: { version?: string; baselineTag?: string; baselineSha?: string } = {};
+  const result: {
+    version?: string;
+    baselineTag?: string;
+    baselineSha?: string;
+  } = {};
   if (baseline?.info) {
     verifyBaseline(baseline.tag, baseline.info.commit);
     result.baselineTag = baseline.tag;
@@ -59,11 +70,17 @@ export function selectPersistentDraft(
   }
   const exact = candidates.filter(({ version }) => version === manifest);
   if (exact.length > 1 || (!exact.length && candidates.length > 1))
-    throw Error("Multiple unpublished drafts for " + prefix + "; reconcile them before automatic drafting");
+    throw Error(
+      "Multiple unpublished drafts for " +
+        prefix +
+        "; reconcile them before automatic drafting",
+    );
   const selected = exact[0] || candidates[0];
   if (selected) {
     if (selected.release.target_commitish !== branch)
-      throw Error("Existing draft targets another branch: " + selected.release.tag_name);
+      throw Error(
+        "Existing draft targets another branch: " + selected.release.tag_name,
+      );
     result.version = selected.version;
   } else if (baseline?.info) {
     if (!/^\d+\.\d+\.\d+$/.test(baseline.version))
@@ -73,7 +90,9 @@ export function selectPersistentDraft(
     const next = semver.inc(baseline.version, bump);
     if (!next) throw Error("Invalid staged baseline version");
     result.version =
-      /^\d+\.\d+\.\d+/.test(manifest) && semver.valid(manifest) && semver.gt(manifest, next)
+      /^\d+\.\d+\.\d+/.test(manifest) &&
+      semver.valid(manifest) &&
+      semver.gt(manifest, next)
         ? manifest
         : next;
   }
