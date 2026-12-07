@@ -67,6 +67,23 @@ describe("persistent draft selection", () => {
     expect(selectPersistentDraft([staged], options).version).toBe("1.3.1");
   });
 
+  it("prefers a published release over a staged duplicate", () => {
+    const verifyBaseline = vi.fn();
+    expect(
+      selectPersistentDraft(
+        [staged, { id: 3, tag_name: "v1.3.0", draft: false }],
+        { ...options, verifyBaseline },
+      ),
+    ).toEqual({});
+    expect(verifyBaseline).not.toHaveBeenCalled();
+  });
+
+  it("rejects ambiguous staged baselines", () => {
+    expect(() =>
+      selectPersistentDraft([staged, { ...staged, id: 3 }], options),
+    ).toThrow("Ambiguous staged baseline");
+  });
+
   it("fails closed on a changed baseline or conflicting identity", () => {
     expect(() =>
       selectPersistentDraft([staged], {
