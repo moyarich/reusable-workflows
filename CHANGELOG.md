@@ -4,15 +4,7 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## Unreleased
 
-## [0.2.3]
-
 This release makes reusable workflows easier to adopt and operate across repositories, with independent repository releases, reviewable package releases, safer publishing and clearer CI results.
-
-### Upgrade notes
-
-- **Update renamed workflow references.** Repository and package automatic draft workflows now have distinct names. Refresh distributed callers and update any manual dispatch or workflow filename references. The unified `release-prepare-pr.yml` caller replaces the separate release preparation callers.
-- **Review registry configuration.** Use the shared defaults under `.github/reusable-configurations/` and map registry credentials through the supported workflow secrets.
-- **No separate CLI installation for normal workflow callers.** Workspace Tools is independently versioned and resolved by the workflows. Direct CLI users should consult the [Workspace Tools changelog](packages/workspace-tools/CHANGELOG.md) for compatibility changes.
 
 ### Release preparation and review
 
