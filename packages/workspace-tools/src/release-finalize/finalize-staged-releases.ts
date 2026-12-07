@@ -184,8 +184,9 @@ async function verifyReleasePublication(
         );
       }
       const verified =
-        row.result === true ||
-        verifyRegistryDist(row.result, archive, row.target.alias);
+        (info.artifactType ?? "npm") === "npm"
+          ? verifyRegistryDist(row.result, archive, row.target.alias)
+          : row.result === true;
       if (!verified)
         throw Error("Registry verification failed: " + row.target.alias);
       report(
