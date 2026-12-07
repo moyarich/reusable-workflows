@@ -27,6 +27,31 @@ describe("registry publication results", () => {
     }
   });
 
+  it("distinguishes verified existing versions from unverified skips", () => {
+    expect(
+      aggregateRegistryResults(targets, [
+        { ...row("npm", "skipped"), evidence: "identical" },
+        { ...row("github", "skipped"), evidence: "different" },
+      ]),
+    ).toMatchObject({
+      status: "skipped",
+      verifiedExistingAliases: ["npm"],
+      unverifiedExistingAliases: ["github"],
+    });
+    expect(
+      aggregateRegistryResults(targets, [
+        row("npm", "skipped"),
+        row("github", "success"),
+      ]).unverifiedExistingAliases,
+    ).toEqual(["npm"]);
+    expect(() =>
+      aggregateRegistryResults(targets, [
+        { ...row("npm", "success"), evidence: "identical" },
+        row("github", "success"),
+      ]),
+    ).toThrow();
+  });
+
   it("rejects missing, duplicate, unexpected and malformed results", () => {
     const npm = row("npm", "success");
     const github = row("github", "success");

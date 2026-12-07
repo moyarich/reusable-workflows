@@ -13,6 +13,7 @@ interface RegistryResult {
   registryAlias: string;
   status: RegistryStatus;
   reason?: string;
+  evidence?: "identical" | "different" | "unverified";
   operation: "publish";
 }
 
@@ -50,7 +51,12 @@ export function aggregateRegistryResults(expected: unknown, results: unknown) {
       seen.has(row.registryAlias) ||
       row.operation !== "publish" ||
       !statuses.includes(row.status as RegistryStatus) ||
-      (row.reason !== undefined && typeof row.reason !== "string")
+      (row.reason !== undefined && typeof row.reason !== "string") ||
+      (row.evidence !== undefined &&
+        (row.status !== "skipped" ||
+          !["identical", "different", "unverified"].includes(
+            row.evidence as string,
+          )))
     )
       throw invalid();
     seen.add(row.registryAlias);
@@ -75,8 +81,15 @@ export function aggregateRegistryResults(expected: unknown, results: unknown) {
     registries,
     status,
     canPublish: !has("failed") && !has("blocked"),
+    // Attempt completion is not proof of registry archive equivalence.
     fullyPublished: registries.every(
       (row) => row.status === "success" || row.status === "skipped",
     ),
+    verifiedExistingAliases: registries
+      .filter((row) => row.status === "skipped" && row.evidence === "identical")
+      .map((row) => row.registryAlias),
+    unverifiedExistingAliases: registries
+      .filter((row) => row.status === "skipped" && row.evidence !== "identical")
+      .map((row) => row.registryAlias),
   };
 }

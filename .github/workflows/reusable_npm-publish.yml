@@ -727,6 +727,7 @@ jobs:
             echo "::warning title=Already published: $pkg_name@$pkg_version ($REGISTRY_ALIAS)::$reason; skipping registry publication."
             echo "⚠️ **$REGISTRY_ALIAS:** $pkg_name@$pkg_version skipped — $reason." >> "$GITHUB_STEP_SUMMARY"
             echo "status=skipped" >> "$GITHUB_OUTPUT"
+            echo "evidence=$registry_state" >> "$GITHUB_OUTPUT"
             echo "reason=$reason" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -770,6 +771,7 @@ jobs:
                 echo "::warning title=Already published: $pkg_name@$pkg_version (npmjs.org)::$reason; skipping staging."
                 echo "npmjs.org: $pkg_name@$pkg_version skipped — $reason." >> "$GITHUB_STEP_SUMMARY"
                 echo "status=skipped" >> "$GITHUB_OUTPUT"
+                echo "evidence=unverified" >> "$GITHUB_OUTPUT"
                 echo "reason=$reason" >> "$GITHUB_OUTPUT"
                 rm -f "$stage_log"
                 exit 0
@@ -800,10 +802,11 @@ jobs:
           TARGET_ALIAS: ${{ matrix.target.alias }}
           RESULT: ${{ steps.publish.outputs.status }}
           REASON: ${{ steps.publish.outputs.reason }}
+          EVIDENCE: ${{ steps.publish.outputs.evidence }}
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/registry-result"
-          jq -cn --arg alias "$TARGET_ALIAS" --arg status "${RESULT:-failed}" --arg reason "${REASON:-}" '{registryAlias:$alias,status:$status,reason:$reason,operation:"publish"}' > "$RUNNER_TEMP/registry-result/result.json"
+          jq -cn --arg alias "$TARGET_ALIAS" --arg status "${RESULT:-failed}" --arg reason "${REASON:-}" --arg evidence "${EVIDENCE:-}" '{registryAlias:$alias,status:$status,reason:$reason,operation:"publish"} + (if $evidence == "" then {} else {evidence:$evidence} end)' > "$RUNNER_TEMP/registry-result/result.json"
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
         with:
@@ -878,6 +881,9 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "## Registry publication results" >> "$GITHUB_STEP_SUMMARY"
           jq -r '.registries[] | "- \(.registryAlias): \(.status) — \(.reason // "")"' <<< "$result" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq '.unverifiedExistingAliases | length' <<< "$result")" -gt 0 ]; then
+            echo "Existing versions skipped without matching checksum evidence; GitHub finalization independently verifies required destinations." >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$(jq -r '.status' <<< "$result")" = staged ]; then
             echo "::notice::npm publication is staged; GitHub Release awaits npm approval."
             echo "### GitHub Release pending" >> "$GITHUB_STEP_SUMMARY"
