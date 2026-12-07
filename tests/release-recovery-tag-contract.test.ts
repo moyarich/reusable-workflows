@@ -104,7 +104,9 @@ describe("recovery audit snapshots", () => {
       );
       expect(afterState).toContain("RELEASE_STATUS=unknown");
       expect(afterState).toContain("TAG_STATUS=unknown");
-      expect(afterState.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
+      expect(afterState.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(
+        1,
+      );
       expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
     });
   }
