@@ -4,70 +4,38 @@ User-facing changes to the reusable workflows and standalone GitHub Actions publ
 
 ## Unreleased
 
-### Upgrading your workflows
+### Changed — upgrade notes
 
-- **Update distributed callers.** Synchronize the latest [caller templates](https://github.com/moyarich/reusable-workflows-callers). Replace the old release preparation callers with `release-prepare-pr.yml` and update references to the renamed automatic repository and package draft workflows.
-- **Keep workflow and package versions separate.** Reference reusable workflows with repository release tags (for example, `@v0`), not Workspace Tools npm versions. Normal callers do not need to install Workspace Tools separately.
-- **Check discovery output consumers.** The `packages` output of `reusable_discover-packages.yml` is now a structured report. Read `included` for matching packages and `filtered` for exclusions; use the existing `matrix` output directly for matrix jobs.
+- **Unified release preparation** — Replace the separate release preparation callers with `release-prepare-pr.yml`, which supports both repository and package releases.
+- **Renamed automatic draft workflows** — Update caller and dispatch references to the separate **Release / Repository Draft Auto** and **Release / Package Draft Auto** workflows.
+- **Package discovery output** — The `packages` output now includes matching packages under `included` and exclusions under `filtered`. The separate `matrix` output remains available for matrix jobs.
+- **Version-matched tooling** — Workflows resolve Workspace Tools from the selected workflow revision by default, without a separate CLI installation. Explicit `workspace-tools-source` overrides remain supported.
 
-### Prepare and review releases
+### Added — release management
 
-- **Choose what to release.** Run the distributed `release-prepare-pr.yml` caller and select repository or package scope. Repository releases create a source tag and GitHub Release without npm publication; package releases can target npm or extension artifacts.
-- **Preview before opening a PR.** Keep `dry-run: true` to inspect proposed versions and dependency updates. Set it to `false` to open a review PR. Preparation itself does not publish packages.
-- **Choose how versions are resolved.** Use `version-mode: auto`, `bump`, `package-json`, or `exact`. Set `version-bump` for increments. For direct calls, use `reusable_release-prepare-pr.yml` for packages or `reusable_release-prepare-repository-pr.yml` for repository releases.
-- **Review releases without another version bump.** Set `create-pr-without-version-changes: true` to open a review PR even when versions are unchanged. The distributed caller enables this by default.
-- **Prepare package release notes.** Enable `changelog` or `changelog-from-git` for stable automatic or bump releases. Select `changelog-output: file` to prepare changelog updates, `stdout` for Markdown artifacts, or `json` for JSON and Markdown artifacts without editing changelog files.
-- **Release reviewed changes.** Merge the preparation PR before drafting or publishing the approved selection. Release workflows verify the approved packages and merge revision.
+- **Independent repository releases** — Prepare, draft and release a repository version without publishing its npm packages.
+- **Release review without version changes** — Enable `create-pr-without-version-changes` to review release notes or other changes without another version bump; distributed preparation callers enable this by default.
+- **Configurable release notes** — Package preparation supports `changelog`, `changelog-from-git` and `changelog-output` for reviewed notes, Git-derived notes and fileless Markdown or JSON artifacts.
+- **Draft-based package assets** — **Release / Package Assets** can select existing drafts through `selection-source: drafts` (default), or resolve versions manually. Dry runs validate packaging without creating tags or uploading assets.
+- **Published asset recovery** — `reusable_release-backfill-assets.yml` can recover original npm and extension artifacts using an exact release tag and independently recorded SHA-256 checksum.
 
-See the [release preparation guide](docs/release-preparation.md) for setup and examples.
+### Added — publishing and CI
 
-### Draft releases and prepare assets
+- **Registry-based publishing** — Configure npm, VS Code Marketplace, Open VSX, Chrome Web Store and Firefox Add-ons destinations, including required and optional registries and supported `token-source` credentials.
+- **Cross-platform package validation** — Opt into `reusable_ci_npm-cross-platform.yml` with configurable `runners-json` and `node-versions-json` to test installable npm tarballs across Linux, Windows and macOS.
+- **Standalone project support** — Package and browser validation supports projects without workspace-specific scripts.
+- **Flexible package discovery** — Public package candidates no longer require explicit `publishConfig` by default; use `require-publish-config: true` to retain that filter.
+- **Caller synchronization** — Manual release and publish selectors stay synchronized with eligible packages. Caller-mapped `workflow-token` secrets support authorized workflow updates.
 
-- **Find the right automatic draft workflow.** Use **Release / Repository Draft Auto** for repository releases and **Release / Package Draft Auto** for package releases. Update any scripts or dispatch references to the renamed files.
-- **Package an existing draft.** Run **Release / Package Assets** with `selection-source: drafts` (the default) and select a package or `all`. Use `selection-source: manual` when explicitly resolving versions instead. Keep `dry-run: true` to validate packaging without creating tags or uploading assets.
-- **Resume interrupted asset preparation.** Rerun package asset preparation against the same release selection. If a tag exists, its source is verified and reused rather than packaging unrelated changes from the latest branch.
-- **Keep curated release notes.** Automatic drafting preserves reviewed notes and existing assets, skips superseded writes and refreshes drafts after distribution repairs.
-- **Finalize after publication.** Required registry destinations must pass verification before a staged release is finalized. Optional destinations are reported separately.
+### Fixed
 
-### Publish packages and extensions
-
-- **Publish one npm package or a workspace.** Call `reusable_npm-publish.yml` with `package-directory` for a single package, or use `reusable_bulk-npm-publish.yml` for dependency-ordered workspace publishing. Preview with `dry-run: true` before publishing. Existing published versions are checked rather than blindly republished.
-- **Configure publication destinations.** Select `registry: npm`, `github`, or `all` for npm publishing. Use `registries-file` to supply caller-specific registry configuration and configure `token-source` to select supported credentials. Dependency installation registry settings remain separate.
-- **Publish extensions.** Use `reusable_vscode-publish.yml` for Marketplace and Open VSX, or `reusable_browser-extension-publish.yml` for Chrome Web Store and Firefox Add-ons. Configure destinations and required credentials; actual browser store submissions use an approval environment.
-- **Use verified release artifacts.** Workspace dependencies are built before packaging; release workflows verify archive identity and attach verified extension assets to drafts.
-
-### Discover packages and synchronize callers
-
-- **Choose discovery filters explicitly.** Call `reusable_discover-packages.yml` with `use-workspaces: true` to discover npm workspaces. Use `include-private`, `require-publish-config`, `require-test-script` and `require-build-script` when needed. A package no longer needs an explicit publish configuration to be considered by default.
-- **Build downstream matrix jobs.** Use discovery's `matrix`, `count` and `has-packages` outputs. Set `write-summary: false` when the parent workflow already provides a consolidated summary.
-- **Keep manual choices synchronized.** Use `reusable_release-sync-package-choices.yml` to update package selectors in release and publish callers, preserving `all` and removing obsolete entries.
-- **Distribute workflow updates safely.** Use `reusable_copy-files-to-another-repository.yml` with reviewed synchronization configuration. Map the supported `workflow-token` secret where authorized workflow updates are needed. Legacy preparation files are removed only when their replacement is selected.
-
-### Validate packages in CI
-
-- **Opt into cross-platform validation.** Call `reusable_ci_npm-cross-platform.yml` to validate installable npm tarballs on Linux, Windows and macOS. Customize `runners-json` and `node-versions-json`, select a specific `package-name`, or leave it empty for all publishable packages. Declare browser-only packages through `browser-only-packages`.
-
-  Example job (use a published repository ref or a test commit containing the workflow):
-
-  ```yaml
-  npm-cross-platform:
-    uses: moyarich/reusable-workflows/.github/workflows/reusable_ci_npm-cross-platform.yml@v0
-    with:
-      runners-json: '["ubuntu-latest","windows-latest","macos-latest"]'
-      node-versions-json: '["24"]'
-  ```
-
-- **Validate standalone projects.** Package lint and browser checks support standalone packages without workspace-specific scripts. Use `reusable_ci_npm-package-lint.yml` for package checks and `reusable_ci_playwright.yml` or `reusable_ci_storybook.yml` for UI checks.
-- **Reduce unnecessary CI reruns.** Superseded PR validation is canceled, independent CI operations are isolated, and supported formatting and lockfile repairs retry after concurrent branch updates.
-
-### Recover releases and troubleshoot runs
-
-- **Restore missing published assets.** Call `reusable_release-backfill-assets.yml` with the exact `release-tag`, `artifact-type`, `recovery-source` and independently recorded `expected-sha256`. Preview with `dry-run: true`; actual attachment requires approval.
-- **Preview reset or restore before applying changes.** Use the release recovery workflows to inspect canonical or legacy tags. Published and immutable release protections remain in place.
-- **Read summaries and annotations.** Package discovery, asset preparation and reset summaries now avoid duplicated information. Missing changelog data and other actionable failures are highlighted through annotations.
-- **Resolve tooling from the workflow revision.** Leave `workspace-tools-source` at its default where supported to use version-matched tooling. Use an explicit registry or checkout override only when testing a different source.
-
-See the [workflow reference](docs/03-reference/01-workflows/page.mdx) for supported inputs, outputs, secrets and permissions. Direct CLI changes are documented separately in the [Workspace Tools changelog](packages/workspace-tools/CHANGELOG.md).
+- **Release drafts** — Preserve curated notes and existing assets, skip superseded automatic draft updates and refresh drafts after distribution repairs.
+- **Package asset preparation** — Prepare assets after draft selection and verify existing tagged source when resuming interrupted releases.
+- **Publication checks** — Build workspace dependencies before packaging, recognize already published versions and keep staged releases pending until required registry checks succeed.
+- **Release recovery** — Preserve immutable and finalized releases and improve verification of canonical and legacy tags.
+- **Workflow summaries** — Remove redundant discovery columns and duplicate asset and reset reporting; annotate missing changelog data.
+- **CI concurrency** — Cancel superseded PR validation, isolate independent CI operations and retry supported formatting and lockfile repairs after concurrent updates.
+- **Workflow runtime** — Avoid failures caused by unpublished internal tooling versions.
 
 ## [0.2.2] - 2026-10-13
 
