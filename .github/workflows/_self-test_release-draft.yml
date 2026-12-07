@@ -9,6 +9,7 @@ on:
       - "actions/validate-release-identity/**"
       - "actions/_assets/**"
       - "packages/workspace-tools/src/release-draft-sync/**"
+      - "packages/workspace-tools/src/prepare-release/**"
       - "packages/workspace-tools/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
@@ -20,6 +21,7 @@ on:
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
       - "packages/workspace-tools/src/release-draft-sync/**"
+      - "packages/workspace-tools/src/prepare-release/**"
       - "packages/workspace-tools/tests/release-draft-sync/**"
       - ".github/workflows/release-draft.yml"
       - ".github/release-drafter-template.yml"
@@ -172,53 +174,21 @@ jobs:
           echo "| Vitest contracts | $RESULT |" >> "$GITHUB_STEP_SUMMARY"
 
   shared-planner:
-    name: Shared Changesets release planning
-    permissions:
-      contents: write
-      pull-requests: read
-    uses: $/.github/workflows/reusable_release-drafter.yml
-    with:
-      target-branch: ${{ github.event.pull_request.base.ref || github.ref_name }}
-      version-mode: auto
-      # A declared version ahead of this simulated published baseline must be preserved.
-      changesets-state: '{"publishedVersions":{"@moyarich/workspace-tools":"0.2.1"}}'
-      package-name: "@moyarich/workspace-tools"
-      package-directory: packages/workspace-tools
-      tag-prefix: "self-test-shared-v"
-      release-name: "Shared Planner Self-Test v{{VERSION}}"
-      changelog-path: packages/workspace-tools/CHANGELOG.md
-      target-key: shared-planner-self-test
-      dry-run: true
-
-  verify-shared-planner:
-    name: Verify shared planned version and dry-run
-    needs: shared-planner
+    name: Shared Changesets release planning (isolated fixtures)
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
-      - name: Verify prepared version and tag
-        env:
-          VERSION: ${{ needs.shared-planner.outputs.version }}
-          TAG: ${{ needs.shared-planner.outputs.tag }}
-          ACTION: ${{ needs.shared-planner.outputs.draft-action }}
-          URL: ${{ needs.shared-planner.outputs.release-url }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          declared="$(jq -er '.version' packages/workspace-tools/package.json)"
-          expected="$(printf '%s\n' "$declared" '0.2.2' | sort -V | tail -1)"
-          if [[ "$VERSION" != "$expected" || "$TAG" != "self-test-shared-v$expected" ]]; then
-            echo "::error::Expected version $expected and tag self-test-shared-v$expected; got $VERSION and $TAG."
-            exit 1
-          fi
-          test "$ACTION" = "previewed"
-          test -z "$URL"
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
+          node-version: "24"
+      - name: Install planner dependencies
+        run: npm ci --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
+      - name: Build release planner CLI
+        run: npm exec --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
+      - name: Verify fixture versions and read-only preparation
+        run: node packages/workspace-tools/tests/release-draft-sync/fixtures/shared-planner-integration.mjs
 
   aggregate-summary:
     name: Release draft self-test result
@@ -231,7 +201,6 @@ jobs:
       - release-drafter-minimal
       - verify-minimal
       - shared-planner
-      - verify-shared-planner
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -246,7 +215,6 @@ jobs:
           MINIMAL: ${{ needs.release-drafter-minimal.result }}
           MINIMAL_VERIFY: ${{ needs.verify-minimal.result }}
           SHARED: ${{ needs.shared-planner.result }}
-          SHARED_VERIFY: ${{ needs.verify-shared-planner.result }}
         run: |
           {
             echo "## Release draft self-test"
@@ -260,7 +228,6 @@ jobs:
             echo "| All five bundled action priority integrations | $PRIORITIES |"
             echo "| Missing notes workflow (dry run) | $MINIMAL |"
             echo "| Missing notes and dry-run verification | $MINIMAL_VERIFY |"
-            echo "| Shared Changesets planning | $SHARED |"
-            echo "| Shared planned version and dry-run verification | $SHARED_VERIFY |"
+            echo "| Shared Changesets planning and read-only fixtures | $SHARED |"
           } >> "$GITHUB_STEP_SUMMARY"
-          test "$DRAFTER" = success && test "$CONTRACTS" = success && test "$NO_CHANGELOG" = success && test "$FALLBACK" = success && test "$PRIORITIES" = success && test "$MINIMAL" = success && test "$MINIMAL_VERIFY" = success && test "$SHARED" = success && test "$SHARED_VERIFY" = success
+          test "$DRAFTER" = success && test "$CONTRACTS" = success && test "$NO_CHANGELOG" = success && test "$FALLBACK" = success && test "$PRIORITIES" = success && test "$MINIMAL" = success && test "$MINIMAL_VERIFY" = success && test "$SHARED" = success
