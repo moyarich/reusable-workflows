@@ -67,7 +67,8 @@ function select(version, releases) {
     });
     if (result.error) throw result.error;
     if (result.status !== 0) {
-      const expected = /Multiple unpublished drafts|Existing draft targets another branch/;
+      const expected =
+        /Multiple unpublished drafts|Existing draft targets another branch/;
       if (!expected.test(result.stderr))
         throw new Error("Persistent draft CLI failed: " + result.stderr);
     }
