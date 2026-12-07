@@ -304,7 +304,9 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/release
-          sparse-checkout: actions/release
+          sparse-checkout: |
+            actions/release
+            packages/workspace-tools/src/workspace/dependency-graph.ts
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve canonical release source
@@ -400,9 +402,11 @@ jobs:
             else
               # Build transitive local workspace dependencies before checking the selected
               # package. This runs against the canonical release worktree, not the caller checkout.
-              PACKAGE_NAME="$PACKAGE_NAME" node <<'NODE' > "$RUNNER_TEMP/release-workspace-dependencies"
-              const fs = require('node:fs');
-              const path = require('node:path');
+              PACKAGE_NAME="$PACKAGE_NAME" node --input-type=module <<'NODE' > "$RUNNER_TEMP/release-workspace-dependencies"
+              import fs from 'node:fs';
+              import path from 'node:path';
+              import { pathToFileURL } from 'node:url';
+              const { dependencyClosure, dependencyLevels } = await import(pathToFileURL(path.join(process.env.GITHUB_WORKSPACE, '.github/release/packages/workspace-tools/src/workspace/dependency-graph.ts')).href);
               const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
               const workspaces = new Map();
               for (const [directory, entry] of Object.entries(lock.packages ?? {})) {
@@ -417,28 +421,20 @@ jobs:
                 console.error(`Selected workspace not found in lockfile: ${selected}`);
                 process.exit(1);
               }
-              const visiting = new Set();
-              const visited = new Set();
-              const ordered = [];
-              function visit(name) {
-                if (visited.has(name)) return;
-                if (visiting.has(name)) throw new Error(`Workspace dependency cycle involving ${name}`);
-                visiting.add(name);
-                const manifest = workspaces.get(name);
-                for (const dependency of Object.keys({
-                  ...manifest.dependencies,
-                  ...manifest.devDependencies,
-                  ...manifest.optionalDependencies,
-                  ...manifest.peerDependencies,
-                }).sort()) {
-                  if (workspaces.has(dependency)) visit(dependency);
-                }
-                visiting.delete(name);
-                visited.add(name);
-                if (name !== selected) ordered.push(name);
+              const edges = new Map([...workspaces].map(([name, manifest]) => [name, Object.keys({
+                ...manifest.dependencies,
+                ...manifest.devDependencies,
+                ...manifest.optionalDependencies,
+                ...manifest.peerDependencies,
+              }).sort()]));
+              const closure = dependencyClosure([selected], (name) => edges.get(name));
+              const levels = dependencyLevels(
+                new Map([...closure].map((name) => [name, edges.get(name)])),
+                (name) => `Workspace dependency cycle involving ${name}`,
+              );
+              for (const name of levels.keys()) {
+                if (name !== selected) process.stdout.write(name + '\n');
               }
-              visit(selected);
-              for (const name of ordered) process.stdout.write(name + '\n');
           NODE
               while IFS= read -r dependency; do
                 echo "::group::Build workspace dependency $dependency"
