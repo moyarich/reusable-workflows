@@ -10,6 +10,7 @@ import {
   releaseChangelogEntry,
 } from "./keep-a-changelog.ts";
 import { discoverPublishedVersions } from "./publication-state.ts";
+import { draftPlanningPackages } from "./draft-planning-packages.ts";
 import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
 import { execFileSync } from "node:child_process";
 const command = new Command("workspace-prepare-release")
@@ -37,6 +38,7 @@ const command = new Command("workspace-prepare-release")
   )
   .option("--initial-version <version>", "Initial release version", "0.1.0")
   .option("--exact-version <version>", "Exact release version", "")
+  .option("--draft-scope", "Preview only the selected dependency component")
   .option("--write", "Write manifests and package-lock.json; otherwise preview")
   .option("--manifest <path>", "Write release manifest JSON")
   .option(
@@ -79,6 +81,13 @@ if (!supportsChangesets && values.changesetsState)
     "Release state cannot be applied to native-only version modes",
   );
 const outputNotes = values.changelogOutput !== "file";
+if (
+  values.draftScope &&
+  (!supportsChangesets || values.write || values.package === "all" ||
+    values.changesetsState || values.report || values.changelog ||
+    values.changelogFromGit || outputNotes)
+)
+  throw new Error("Draft scope requires a single read-only automatic plan");
 const generatedChangelogs = [];
 let report = { packages: [], pending: [], excludedPending: [] };
 if (values.report && !supportsChangesets)
@@ -152,12 +161,15 @@ async function prepareWithChangesets() {
     throw new Error("No publishable package matches " + values.package);
   if (!selected.length && !Object.keys(state.approvedTargets ?? {}).length)
     return { schemaVersion: 1, packages: [], changedFiles: [] };
+  const planningPackages = values.draftScope
+    ? draftPlanningPackages(eligible, selected)
+    : eligible;
   const publishedVersions = Object.hasOwn(state, "publishedVersions")
     ? state.publishedVersions
-    : discoverPublishedVersions(root, eligible);
+    : discoverPublishedVersions(root, planningPackages);
   const allChangelogs =
     values.changelog || values.changelogFromGit || outputNotes;
-  const plan = await planChangesetsRelease(root, eligible, selected, {
+  const plan = await planChangesetsRelease(root, planningPackages, selected, {
     mode: values.versionMode,
     bump: values.versionBump,
     initialVersion: values.initialVersion,
