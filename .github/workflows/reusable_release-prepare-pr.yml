@@ -66,6 +66,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      packages: read
     outputs:
       pr-number: ${{ steps.pr.outputs.number }}
     steps:
@@ -90,10 +91,22 @@ jobs:
         run: |
           npm ci --prefix .release-tools --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
           npm run build --prefix .release-tools --workspace @moyarich/workspace-tools
+      - name: Configure GitHub Packages lookup
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          config="$RUNNER_TEMP/release-preparation.npmrc"
+          original="$(npm config get userconfig)"
+          if [[ -f "$original" ]]; then cp "$original" "$config"; else touch "$config"; fi
+          chmod 600 "$config"
+          printf '\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
       - name: Prepare versions and release manifest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_PACKAGE_TOKEN: ${{ github.token }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
           SELECTOR: ${{ inputs.package }}
           MODE: ${{ inputs.version-mode }}
           BUMP: ${{ inputs.version-bump }}
@@ -174,6 +187,8 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
+          GH_PACKAGE_TOKEN: ${{ github.token }}
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
           BASE: ${{ inputs.target-branch }}
           CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
           MODE: ${{ inputs.version-mode }}

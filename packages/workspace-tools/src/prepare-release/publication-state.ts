@@ -27,7 +27,11 @@ export class PublicationLookupError extends Error {
     super(
       "Unable to verify publication state for " +
         packageName +
-        "; check registry access or supply verified --changesets-state",
+        (notFound
+          ? "; registry returned E404. Verify registry access and package absence; for a confirmed unpublished package, supply --changesets-state with publishedVersions[" +
+            packageName +
+            "] set to null"
+          : "; check registry access or supply verified --changesets-state"),
       { cause },
     );
     this.packageName = packageName;
