@@ -64,7 +64,10 @@ export default defineConfig({
           input: {
             "cli/index": packageEntry("cli"),
             ...Object.fromEntries(
-              runtimeCommands.map((name) => [`${name}/index`, packageEntry(`commands/${name}`)]),
+              runtimeCommands.map((name) => [
+                `${name}/index`,
+                packageEntry(`commands/${name}`),
+              ]),
             ),
             ...Object.fromEntries(
               commands.map((name) => [name, packageEntry(name)]),
