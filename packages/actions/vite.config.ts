@@ -1,5 +1,3 @@
-import { globSync } from "node:fs";
-import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { discoverEntries, packageBin } from "@moyarich/vite-plugin-package-bin";
@@ -8,11 +6,6 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 const fromPackage = (path: string) =>
   fileURLToPath(new URL(path, import.meta.url));
 const root = fromPackage("./");
-const actionEntries = Object.fromEntries(
-  globSync("src/*/action-entry.ts", { cwd: root })
-    .sort()
-    .map((file) => [`${basename(dirname(file))}/index`, fromPackage(file)]),
-);
 const releaseEntries = discoverEntries({
   root,
   pattern: "src/release/*-cli.ts",
@@ -45,21 +38,6 @@ export default defineConfig({
     }),
   ],
   environments: {
-    client: {
-      consumer: "server",
-      resolve: { noExternal: true },
-      build: {
-        outDir: fromPackage("dist/actions"),
-        rolldownOptions: {
-          preserveEntrySignatures: "strict",
-          input: actionEntries,
-          output: {
-            entryFileNames: "[name].mjs",
-            chunkFileNames: "_chunks/[name]-[hash].mjs",
-          },
-        },
-      },
-    },
     release: {
       consumer: "server",
       resolve: { noExternal: true },

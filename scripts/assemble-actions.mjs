@@ -101,6 +101,7 @@ export function assembleActions(root) {
       .sort();
     if (!contributors.length) throw Error("No action artifact contributors");
     for (const dir of contributors) collect(join(dir, "dist/actions"), next);
+    collect(join(root, "packages/workspace-tools/dist/actions"), next);
     collect(
       join(root, "packages/workspace-tools/dist/schemas"),
       join(next, "schemas"),

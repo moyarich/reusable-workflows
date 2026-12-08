@@ -51,6 +51,7 @@ function fixture(run) {
         "packages/metadata/dist/actions/" + name + "/action.yml",
         "runs:\n  using: composite\n  steps: []\n",
       );
+    mkdirSync(join(root, "packages/workspace-tools/dist/actions"), { recursive: true });
     write("actions/stale.txt", "previous");
     run(root, write);
   } finally {
