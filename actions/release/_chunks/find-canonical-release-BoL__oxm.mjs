@@ -1,4 +1,4 @@
-import { t as readPublication } from "./publication-XpXop5n6.mjs";
+import { t as readPublication } from "./publication-BTR1oURV.mjs";
 // ../workspace-tools/dist/release-identity/release-marker.js
 var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
 var legacyTarget = /<!--\s*release-draft-sync:target=([^\s>]+)\s*-->/;
