@@ -1,5 +1,5 @@
-import { writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { writeFile } from "node:fs/promises";
 // ../workspace-tools/dist/release-publication/recover-vsix.js
 function vsixUrl(source, name, version, variant = "") {
 	if (!/^[a-z0-9-]+\.[a-z0-9-]+$/i.test(name)) throw Error("Invalid extension identity");
@@ -20,6 +20,7 @@ async function recoverVsix(source, name, version, variant, output, request = glo
 	if (new URL(response.url).protocol !== "https:") throw Error("Insecure download redirect");
 	await writeFile(output, Buffer.from(await response.arrayBuffer()));
 }
+// ../workspace-tools/dist/release-publication/recover-vsix-cli.js
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [source, name, version, variant, output] = process.argv.slice(2);
 	await recoverVsix(source, name, version, variant, output);

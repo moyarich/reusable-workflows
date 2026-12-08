@@ -1,3 +1,10 @@
-/** Public Workspace Tools setup CLI exports without import-time execution. */
-export { runSetupWorkspaceToolsCli } from "./setup-workspace-tools-command.js";
-export { createSetupWorkspaceToolsCommand } from "./setup-workspace-tools-command.js";
+export {
+  parseWorkspaceToolsSource,
+  resolveSetupOutputs,
+  resolveBinDir,
+  validateBinDir,
+} from "./setup-workspace-tools.js";
+export {
+  createSetupWorkspaceToolsCommand,
+  runSetupWorkspaceToolsCli,
+} from "./setup-workspace-tools-command.js";
