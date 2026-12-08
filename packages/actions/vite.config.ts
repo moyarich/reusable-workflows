@@ -1,46 +1,39 @@
-import { globSync } from "node:fs";
-import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { discoverEntries, packageBin } from "@moyarich/vite-plugin-package-bin";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
-const fromPackage = (path: string) =>
-  fileURLToPath(new URL(path, import.meta.url));
-const root = fromPackage("./");
-const actionEntries = Object.fromEntries(
-  globSync("src/*/action-entry.ts", { cwd: root })
-    .sort()
-    .map((file) => [`${basename(dirname(file))}/index`, fromPackage(file)]),
-);
-const releaseEntries = discoverEntries({
-  root,
-  pattern: "src/release/*-cli.ts",
-  name: "*-cli",
-});
+const packageEntry = (name: string) =>
+  fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + name));
+
+const commands = [
+  "release/bulk-publish-plan",
+  "release/check-npm-publication",
+  "release/draft-release-version",
+  "release/extension-registry-policy",
+  "release/finalize-staged-releases",
+  "release/find-canonical-release",
+  "release/publication-content",
+  "release/publication-guards",
+  "release/recover-vsix",
+  "release/registry-policy",
+  "release/release-artifact",
+  "release/release-drafter-config",
+  "release/release-package-selection",
+  "release/release-record",
+  "release/release-target",
+];
 
 export default defineConfig({
-  root,
-  resolve: { alias: { "@": fromPackage("src") } },
   build: {
     target: "node24",
     minify: false,
-    emptyOutDir: false,
     copyPublicDir: false,
+    outDir: "dist/actions",
+    emptyOutDir: true,
   },
   plugins: [
-    packageBin({
-      outDir: "dist/actions",
-      emptyOutDir: true,
-      builds: [{ input: { "workflow-actions": "src/combined-cli.ts" } }],
-    }),
     viteStaticCopy({
       targets: [
-        {
-          src: "build-input/schemas/*.json",
-          dest: "schemas",
-          rename: { stripBase: true },
-        },
         {
           src: "actions/**/*",
           dest: ".",
@@ -54,28 +47,17 @@ export default defineConfig({
       consumer: "server",
       resolve: { noExternal: true },
       build: {
-        outDir: fromPackage("dist/actions"),
         rolldownOptions: {
           preserveEntrySignatures: "strict",
-          input: actionEntries,
-          output: {
-            entryFileNames: "[name].mjs",
-            chunkFileNames: "_chunks/[name]-[hash].mjs",
+          input: {
+            "cli/index": packageEntry("cli"),
+            ...Object.fromEntries(
+              commands.map((name) => [name, packageEntry(name)]),
+            ),
           },
-        },
-      },
-    },
-    release: {
-      consumer: "server",
-      resolve: { noExternal: true },
-      build: {
-        outDir: fromPackage("dist/actions/release"),
-        rolldownOptions: {
-          preserveEntrySignatures: "strict",
-          input: releaseEntries,
           output: {
             entryFileNames: "[name].mjs",
-            chunkFileNames: "[name]-[hash].mjs",
+            chunkFileNames: "release/_chunks/[name]-[hash].mjs",
           },
         },
       },

@@ -69,6 +69,21 @@ jobs:
             git status --short -- actions/
           fi
 
+      - name: Verify unpublished Workspace Tools package installation
+        shell: bash
+        run: |
+          set -euo pipefail
+          staging="$(mktemp -d)"
+          trap 'rm -rf "$staging"' EXIT
+          filename="$(npm pack --workspace @moyarich/workspace-tools --pack-destination "$staging" --json | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8"))[0].filename')"
+          mkdir "$staging/consumer"
+          npm install --prefix "$staging/consumer" --no-audit --no-fund "$staging/$filename"
+          (
+            cd "$staging/consumer"
+            node --input-type=module -e 'import { resolveSetupOutputs } from "@moyarich/workspace-tools"; if (resolveSetupOutputs({ workspaceToolsSource: "checkout:current", mode: "resolve" }).mode !== "current") throw Error("Invalid setup API");'
+            ./node_modules/.bin/workspace-tools --help
+          )
+
       - name: Verify generated action entrypoints
         shell: bash
         run: |

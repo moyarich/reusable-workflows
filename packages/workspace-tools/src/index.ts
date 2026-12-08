@@ -1,6 +1,7 @@
 /** Public CLI module exports and feature entry point. @module */
 export {
   parseWorkspaceToolsSource,
+  resolveSetupOutputs,
   resolveBinDir,
   validateBinDir,
 } from "./setup-workspace-tools/setup-workspace-tools.js";
@@ -24,3 +25,14 @@ export type {
 export { validateSchema } from "./validate-schema/validate-schema.js";
 
 export type { SchemaValidationResult } from "./validate-schema/validate-schema.js";
+
+export { chromePublish } from "./browser-extension-publish/chrome-publish.js";
+export { firefoxPublish } from "./browser-extension-publish/firefox-publish.js";
+export { packageExtension } from "./browser-extension-publish/package-extension.js";
+export { runSelection as runCheckDistAction } from "./check-dist/select.js";
+export { runCopyAction } from "./copy-files-to-another-repository/index.js";
+export { runAction as runReleaseDraftSyncAction } from "./release-draft-sync/index.js";
+export { runResolveWorkspacesAction } from "./workspace/resolve-workspaces/index.js";
+export { runAction as runValidateReleaseIdentityAction } from "./validate-release-identity/index.js";
+export { runVerifyWorkflowRunsAction } from "./verify-workflow-runs/index.js";
+export { runWorkflowDispatchAction } from "./workflow-dispatch/workflow-dispatch.js";

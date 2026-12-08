@@ -1,5 +1,6 @@
+import "../_chunks/src-Dpb1dOvw.mjs";
 import { appendFileSync } from "node:fs";
-// ../workspace-tools/dist/workflow-dispatch/dispatch-rules.js
+// src/workflow-dispatch/dispatch-rules.ts
 function normalizeInputs(json, shaInput, sha) {
 	const values = JSON.parse(json || "{}");
 	if (!values || Array.isArray(values) || typeof values !== "object") throw new Error("Workflow inputs must be a JSON object");
@@ -35,7 +36,7 @@ function parseRequiredWorkflows(required_workflows) {
 	if (new Set(names).size !== names.length) throw new Error("Duplicate workflow filenames are not allowed");
 	return names;
 }
-// ../workspace-tools/dist/workflow-dispatch/workflow-dispatch.js
+// src/workflow-dispatch/workflow-dispatch.ts
 var env = (name) => process.env[name] ?? "";
 var apiRoot = "https://api.github.com";
 var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -135,6 +136,6 @@ async function runWorkflowDispatchAction() {
 		process.exitCode = 1;
 	}
 }
-// src/workflow-dispatch/action-entry.ts
+// src/runtime/workflow-dispatch-entry.ts
 await runWorkflowDispatchAction();
 export {};

@@ -2,4 +2,4 @@
 export {
   createBrowserExtensionProgram,
   runBrowserExtensionCli,
-} from "./browser-extension-publish-cli.js";
+} from "./browser-extension-publish-command.js";

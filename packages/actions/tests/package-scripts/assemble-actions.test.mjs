@@ -39,15 +39,21 @@ function fixture(run) {
       "release/recover-vsix.mjs",
       "check-dist/index.mjs",
       "resolve-workspaces/index.mjs",
-      "schemas/check-dist-config.schema.json",
-      "schemas/copy-config.schema.json",
     ])
       write("packages/runtime/dist/actions/" + file);
+    for (const name of [
+      "check-dist-config.schema.json",
+      "copy-config.schema.json",
+    ])
+      write("packages/workspace-tools/dist/schemas/" + name);
     for (const name of ["release", "check-dist", "resolve-workspaces"])
       write(
         "packages/metadata/dist/actions/" + name + "/action.yml",
         "runs:\n  using: composite\n  steps: []\n",
       );
+    mkdirSync(join(root, "packages/workspace-tools/dist/actions"), {
+      recursive: true,
+    });
     write("actions/stale.txt", "previous");
     run(root, write);
   } finally {

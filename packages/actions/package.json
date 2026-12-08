@@ -5,17 +5,13 @@
   "type": "module",
   "scripts": {
     "build": "npm run build:actions",
-    "build:actions": "node scripts/prepare.mjs && vite build --app"
+    "build:actions": "vite build --app"
   },
   "dependencies": {
-    "@moyarich/workspace-tools": "file:../workspace-tools"
+    "@moyarich/workspace-tools": "0.3.0"
   },
   "devDependencies": {
-    "@moyarich/vite-plugin-package-bin": "git+https://github.com/moyarich/vite-plugin-package-bin.git#b60cfe5d3255fffb2986690993ad43a5511c4336",
     "vite": "^8.3.4",
     "vite-plugin-static-copy": "^4.1.1"
-  },
-  "bin": {
-    "workflow-actions": "dist/actions/cli/index.mjs"
   }
 }

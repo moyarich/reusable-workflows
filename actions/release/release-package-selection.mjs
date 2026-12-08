@@ -1,8 +1,8 @@
-import { r as __toESM } from "./rolldown-runtime-BNWGG1sI.mjs";
+import { o as __toESM } from "./_chunks/rolldown-runtime-DTMTOcZb.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { t as require_semver } from "./semver-D11MXbg9.mjs";
+import { t as require_semver } from "./_chunks/semver-CoxGBs3M.mjs";
 // ../workspace-tools/dist/prepare-release/release-package-selection.js
 var import_semver = /* @__PURE__ */ __toESM(require_semver(), 1);
 var fields = [

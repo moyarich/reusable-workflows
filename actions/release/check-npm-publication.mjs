@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
-import { a as verifyArtifact, t as archiveChecksums } from "./release-artifact-Dbg7EIbd.mjs";
-import { r as verifyRegistryDist } from "./publication-5ykYPxny.mjs";
-import { t as queryNpmField } from "./npm-registry-COMgYglO.mjs";
+import { a as verifyArtifact, t as archiveChecksums } from "./_chunks/release-artifact-D1oqfh-Q.mjs";
+import { r as verifyRegistryDist } from "./_chunks/publication-DHrP-K13.mjs";
+import { t as queryNpmField } from "./_chunks/npm-registry-COMgYglO.mjs";
 // ../workspace-tools/dist/release-publication/npm-publication-check-cli.js
 var [name, version, file] = process.argv.slice(2);
 var { REGISTRY_URL: registryUrl, REGISTRY_TOKEN: token } = process.env;

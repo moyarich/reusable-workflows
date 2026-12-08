@@ -1,8 +1,8 @@
-import "./rolldown-runtime-BNWGG1sI.mjs";
+import "./_chunks/rolldown-runtime-DTMTOcZb.mjs";
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { t as require_semver } from "./semver-D11MXbg9.mjs";
-import { n as artifactName } from "./release-artifact-Dbg7EIbd.mjs";
+import { t as require_semver } from "./_chunks/semver-CoxGBs3M.mjs";
+import { n as artifactName } from "./_chunks/release-artifact-D1oqfh-Q.mjs";
 require_semver();
 /** Resolve an explicitly selected extension package without requiring workspace membership. */
 function resolveExtensionReleaseTarget(root, directory, artifactType, tagPrefix = "v", requestedTag = "") {

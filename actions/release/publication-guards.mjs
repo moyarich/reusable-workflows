@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { n as verifyReleaseBranch, r as verifyReviewedDraft, t as validateReleaseInputs } from "./publication-guards-DWDlgiap.mjs";
+import { n as verifyReleaseBranch, r as verifyReviewedDraft, t as validateReleaseInputs } from "./_chunks/publication-guards-DWDlgiap.mjs";
 // ../workspace-tools/dist/release-publication/publication-guards-cli.js
 var [command, expected, actual] = process.argv.slice(2);
 if (command === "inputs") {

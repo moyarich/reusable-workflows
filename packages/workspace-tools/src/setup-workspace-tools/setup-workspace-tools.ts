@@ -1,4 +1,3 @@
-import { InvalidArgumentError } from "commander";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
@@ -17,7 +16,7 @@ export type WorkspaceToolsSource = {
  *
  * @param source - Registry version, current checkout, or upstream Git reference.
  * @returns The source mode and normalized version or ref.
- * @throws InvalidArgumentError when the source syntax or reference is invalid.
+ * @throws Error when the source syntax or reference is invalid.
  * @example
  * parseWorkspaceToolsSource("registry:npm:latest");
  * parseWorkspaceToolsSource("checkout:upstream;branch:main");
@@ -33,9 +32,7 @@ export function parseWorkspaceToolsSource(
       value !== "latest" &&
       !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(value)
     )
-      throw new InvalidArgumentError(
-        "Expected npm latest or an explicit npm version",
-      );
+      throw new Error("Expected npm latest or an explicit npm version");
     return { mode: "registry", value, source };
   }
   const match = /^checkout:upstream;(branch|tag|sha):(.+)$/.exec(source);
@@ -43,9 +40,9 @@ export function parseWorkspaceToolsSource(
     const [, kind, ref] = match;
     if (kind === "sha") {
       if (!/^[0-9a-fA-F]{40}$/.test(ref))
-        throw new InvalidArgumentError("Expected a full 40-character SHA");
+        throw new Error("Expected a full 40-character SHA");
     } else if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref) || ref.includes(".."))
-      throw new InvalidArgumentError("Invalid Git ref");
+      throw new Error("Invalid Git ref");
     const value =
       kind === "branch"
         ? `refs/heads/${ref}`
@@ -54,7 +51,7 @@ export function parseWorkspaceToolsSource(
           : ref;
     return { mode: "upstream", value, source };
   }
-  throw new InvalidArgumentError(`Invalid workspace-tools source: ${source}`);
+  throw new Error(`Invalid workspace-tools source: ${source}`);
 }
 
 /**
@@ -95,4 +92,28 @@ export function validateBinDir(dir: string): void {
     if (!existsSync(join(dir, cli)))
       throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
   }
+}
+
+/** Resolve setup outputs independently of the command-line parser. */
+export function resolveSetupOutputs(opts: {
+  workspaceToolsSource: string;
+  mode: string;
+  workspace?: string;
+  runnerTemp?: string;
+  releaseBin?: string;
+}): Record<string, string> {
+  const source = parseWorkspaceToolsSource(opts.workspaceToolsSource);
+  if (opts.mode === "resolve")
+    return { mode: source.mode, value: source.value };
+  if (opts.mode !== "bin-dir")
+    throw new Error("mode must be resolve or bin-dir");
+  if (!opts.workspace || !opts.runnerTemp)
+    throw new Error("workspace and runner-temp are required");
+  const binDir = resolveBinDir(source.mode, {
+    workspace: opts.workspace,
+    runnerTemp: opts.runnerTemp,
+    releaseBin: opts.releaseBin,
+  });
+  validateBinDir(binDir);
+  return { "bin-dir": binDir, source: source.source };
 }

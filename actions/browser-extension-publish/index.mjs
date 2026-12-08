@@ -1,10 +1,10 @@
-import { n as Option, t as Command } from "../_chunks/commander-DbB2qKfO.mjs";
+import { n as Option, t as Command } from "../_chunks/commander-DJIKgZkp.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import process from "node:process";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "module";
-// ../workspace-tools/dist/browser-extension-publish/chrome-publish.js
+// src/browser-extension-publish/chrome-publish.ts
 /** Chrome Web Store API orchestration, independent of Commander parsing. */
 async function jsonRequest(url, init) {
 	const response = await fetch(url, init);
@@ -61,7 +61,7 @@ async function chromePublish(archive, options) {
 		body: JSON.stringify({ publishType: "DEFAULT_PUBLISH" })
 	});
 }
-// ../workspace-tools/dist/browser-extension-publish/manifest-rules.js
+// src/browser-extension-publish/manifest-rules.ts
 /** Verify extension metadata without accessing the filesystem. */
 function validateManifest(manifest, registry, firefoxId = "") {
 	if (typeof manifest.manifest_version !== "number" || ![2, 3].includes(manifest.manifest_version) || typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error("Invalid browser extension manifest version, name, or version");
@@ -73,7 +73,7 @@ function validateManifest(manifest, registry, firefoxId = "") {
 		name: manifest.name
 	};
 }
-// ../workspace-tools/dist/browser-extension-publish/manifest.js
+// src/browser-extension-publish/manifest.ts
 /**
 * Resolve a directory relative to the current working directory.
 *
@@ -104,7 +104,7 @@ function validate(directory, registry, firefoxId = "") {
 		...validateManifest(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), registry, firefoxId)
 	};
 }
-// ../workspace-tools/dist/browser-extension-publish/firefox-publish.js
+// src/browser-extension-publish/firefox-publish.ts
 /** Firefox Add-ons signing and submission service, independent of Commander. */
 /** Validate an extension and submit it to Firefox Add-ons for signing. */
 function firefoxPublish(buildDirectory, outputDirectory = "firefox-signed") {
@@ -820,7 +820,7 @@ function zipSync(data, opts) {
 	wzf(out, o, files.length, cdl, oe);
 	return out;
 }
-// ../workspace-tools/dist/browser-extension-publish/package-extension.js
+// src/browser-extension-publish/package-extension.ts
 /** ZIP packaging service for browser extension distribution. */
 /** Package an extension directory as a ZIP without external executables. */
 function packageExtension(buildDirectory, destination = "extension.zip") {
@@ -845,7 +845,7 @@ function packageExtension(buildDirectory, destination = "extension.zip") {
 	writeFileSync(output, zipSync(entries), { flag: "wx" });
 	return output;
 }
-// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-cli.js
+// src/browser-extension-publish/browser-extension-publish-command.ts
 /** Commander-powered CLI command and feature implementation. @module */
 var STORES = [
 	"chrome",
@@ -884,7 +884,6 @@ function createBrowserExtensionProgram() {
 async function runBrowserExtensionCli(argv = process.argv) {
 	await createBrowserExtensionProgram().parseAsync(argv);
 }
-// src/browser-extension-publish/action-entry.ts
-/** Executable browser-extension action entry point. */
+// src/runtime/browser-extension-publish-entry.ts
 await runBrowserExtensionCli();
 export {};

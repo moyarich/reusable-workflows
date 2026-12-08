@@ -78,6 +78,54 @@
     ".": {
       "import": "./dist/index.js"
     },
+    "./cli": {
+      "import": "./dist/bin/cli-entries.js"
+    },
+    "./release/bulk-publish-plan": {
+      "import": "./dist/publish/bulk-publish-plan-cli.js"
+    },
+    "./release/check-npm-publication": {
+      "import": "./dist/release-publication/npm-publication-check-cli.js"
+    },
+    "./release/draft-release-version": {
+      "import": "./dist/release-identity/draft-release-version-cli.js"
+    },
+    "./release/extension-registry-policy": {
+      "import": "./dist/release-publication/extension-registry-policy-cli.js"
+    },
+    "./release/finalize-staged-releases": {
+      "import": "./dist/release-finalize/staged-release-cli.js"
+    },
+    "./release/find-canonical-release": {
+      "import": "./dist/release-finalize/canonical-release-cli.js"
+    },
+    "./release/publication-content": {
+      "import": "./dist/release-publication/publication-content-cli.js"
+    },
+    "./release/publication-guards": {
+      "import": "./dist/release-publication/publication-guards-cli.js"
+    },
+    "./release/recover-vsix": {
+      "import": "./dist/release-publication/recover-vsix.js"
+    },
+    "./release/registry-policy": {
+      "import": "./dist/release-finalize/registry-policy-cli.js"
+    },
+    "./release/release-artifact": {
+      "import": "./dist/release-publication/release-artifact-cli.js"
+    },
+    "./release/release-drafter-config": {
+      "import": "./dist/prepare-release/release-drafter-config-cli.js"
+    },
+    "./release/release-package-selection": {
+      "import": "./dist/prepare-release/release-package-selection-cli.js"
+    },
+    "./release/release-record": {
+      "import": "./dist/release-publication/release-record-cli.js"
+    },
+    "./release/release-target": {
+      "import": "./dist/prepare-release/release-target-cli.js"
+    },
     "./schemas/*": "./dist/schemas/*",
     "./*": {
       "import": "./dist/*.js"

@@ -1,7 +1,8 @@
+import "../_chunks/src-Dpb1dOvw.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-// ../workspace-tools/dist/workspace/discovery.js
+// src/workspace/discovery.ts
 /**
 * Compile a workspace path glob into an anchored regular expression.
 * @param glob - Slash-separated pattern supporting *, **, and ?.
@@ -91,7 +92,7 @@ function declaredWorkspacePatterns(root) {
 	const patterns = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages;
 	return Array.isArray(patterns) ? patterns.filter((p) => typeof p === "string") : void 0;
 }
-// ../workspace-tools/dist/workspace/dependency-graph.js
+// src/workspace/dependency-graph.ts
 /**
 * Return local roots and all reachable local dependencies, ignoring names absent from the graph.
 * @param roots - Starting package names.
@@ -134,7 +135,7 @@ function dependencyLevels(dependencies, cycleMessage) {
 	for (const name of dependencies.keys()) level(name);
 	return levels;
 }
-// ../workspace-tools/dist/workspace/resolve-workspaces/workspace-rules.js
+// src/workspace/resolve-workspaces/workspace-rules.ts
 /** Pure workspace matching and publish dependency ordering. */
 function batchesFor(packages) {
 	const levels = dependencyLevels(new Map(packages.map((p) => [p.name, p.dependencies.filter((d) => d.publishDependency).map((d) => d.name)])), (name) => "Workspace publish dependency cycle: " + name);
@@ -142,7 +143,7 @@ function batchesFor(packages) {
 	for (const [name, level] of levels) (waves[level] ??= []).push(name);
 	return waves.map((wave) => wave.sort());
 }
-// ../workspace-tools/dist/workspace/resolve-workspaces/resolve-manifests.js
+// src/workspace/resolve-workspaces/resolve-manifests.ts
 var fields = [
 	"dependencies",
 	"optionalDependencies",
@@ -215,7 +216,7 @@ function resolveWorkspaceManifests(all, packageSelector, range) {
 		batches: batchesFor(graph)
 	};
 }
-// ../workspace-tools/dist/workspace/resolve-workspaces/index.js
+// src/workspace/resolve-workspaces/index.ts
 var read = async (file) => JSON.parse(await readFile(file, "utf8"));
 var slash = (value) => value.split(path.sep).join("/");
 async function resolveWorkspaces({ cwd = process.cwd(), packageSelector = "all", range = "caret", write = false, output = "resolve-workspaces.json" } = {}) {
@@ -286,6 +287,6 @@ async function runResolveWorkspacesAction() {
 		process.exitCode = 1;
 	});
 }
-// src/resolve-workspaces/action-entry.ts
+// src/runtime/resolve-workspaces-entry.ts
 await runResolveWorkspacesAction();
 export {};
