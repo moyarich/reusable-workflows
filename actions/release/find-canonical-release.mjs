@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { n as selectCanonicalRelease, t as findCanonicalRelease } from "./find-canonical-release-B98K-mtL.mjs";
+import { n as selectCanonicalRelease, t as findCanonicalRelease } from "./find-canonical-release-B2mTvtML.mjs";
 // ../workspace-tools/dist/release-finalize/canonical-release-cli.js
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const release = findCanonicalRelease(JSON.parse(readFileSync(0, "utf8")), process.argv[2]);

@@ -103,7 +103,6 @@ export function assembleActions(root) {
     for (const dir of contributors) collect(join(dir, "dist/actions"), next);
     for (const file of [
       "cli/index.mjs",
-      "cli/copy-files-config.schema.json",
       "release/action.yml",
       "release/find-canonical-release.mjs",
       "release/finalize-staged-releases.mjs",
