@@ -13,7 +13,12 @@ export interface DeclaredRelease {
 export type RegistryCommand = (
   command: string,
   args: string[],
-  options: { cwd: string; encoding: "utf8"; stdio: ["ignore", "pipe", "pipe"] },
+  options: {
+    cwd: string;
+    encoding: "utf8";
+    stdio: ["ignore", "pipe", "pipe"];
+    env?: NodeJS.ProcessEnv;
+  },
 ) => string;
 
 // Query actual registry versions rather than assuming a local tag was published.
@@ -39,7 +44,64 @@ export class PublicationLookupError extends Error {
   }
 }
 
-/** Query stable versions from configured registries; never infer first releases from failed requests. */
+/** Verify a GitHub Packages miss with an owner-wide, authenticated inventory.
+ * Repository-scoped tokens cannot prove owner-wide absence; require a
+ * separately configured owner credential and a successful inventory response.
+ */
+export function verifyGitHubPackageAbsence(
+  root: string,
+  pkg: WorkspacePackage,
+  run: RegistryCommand = execFileSync,
+): boolean {
+  if (
+    pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") !==
+      "https://npm.pkg.github.com" ||
+    !process.env.GH_PACKAGE_OWNER_TOKEN
+  )
+    return false;
+  const match = /^@([a-z\d-]+)\/([a-z\d._-]+)$/i.exec(pkg.manifest.name);
+  if (!match) return false;
+  const [, owner, name] = match;
+  const options = {
+    cwd: root,
+    env: { ...process.env, GH_TOKEN: process.env.GH_PACKAGE_OWNER_TOKEN },
+    encoding: "utf8" as const,
+    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
+  };
+  try {
+    const account = JSON.parse(run("gh", ["api", "user"], options));
+    if (account?.login?.toLowerCase() !== owner.toLowerCase()) return false;
+    const pages = JSON.parse(
+      run(
+        "gh",
+        [
+          "api",
+          "--paginate",
+          "--slurp",
+          "user/packages?package_type=npm&per_page=100",
+        ],
+        options,
+      ),
+    );
+    return (
+      Array.isArray(pages) &&
+      pages.length > 0 &&
+      pages.every(
+        (page) =>
+          Array.isArray(page) &&
+          page.every(
+            (entry) =>
+              typeof entry?.name === "string" &&
+              ![name, pkg.manifest.name].includes(entry.name),
+          ),
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Query stable versions; require independent evidence before treating a miss as unpublished. */
 export function discoverPublishedVersions(
   root: string,
   packages: WorkspacePackage[],
@@ -77,6 +139,10 @@ export function discoverPublishedVersions(
         } catch {
           // Unstructured failures are not eligible for a provisional draft.
         }
+      }
+      if (notFound && verifyGitHubPackageAbsence(root, pkg, run)) {
+        published[name] = null;
+        continue;
       }
       throw new PublicationLookupError(name, notFound, error);
     }
