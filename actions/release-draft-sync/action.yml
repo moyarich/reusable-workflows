@@ -31,7 +31,6 @@ inputs:
     default: root
   seed-sha:
     description: Commit SHA establishing the initial draft baseline.
-    value: ${{ steps.execute.outputs.seed-sha }}
     required: false
     default: ""
   target-path:
@@ -45,6 +44,7 @@ outputs:
     value: ${{ steps.execute.outputs.body-file }}
   seed-sha:
     description: Seed SHA carried into the reconciled draft metadata.
+    value: ${{ steps.execute.outputs.seed-sha }}
 
 runs:
   using: composite

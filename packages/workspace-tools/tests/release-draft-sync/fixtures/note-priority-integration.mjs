@@ -12,10 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const action = fileURLToPath(
-  new URL(
-    "../../../../../actions/release-draft-sync/index.mjs",
-    import.meta.url,
-  ),
+  new URL("../../../../../actions/cli/index.mjs", import.meta.url),
 );
 const scenario = process.argv[2];
 const scenarios = [
@@ -70,7 +67,7 @@ try {
   writeFileSync(generated, rank <= 2 ? native : boilerplate);
   const run = () => {
     writeFileSync(output, "");
-    execFileSync(process.execPath, [action], {
+    execFileSync(process.execPath, [action, "release-draft-sync"], {
       cwd: root,
       env: {
         ...process.env,
