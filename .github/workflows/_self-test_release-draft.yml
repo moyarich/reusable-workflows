@@ -191,7 +191,7 @@ jobs:
       - name: Install planner dependencies
         run: npm ci --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
       - name: Build release planner CLI
-        run: npm exec --workspace @moyarich/workspace-tools -- vite build --config vite.cli.config.ts --mode workspace-prepare-release
+        run: npm run build:bin --workspace @moyarich/workspace-tools
       - name: Verify fixture versions and read-only preparation
         run: node packages/workspace-tools/tests/release-draft-sync/fixtures/shared-planner-integration.mjs
 

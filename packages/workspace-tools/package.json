@@ -38,10 +38,11 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "npm run build:modules && vite build --config vite.cli.config.ts --mode issue-dependency-tree && vite build --config vite.cli.config.ts --mode discover-packages && vite build --config vite.cli.config.ts --mode workspace-release && vite build --config vite.cli.config.ts --mode sim-version-resolver && vite build --config vite.cli.config.ts --mode workspace-publish && vite build --config vite.cli.config.ts --mode workspace-dependency-check && vite build --config vite.cli.config.ts --mode workspace-package-lock && vite build --config vite.cli.config.ts --mode workspace-release-identity && vite build --config vite.cli.config.ts --mode workspace-approved-release && vite build --config vite.cli.config.ts --mode workspace-prepare-release && vite build --config vite.cli.config.ts --mode workspace-check-jsdoc && vite build --config vite.cli.config.ts --mode workspace-tools",
+    "build": "npm run build:modules && npm run build:bin",
     "test": "vitest run",
     "pack:check": "npm pack --dry-run",
-    "build:modules": "tsc -p tsconfig.modules.json && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/schemas', 'dist/schemas', { recursive: true });\""
+    "build:modules": "tsc -p tsconfig.modules.json && node --input-type=module -e \"import { cpSync } from 'node:fs'; cpSync('src/schemas', 'dist/schemas', { recursive: true });\"",
+    "build:bin": "vite build --app"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org"

@@ -5,13 +5,17 @@
   "type": "module",
   "scripts": {
     "build": "npm run build:actions",
-    "build:actions": "node scripts/prepare.mjs && vite build --config vite.actions.config.ts && vite build --config vite.release.config.ts && vite build --config vite.workflow.config.ts && node scripts/copy-manifests.mjs"
+    "build:actions": "node scripts/prepare.mjs && vite build --app"
   },
   "dependencies": {
-    "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git",
     "@moyarich/workspace-tools": "file:../workspace-tools"
   },
   "devDependencies": {
-    "vite": "^8.3.4"
+    "@moyarich/vite-plugin-package-bin": "git+https://github.com/moyarich/vite-plugin-package-bin.git#b60cfe5d3255fffb2986690993ad43a5511c4336",
+    "vite": "^8.3.4",
+    "vite-plugin-static-copy": "^4.1.1"
+  },
+  "bin": {
+    "workflow-actions": "dist/actions/cli/index.mjs"
   }
 }

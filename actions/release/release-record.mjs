@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
-import { t as findCanonicalRelease } from "./find-canonical-release-B98K-mtL.mjs";
+import { t as findCanonicalRelease } from "./find-canonical-release-B2mTvtML.mjs";
 import { n as verifyReleaseBranch, r as verifyReviewedDraft } from "./publication-guards-DWDlgiap.mjs";
 // ../workspace-tools/dist/release-publication/release-record.js
 /** Reconcile one canonical release without replacing reviewed drafts. */

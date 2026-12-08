@@ -1,5 +1,5 @@
 import { pathToFileURL } from "node:url";
-import { a as verifyArtifact, i as planPublishedAssetBackfill, n as artifactName, r as artifactTypes } from "./release-artifact-dgwLQQ0m.mjs";
+import { a as verifyArtifact, i as planPublishedAssetBackfill, n as artifactName, r as artifactTypes } from "./release-artifact-Dbg7EIbd.mjs";
 // ../workspace-tools/dist/release-publication/release-artifact-cli.js
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const [command, type, name, version, variant, file, digest] = process.argv.slice(2);

@@ -48,8 +48,7 @@
     "@types/node": "^24.3.1",
     "@eslint/js": "^10.0.1",
     "eslint": "^10.0.0",
-    "@moyarich/vite-plugin-package-bin": "git+https://github.com/moyarich/vite-package-bin.git",
-    "@moyarich/vite-github-actions": "git+https://github.com/moyarich/vite-github-actions.git",
+    "@moyarich/vite-plugin-package-bin": "git+https://github.com/moyarich/vite-plugin-package-bin.git#b60cfe5d3255fffb2986690993ad43a5511c4336",
     "@types/semver": "^7.8.0"
   }
 }

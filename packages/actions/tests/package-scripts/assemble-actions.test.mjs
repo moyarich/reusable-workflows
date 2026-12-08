@@ -27,7 +27,6 @@ function fixture(run) {
     }
     for (const file of [
       "cli/index.mjs",
-      "cli/copy-files-config.schema.json",
       "release/find-canonical-release.mjs",
       "release/finalize-staged-releases.mjs",
       "release/registry-policy.mjs",
