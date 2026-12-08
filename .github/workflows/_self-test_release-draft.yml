@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/reusable_release-drafter.yml"
       - ".github/workflows/_self-test_release-draft.yml"
+      - "actions/cli/**"
+      - "actions/release/_chunks/**"
+      - "packages/workspace-tools/src/bin/cli-entries.ts"
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
       - "actions/_assets/**"
@@ -19,6 +22,9 @@ on:
     paths:
       - ".github/workflows/reusable_release-drafter.yml"
       - ".github/workflows/_self-test_release-draft.yml"
+      - "actions/cli/**"
+      - "actions/release/_chunks/**"
+      - "packages/workspace-tools/src/bin/cli-entries.ts"
       - "actions/release-draft-sync/**"
       - "actions/validate-release-identity/**"
       - "packages/workspace-tools/src/release-draft-sync/**"
