@@ -21,25 +21,30 @@ describe("first-release publication discovery", () => {
     { login: "owner", pages: [[], [{ name: "example" }]], absent: false },
     { login: "other", pages: [[]], absent: false },
     { login: "owner", pages: [{ message: "invalid" }], absent: false },
-  ])("requires a successful owner inventory: $login $absent", ({ login, pages, absent }) => {
-    vi.stubEnv("GH_PACKAGE_OWNER_TOKEN", "fixture-token");
-    try {
-      const run: RegistryCommand = (command, args, options) => {
-        if (command === "npm")
-          throw { stdout: JSON.stringify({ error: { code: "E404" } }) };
-        expect(options.env?.GH_TOKEN).toBe("fixture-token");
-        return JSON.stringify(args.includes("user") ? { login } : pages);
-      };
-      if (absent)
-        expect(discoverPublishedVersions(".", [pkg], run)[pkg.manifest.name]).toBeNull();
-      else
-        expect(() => discoverPublishedVersions(".", [pkg], run)).toThrow(
-          "Unable to verify publication state",
-        );
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
+  ])(
+    "requires a successful owner inventory: $login $absent",
+    ({ login, pages, absent }) => {
+      vi.stubEnv("GH_PACKAGE_OWNER_TOKEN", "fixture-token");
+      try {
+        const run: RegistryCommand = (command, args, options) => {
+          if (command === "npm")
+            throw { stdout: JSON.stringify({ error: { code: "E404" } }) };
+          expect(options.env?.GH_TOKEN).toBe("fixture-token");
+          return JSON.stringify(args.includes("user") ? { login } : pages);
+        };
+        if (absent)
+          expect(
+            discoverPublishedVersions(".", [pkg], run)[pkg.manifest.name],
+          ).toBeNull();
+        else
+          expect(() => discoverPublishedVersions(".", [pkg], run)).toThrow(
+            "Unable to verify publication state",
+          );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it("never treats authentication or network failures as unpublished", () => {
     vi.stubEnv("GH_PACKAGE_OWNER_TOKEN", "fixture-token");
