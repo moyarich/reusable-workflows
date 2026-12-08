@@ -57,7 +57,7 @@ export default defineConfig({
           },
           output: {
             entryFileNames: "[name].mjs",
-            chunkFileNames: "_cli-chunks/[name]-[hash].mjs",
+            chunkFileNames: "release/_chunks/[name]-[hash].mjs",
           },
         },
       },
