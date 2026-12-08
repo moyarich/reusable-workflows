@@ -1,14 +1,12 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
-import {
-  runCheckDistAction,
-  runCopyAction,
-  runReleaseDraftSyncAction,
-  runValidateReleaseIdentityAction,
-  runVerifyWorkflowRunsAction,
-  runWorkflowDispatchAction,
-} from "../index.js";
+import { runCheckDistAction } from "../check-dist/index.js";
+import { runCopyAction } from "../copy-files-to-another-repository/index.js";
+import { runAction as runReleaseDraftSyncAction } from "../release-draft-sync/index.js";
+import { runAction as runValidateReleaseIdentityAction } from "../validate-release-identity/index.js";
+import { runVerifyWorkflowRunsAction } from "../verify-workflow-runs/index.js";
+import { runWorkflowDispatchAction } from "../workflow-dispatch/index.js";
 import { resolveWorkspaces } from "../workspace/resolve-workspaces/index.js";
 import { createValidateSchemaCommand } from "../validate-schema/validate-schema-command.js";
 
