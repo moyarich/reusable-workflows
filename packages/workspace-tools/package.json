@@ -106,7 +106,7 @@
       "import": "./dist/release-publication/publication-guards-cli.js"
     },
     "./release/recover-vsix": {
-      "import": "./dist/release-publication/recover-vsix.js"
+      "import": "./dist/release-publication/recover-vsix-cli.js"
     },
     "./release/registry-policy": {
       "import": "./dist/release-finalize/registry-policy-cli.js"
