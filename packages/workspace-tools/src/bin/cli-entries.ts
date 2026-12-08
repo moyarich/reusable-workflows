@@ -40,12 +40,23 @@ export function createRootCliCommand(): Command {
   program.addCommand(createSyncReleaseChoicesCommand());
   program.addCommand(createSyncReleaseSummaryCommand());
   program.command("check-dist").action(() => runCheckDistAction());
-  program.command("copy-files-to-another-repository").action(() => runCopyAction());
-  program.command("release-draft-sync").action(() => runReleaseDraftSyncAction());
-  program.command("validate-release-identity").action(() => runValidateReleaseIdentityAction());
-  program.command("verify-workflow-runs").action(() => runVerifyWorkflowRunsAction());
-  program.command("workflow-dispatch").action(() => runWorkflowDispatchAction());
-  program.command("resolve-workspaces")
+  program
+    .command("copy-files-to-another-repository")
+    .action(() => runCopyAction());
+  program
+    .command("release-draft-sync")
+    .action(() => runReleaseDraftSyncAction());
+  program
+    .command("validate-release-identity")
+    .action(() => runValidateReleaseIdentityAction());
+  program
+    .command("verify-workflow-runs")
+    .action(() => runVerifyWorkflowRunsAction());
+  program
+    .command("workflow-dispatch")
+    .action(() => runWorkflowDispatchAction());
+  program
+    .command("resolve-workspaces")
     .option("--cwd <path>")
     .option("--package <selector>", "Workspace selector", "all")
     .option("--range <range>", "Dependency range", "caret")
