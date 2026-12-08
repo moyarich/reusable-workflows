@@ -67,7 +67,7 @@ jobs:
           repository: moyarich/reusable-workflows
           ref: main
           sparse-checkout: |
-            /actions/cli/
+            /actions/
             /package.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
