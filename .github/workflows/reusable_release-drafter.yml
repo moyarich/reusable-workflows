@@ -912,6 +912,7 @@ jobs:
           EXISTING_ID: ${{ steps.match.outputs.existing-id }}
           EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
           EXPECTED_HEAD: ${{ steps.prepare-write.outputs.head }}
+          DRY_RUN: ${{ inputs.dry-run }}
           SUPERSEDE_ALLOWED: ${{ github.event_name == 'push' && inputs.approved-sha == '' && !inputs.approved-changelog && (inputs.version-mode == 'auto' || inputs.version-mode == '') && inputs.version == '' && inputs.release-tag == '' && inputs.changesets-state == '' }}
         shell: bash
         run: |
@@ -924,14 +925,18 @@ jobs:
           ACTUAL_HEAD="$(read_release_api "repos/$GH_REPO/git/ref/heads/$TARGET_BRANCH" --jq '.object.sha')"
           if [[ "$ACTUAL_HEAD" != "$EXPECTED_HEAD" ]]; then
             echo "Expected head: $EXPECTED_HEAD; actual head: $ACTUAL_HEAD"
-            if [[ "$SUPERSEDE_ALLOWED" == true ]]; then
+            if [[ "$DRY_RUN" == true ]]; then
+              echo "::notice title=Preview snapshot::Target branch advanced after checkout; preview describes $EXPECTED_HEAD only. No release will be written."
+              echo "actual-head=$ACTUAL_HEAD" >> "$GITHUB_OUTPUT"
+            elif [[ "$SUPERSEDE_ALLOWED" == true ]]; then
               echo "::notice::Automatic draft superseded; no release written."
               echo "superseded=true" >> "$GITHUB_OUTPUT"
               echo "actual-head=$ACTUAL_HEAD" >> "$GITHUB_OUTPUT"
               exit 0
+            else
+              echo "::error::Target branch changed during drafting; rerun."
+              exit 1
             fi
-            echo "::error::Target branch changed during drafting; rerun."
-            exit 1
           fi
           RELEASES="$(read_release_api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
           MATCHES="$(read_canonical_release "$EXPECTED_TAG" <<< "$RELEASES")"
