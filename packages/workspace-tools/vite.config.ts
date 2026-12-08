@@ -18,7 +18,10 @@ export default defineConfig({
         rolldownOptions: {
           preserveEntrySignatures: "strict",
           input: Object.fromEntries(
-            Object.entries(runtimeEntries).map(([name, source]) => [`${name}/index`, source]),
+            Object.entries(runtimeEntries).map(([name, source]) => [
+              `${name}/index`,
+              source,
+            ]),
           ),
           output: {
             entryFileNames: "[name].mjs",
