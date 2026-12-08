@@ -1,3 +1,4 @@
+import "../_chunks/dist-CoSRBplQ.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";

@@ -1,3 +1,4 @@
+import "../_chunks/dist-CoSRBplQ.mjs";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { execFileSync } from "node:child_process";
