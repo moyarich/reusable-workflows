@@ -1,3 +1,4 @@
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 import { defineConfig } from "vite";
 
 const entries: Record<string, string> = {
@@ -6,7 +7,6 @@ const entries: Record<string, string> = {
     "src/issue-dependency-tree/issue-dependency-tree-cli.ts",
   "discover-packages": "src/discover-packages/discover-packages-cli.ts",
   "workspace-release": "src/release/release-cli.ts",
-  "workspace-prepare-release": "src/prepare-release/prepare-release-cli.ts",
   "sim-version-resolver":
     "src/sim-version-resolver/sim-version-resolver-cli.ts",
   "workspace-publish": "src/publish/publish-cli.ts",
@@ -18,35 +18,24 @@ const entries: Record<string, string> = {
     "src/release-identity/workspace-approved-release.ts",
 };
 
-export default defineConfig(({ mode }) => {
-  const entry = entries[mode];
-
-  if (!entry) {
-    throw new Error(`Unknown CLI build mode: ${mode}`);
-  }
-
-  return {
-    ssr: {
-      noExternal: true,
-      external: ["oxc-parser"],
-    },
-    build: {
-      ssr: entry,
-      target: "node24",
+export default defineConfig({
+  plugins: [
+    packageBin({
       outDir: "dist/bin",
-      emptyOutDir: false,
-      minify: false,
-      sourcemap: false,
-      rollupOptions: {
-        external:
-          mode === "workspace-prepare-release"
-            ? [/^@changesets\//, "oxc-parser"]
-            : ["oxc-parser"],
-        output: {
-          entryFileNames: `${mode}.mjs`,
-          banner: "#!/usr/bin/env node",
+      emptyOutDir: true,
+      builds: [
+        {
+          input: entries,
+          external: ["oxc-parser"],
         },
-      },
-    },
-  };
+        {
+          input: {
+            "workspace-prepare-release":
+              "src/prepare-release/prepare-release-cli.ts",
+          },
+          external: [/^@changesets\//, "oxc-parser"],
+        },
+      ],
+    }),
+  ],
 });
