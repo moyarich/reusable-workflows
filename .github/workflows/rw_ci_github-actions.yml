@@ -74,6 +74,8 @@ jobs:
         run: |
           set -euo pipefail
           test -f actions/cli/index.mjs
+          version="$(node -p 'require("./packages/workspace-tools/package.json").version')"
+          test -f "actions/moyarich-workspace-tools-$version.tgz"
           test -f actions/schemas/copy-config.schema.json
           test -f actions/schemas/check-dist-config.schema.json
           test ! -e actions/cli/copy-files-config.schema.json

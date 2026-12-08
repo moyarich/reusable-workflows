@@ -12,7 +12,7 @@
     "build:playground": "npm run build --workspace @moyarich/reusable-workflows-playground",
     "build:cli": "npm run build:workspace-tools",
     "check:pack": "npm run pack:check --workspace @moyarich/workspace-tools",
-    "build:actions": "npm run build:workspace-tools && npm run build --workspace @moyarich/reusable-workflows-actions && npm run assemble:actions",
+    "build:actions": "npm run build:workspace-tools && npm run build --workspace @moyarich/reusable-workflows-actions && npm run assemble:actions && npm pack --workspace @moyarich/workspace-tools --pack-destination actions",
     "build:all": "npm run build:actions",
     "check:actions": "npm run build:actions && node --input-type=module -e \"import { execFileSync } from 'node:child_process'; const changes = execFileSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'actions/'], { encoding: 'utf8' }); if (changes.trim()) { console.error(changes); process.exitCode = 1; }\"",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.tests.json --noEmit",
