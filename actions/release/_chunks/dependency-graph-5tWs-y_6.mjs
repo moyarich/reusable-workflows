@@ -41,13 +41,4 @@ function dependencyLevels(dependencies, cycleMessage) {
 	for (const name of dependencies.keys()) level(name);
 	return levels;
 }
-// ../workspace-tools/dist/workspace/workspace.js
-/**
-* Collect unique runtime and optional dependency names for publication ordering.
-* @param manifest - Package manifest to inspect.
-* @returns Dependency names; development and peer dependencies are excluded.
-*/
-function publishDependencyNames(manifest) {
-	return [.../* @__PURE__ */ new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})])];
-}
-export { dependencyClosure as n, dependencyLevels as r, publishDependencyNames as t };
+export { dependencyLevels as n, dependencyClosure as t };

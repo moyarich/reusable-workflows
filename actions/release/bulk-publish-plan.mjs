@@ -1,6 +1,15 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { n as dependencyClosure, r as dependencyLevels, t as publishDependencyNames } from "./_chunks/workspace-CiOi3pq4.mjs";
+import { n as dependencyLevels, t as dependencyClosure } from "./_chunks/dependency-graph-5tWs-y_6.mjs";
+// ../workspace-tools/dist/workspace/workspace.js
+/**
+* Collect unique runtime and optional dependency names for publication ordering.
+* @param manifest - Package manifest to inspect.
+* @returns Dependency names; development and peer dependencies are excluded.
+*/
+function publishDependencyNames(manifest) {
+	return [.../* @__PURE__ */ new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})])];
+}
 // ../workspace-tools/dist/publish/bulk-publish-plan.js
 function planBulkPublish(root, packages, selector) {
 	const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
@@ -11,8 +20,7 @@ function planBulkPublish(root, packages, selector) {
 	const selected = dependencyClosure(roots.map(({ name }) => name), (name) => {
 		const pkg = byName.get(name);
 		if (!pkg) return;
-		const manifest = JSON.parse(readFileSync(resolve(root, pkg.directory, "package.json"), "utf8"));
-		const local = publishDependencyNames(manifest);
+		const local = publishDependencyNames(JSON.parse(readFileSync(resolve(root, pkg.directory, "package.json"), "utf8")));
 		graph.set(name, local);
 		return local;
 	});
