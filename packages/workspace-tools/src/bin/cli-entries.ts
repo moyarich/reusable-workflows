@@ -1,19 +1,19 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
-import { createValidateSchemaCommand } from "../validate-schema/validate-schema-cli.js";
+import { createValidateSchemaCommand } from "../validate-schema/validate-schema-command.js";
 
-import { createWorkspaceSourceCommand } from "../setup-workspace-tools/workspace-source-cli.js";
-import { createBrowserCommand } from "../browser-extension-publish/browser-extension-publish-cli.js";
-import { createReleaseValidateCommand } from "../release-draft-sync/release-validate-cli.js";
+import { createWorkspaceSourceCommand } from "../setup-workspace-tools/workspace-source-command.js";
+import { createBrowserCommand } from "../browser-extension-publish/browser-extension-publish-command.js";
+import { createReleaseValidateCommand } from "../release-draft-sync/release-validate-command.js";
 
-import { createSetupWorkspaceToolsCommand } from "../setup-workspace-tools/setup-workspace-tools-cli.js";
-import { createCopyWorkflowCommand } from "../copy-workflows/copy-workflows-cli.js";
-import { createSyncCopyWorkflowChoicesCommand } from "../copy-workflows/sync-copy-workflow-choices-cli.js";
-import { createSyncWorkflowChoicesCommand } from "../sync/sync-workflow-choices-cli.js";
-import { createSyncReleaseChoicesCommand } from "../sync/sync-release-choices-cli.js";
+import { createSetupWorkspaceToolsCommand } from "../setup-workspace-tools/setup-workspace-tools-command.js";
+import { createCopyWorkflowCommand } from "../copy-workflows/copy-workflows-command.js";
+import { createSyncCopyWorkflowChoicesCommand } from "../copy-workflows/sync-copy-workflow-choices-command.js";
+import { createSyncWorkflowChoicesCommand } from "../sync/sync-workflow-choices-command.js";
+import { createSyncReleaseChoicesCommand } from "../sync/sync-release-choices-command.js";
 
-import { createSyncReleaseSummaryCommand } from "../sync/sync-release-summary-cli.js";
+import { createSyncReleaseSummaryCommand } from "../sync/sync-release-summary-command.js";
 
 /** Construct a fresh root CLI with all supported subcommands. */
 export function createRootCliCommand(): Command {

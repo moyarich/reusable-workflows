@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createSetupWorkspaceToolsCommand } from "../../src/setup-workspace-tools/setup-workspace-tools-cli";
+import { createSetupWorkspaceToolsCommand } from "../../src/setup-workspace-tools/setup-workspace-tools-command";
 describe("Workspace Tools source selection", () => {
   test("source Commander command writes GitHub outputs and rejects unknown options", async () => {
     const root = mkdtempSync(join(tmpdir(), "workspace-tools-setup-cli-"));
