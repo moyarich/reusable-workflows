@@ -5,6 +5,18 @@ import { viteStaticCopy } from "vite-plugin-static-copy";
 const packageEntry = (name: string) =>
   fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + name));
 
+const runtimeCommands = [
+  "browser-extension-publish",
+  "check-dist",
+  "copy-files-to-another-repository",
+  "release-draft-sync",
+  "resolve-workspaces",
+  "setup-workspace-tools",
+  "validate-release-identity",
+  "verify-workflow-runs",
+  "workflow-dispatch",
+];
+
 const commands = [
   "release/bulk-publish-plan",
   "release/check-npm-publication",
@@ -51,6 +63,9 @@ export default defineConfig({
           preserveEntrySignatures: "strict",
           input: {
             "cli/index": packageEntry("cli"),
+            ...Object.fromEntries(
+              runtimeCommands.map((name) => [`${name}/index`, packageEntry(`commands/${name}`)]),
+            ),
             ...Object.fromEntries(
               commands.map((name) => [name, packageEntry(name)]),
             ),

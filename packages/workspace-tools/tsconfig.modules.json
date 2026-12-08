@@ -136,6 +136,15 @@
     "src/workspace/resolve-workspaces/resolve-manifests.ts",
     "src/workspace/resolve-workspaces/workspace-rules.ts",
     "src/workspace/workspace.ts",
-    "src/bin/cli-entries.ts"
+    "src/bin/cli-entries.ts",
+    "src/runtime/browser-extension-publish-entry.ts",
+    "src/runtime/check-dist-entry.ts",
+    "src/runtime/copy-files-to-another-repository-entry.ts",
+    "src/runtime/release-draft-sync-entry.ts",
+    "src/runtime/resolve-workspaces-entry.ts",
+    "src/runtime/setup-workspace-tools-entry.ts",
+    "src/runtime/validate-release-identity-entry.ts",
+    "src/runtime/verify-workflow-runs-entry.ts",
+    "src/runtime/workflow-dispatch-entry.ts"
   ]
 }
