@@ -10,7 +10,9 @@ test("Actions consumes public package exports without executable wrappers", () =
     readFileSync(new URL("../workspace-tools/package.json", root), "utf8"),
   );
   const config = readFileSync(new URL("vite.config.ts", root), "utf8");
-  expect(manifest.dependencies[workspaceTools.name]).toBe(workspaceTools.version);
+  expect(manifest.dependencies[workspaceTools.name]).toBe(
+    workspaceTools.version,
+  );
   expect(existsSync(new URL("src", root))).toBe(false);
   expect(config).toContain('import.meta.resolve("@moyarich/workspace-tools/"');
   expect(config).not.toContain("../workspace-tools");

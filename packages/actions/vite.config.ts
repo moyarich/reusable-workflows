@@ -51,7 +51,9 @@ export default defineConfig({
           preserveEntrySignatures: "strict",
           input: {
             "cli/index": packageEntry("cli"),
-            ...Object.fromEntries(commands.map((name) => [name, packageEntry(name)])),
+            ...Object.fromEntries(
+              commands.map((name) => [name, packageEntry(name)]),
+            ),
           },
           output: {
             entryFileNames: "[name].mjs",
