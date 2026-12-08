@@ -1,32 +1,37 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { discoverEntries, packageBin } from "@moyarich/vite-plugin-package-bin";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
-const fromPackage = (path: string) =>
-  fileURLToPath(new URL(path, import.meta.url));
-const root = fromPackage("./");
-const releaseEntries = discoverEntries({
-  root,
-  pattern: "src/release/*-cli.ts",
-  name: "*-cli",
-});
+const packageEntry = (name: string) =>
+  fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + name));
+
+const commands = [
+  "release/bulk-publish-plan",
+  "release/check-npm-publication",
+  "release/draft-release-version",
+  "release/extension-registry-policy",
+  "release/finalize-staged-releases",
+  "release/find-canonical-release",
+  "release/publication-content",
+  "release/publication-guards",
+  "release/recover-vsix",
+  "release/registry-policy",
+  "release/release-artifact",
+  "release/release-drafter-config",
+  "release/release-package-selection",
+  "release/release-record",
+  "release/release-target",
+];
 
 export default defineConfig({
-  root,
-  resolve: { alias: { "@": fromPackage("src") } },
   build: {
     target: "node24",
     minify: false,
-    emptyOutDir: false,
     copyPublicDir: false,
+    outDir: "dist/actions",
+    emptyOutDir: true,
   },
   plugins: [
-    packageBin({
-      outDir: "dist/actions",
-      emptyOutDir: true,
-      builds: [{ input: { "workflow-actions": "src/combined-cli.ts" } }],
-    }),
     viteStaticCopy({
       targets: [
         {
@@ -38,17 +43,19 @@ export default defineConfig({
     }),
   ],
   environments: {
-    release: {
+    client: {
       consumer: "server",
       resolve: { noExternal: true },
       build: {
-        outDir: fromPackage("dist/actions/release"),
         rolldownOptions: {
           preserveEntrySignatures: "strict",
-          input: releaseEntries,
+          input: {
+            "cli/index": packageEntry("cli"),
+            ...Object.fromEntries(commands.map((name) => [name, packageEntry(name)])),
+          },
           output: {
             entryFileNames: "[name].mjs",
-            chunkFileNames: "[name]-[hash].mjs",
+            chunkFileNames: "_cli-chunks/[name]-[hash].mjs",
           },
         },
       },
