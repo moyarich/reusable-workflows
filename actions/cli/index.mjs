@@ -16547,7 +16547,7 @@ var validateSchema = (schema, data, label = "configuration") => {
 		};
 	}
 };
-// ../workspace-tools/dist/validate-schema/validate-schema-cli.js
+// ../workspace-tools/dist/validate-schema/validate-schema-command.js
 /** Create a command for explicitly validating a JSON or YAML document. */
 var createValidateSchemaCommand = () => {
 	return new Command("validate-schema").description("Validate a JSON or YAML file against a JSON schema").requiredOption("--schema <path>", "JSON schema file").requiredOption("--file <path>", "JSON or YAML document to validate").action((options) => {
@@ -16635,7 +16635,7 @@ function resolveBinDir(mode, paths) {
 function validateBinDir(dir) {
 	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
 }
-// ../workspace-tools/dist/setup-workspace-tools/workspace-source-cli.js
+// ../workspace-tools/dist/setup-workspace-tools/workspace-source-command.js
 /** Executable workspace source CLI entrypoint. */
 /** Create the workspace-tools source Commander command. */
 function createWorkspaceSourceCommand() {
@@ -17482,7 +17482,7 @@ function packageExtension(buildDirectory, destination = "extension.zip") {
 	writeFileSync(output, zipSync(entries), { flag: "wx" });
 	return output;
 }
-// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-cli.js
+// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-command.js
 /** Commander-powered CLI command and feature implementation. @module */
 var STORES = [
 	"chrome",
@@ -17602,7 +17602,7 @@ function validateReleaseMarker(body, expected) {
 	else if (expected.target && marker.target && marker.target !== expected.target && marker.target !== expected.package) throw new Error("Legacy release target mismatch: " + marker.target);
 	return marker;
 }
-// ../workspace-tools/dist/release-draft-sync/release-validate-cli.js
+// ../workspace-tools/dist/release-draft-sync/release-validate-command.js
 /** Executable release metadata validation CLI entrypoint. */
 /** Create the release metadata validation Commander command. */
 function createReleaseValidateCommand() {
@@ -17617,7 +17617,7 @@ function createReleaseValidateCommand() {
 		console.log(JSON.stringify(marker));
 	});
 }
-// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-cli.js
+// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-command.js
 /** Commander-powered CLI command and feature implementation. @module */
 function createSetupWorkspaceToolsCommand() {
 	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {
@@ -17944,7 +17944,7 @@ var copyWorkflow = (opts) => {
 		files
 	})}\n`);
 };
-// ../workspace-tools/dist/copy-workflows/copy-workflows-cli.js
+// ../workspace-tools/dist/copy-workflows/copy-workflows-command.js
 /** Create the copy-workflow Commander command. */
 function createCopyWorkflowCommand() {
 	return new Command("copy-workflow").option("--config <path>", "copier config file", ".github/copy-files-config.yml").option("--schema <path>", "JSON schema for the config").option("--repository <name>", "destination repository (must be allowlisted; empty or all selects all during planning)").option("--plan", "emit the job matrix instead of generating files").option("--output <path>", "output directory for generated files").option("--existing-files <path>", "JSON array of existing destination filenames").option("--source-root <path>", "source repository root", ".").option("--workflow <name>", "workflow name or all", "").action(copyWorkflow);
@@ -18028,7 +18028,7 @@ var syncCopyWorkflowChoices = (opts) => {
 	});
 	console.log(changed ? "Updated workflow choices" : "Workflow choices already current");
 };
-// ../workspace-tools/dist/copy-workflows/sync-copy-workflow-choices-cli.js
+// ../workspace-tools/dist/copy-workflows/sync-copy-workflow-choices-command.js
 function createSyncCopyWorkflowChoicesCommand() {
 	return new Command("copy-workflow-choices").requiredOption("--config <path>", "YAML config file with a `source` section").requiredOption("--source-directory <path>", "directory containing canonical workflow files").requiredOption("--workflow <path>", "workflow file whose choices are synced").option("--check", "verify choices are current without writing").action(syncCopyWorkflowChoices);
 }
@@ -18085,7 +18085,7 @@ var syncWorkflowChoices = (opts) => {
 	});
 	console.log(changed ? "Updated workflow dispatch choices" : "Workflow dispatch choices already current");
 };
-// ../workspace-tools/dist/sync/sync-workflow-choices-cli.js
+// ../workspace-tools/dist/sync/sync-workflow-choices-command.js
 /** Create the sync-workflow-choices Commander command. */
 function createSyncWorkflowChoicesCommand() {
 	return new Command("sync-workflow-choices").requiredOption("--source <path>", "YAML or JSON file containing the values").requiredOption("--values-path <path>", "dot-separated path to the array in the source").option("--value-field <name>", "field to read from each object in the array").option("--prepend <value>", "extra option to place first (e.g. all)").requiredOption("--input <name>", "workflow_dispatch input to update").requiredOption("--default <value>", "default choice (must be an available option)").requiredOption("--workflow <path>", "workflow file to update").option("--check", "verify choices are current without writing").action(syncWorkflowChoices);
@@ -18179,7 +18179,7 @@ var syncReleaseChoices = (opts) => {
 		}) ? `Updated ${file}` : `Already current: ${file}`);
 	}
 };
-// ../workspace-tools/dist/sync/sync-release-choices-cli.js
+// ../workspace-tools/dist/sync/sync-release-choices-command.js
 /** Create the sync-release-choices Commander command. */
 function createSyncReleaseChoicesCommand() {
 	return new Command("sync-release-choices").description("Sync workflow_dispatch package choices in workflow files").addOption(new Option("--workflow-file <path>", "workflow file to update").env("WORKFLOW_FILE").default(DEFAULT_WORKFLOW)).addOption(new Option("--workflow-files <json>", "JSON array of workflow files").env("WORKFLOW_FILES").argParser(parseFileList).default([])).addOption(new Option("--release-packages <json>", "release packages JSON").env("RELEASE_PACKAGES_JSON").argParser(parseIncluded).default([])).addOption(new Option("--publish-packages <json>", "publish packages JSON").env("PUBLISH_PACKAGES_JSON").argParser(parseIncluded).default([])).action(syncReleaseChoices);
@@ -18237,7 +18237,7 @@ function runSyncReleaseSummary() {
 	if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
 	else process.stdout.write(summary);
 }
-// ../workspace-tools/dist/sync/sync-release-summary-cli.js
+// ../workspace-tools/dist/sync/sync-release-summary-command.js
 /** Create the release package synchronization summary command. */
 function createSyncReleaseSummaryCommand() {
 	return new Command("sync-release-summary").description("Write a release package synchronization summary").action(() => runSyncReleaseSummary());

@@ -65,7 +65,7 @@ function resolveBinDir(mode, paths) {
 function validateBinDir(dir) {
 	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
 }
-// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-cli.js
+// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-command.js
 /** Commander-powered CLI command and feature implementation. @module */
 function createSetupWorkspaceToolsCommand() {
 	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {

@@ -845,7 +845,7 @@ function packageExtension(buildDirectory, destination = "extension.zip") {
 	writeFileSync(output, zipSync(entries), { flag: "wx" });
 	return output;
 }
-// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-cli.js
+// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-command.js
 /** Commander-powered CLI command and feature implementation. @module */
 var STORES = [
 	"chrome",
