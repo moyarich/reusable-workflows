@@ -1,6 +1,7 @@
 import { appendFileSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { n as selectRegistryEntries, r as require_dist, t as requireRegistryUrl } from "./registry-selection-DB2V1i2w.mjs";
+import { t as require_dist } from "./_chunks/dist-BM-YWw4n.mjs";
+import { n as selectRegistryEntries, t as requireRegistryUrl } from "./_chunks/registry-selection-PY1ivwQR.mjs";
 // ../workspace-tools/dist/release-publication/extension-registry-policy.js
 var import_dist = require_dist();
 /** Resolve extension registry aliases while preserving artifact-specific override restrictions. */

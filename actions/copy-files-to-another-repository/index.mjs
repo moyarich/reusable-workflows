@@ -1,10 +1,10 @@
-import "../_chunks/dist-CoSRBplQ.mjs";
+import "../_chunks/src-Dpb1dOvw.mjs";
 import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
-// ../workspace-tools/dist/copy-files-to-another-repository/index.js
+// src/copy-files-to-another-repository/index.ts
 /**
 * Validate synchronization inputs before performing Git operations.
 *
@@ -225,6 +225,6 @@ function runCopyAction() {
 	if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + result.changed + "\ncommitted=" + result.committed + "\npull-request-url=" + (result.pullRequestUrl ?? "") + "\npull-request-title=" + (result.pullRequestTitle ?? "") + "\npull-request-status=" + (result.pullRequestStatus ?? "") + "\n");
 	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### " + process.env.COPY_DEST + "\n" + (result.pullRequestUrl ? `PR: [${result.pullRequestTitle ?? "Existing pull request"}](${result.pullRequestUrl}) (${result.pullRequestStatus})\n\n` : "") + "```\n" + result.summary + "\n```\n");
 }
-// src/copy-files-to-another-repository/action-entry.ts
+// src/runtime/copy-files-to-another-repository-entry.ts
 runCopyAction();
 export {};

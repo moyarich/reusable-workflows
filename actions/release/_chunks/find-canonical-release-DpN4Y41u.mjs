@@ -1,4 +1,5 @@
-import { t as readPublication } from "./publication-5ykYPxny.mjs";
+import { t as readDraftTag } from "./release-marker-BygkcdTM.mjs";
+import { t as readPublication } from "./publication-DHrP-K13.mjs";
 // ../workspace-tools/dist/release-publication/release-selection.js
 /**
 * Select the release record that owns a tag before writing release metadata.
@@ -26,26 +27,6 @@ function selectRelease(releases, tag, matchesDraft = (release, tag) => release.t
 		action: "create",
 		release: null
 	};
-}
-// ../workspace-tools/dist/release-identity/release-marker.js
-var versionedMarker = /<!--\s*release-draft-sync:(v\d+)\b([\s\S]*?)-->/g;
-function readVersionedMarker(body) {
-	const matches = [...body.matchAll(versionedMarker)];
-	if (matches.length > 1) throw new Error("Multiple release identity markers found.");
-	return matches.length ? [matches[0][1], matches[0][2]] : null;
-}
-/**
-* Read the canonical tag from a version-two draft marker, including earlier tag-only markers.
-* @param body - GitHub release notes containing optional metadata.
-* @returns Tag string, or undefined when no version-two marker is present.
-* @throws Error when markers are duplicated or the tag field is missing or duplicated.
-*/
-function readDraftTag(body) {
-	const marker = readVersionedMarker(body);
-	if (marker?.[0] !== "v2") return;
-	const fields = marker[1].trim().split("\n").filter((line) => line.startsWith("tag="));
-	if (fields.length !== 1) throw new Error("Invalid release identity metadata");
-	return fields[0].slice(4);
 }
 // ../workspace-tools/dist/release-finalize/find-canonical-release.js
 /**

@@ -1,5 +1,5 @@
-import { t as runAction } from "../_chunks/dist-CoSRBplQ.mjs";
-// src/validate-release-identity/action-entry.ts
+import { t as runAction } from "../_chunks/src-Dpb1dOvw.mjs";
+// src/runtime/validate-release-identity-entry.ts
 /** Executable entrypoint for release identity validation action. */
 try {
 	runAction();

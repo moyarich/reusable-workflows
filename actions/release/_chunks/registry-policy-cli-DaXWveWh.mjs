@@ -1,5 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { n as selectRegistryEntries, r as require_dist, t as requireRegistryUrl } from "./registry-selection-DB2V1i2w.mjs";
+import { t as require_dist } from "./dist-BM-YWw4n.mjs";
+import { n as selectRegistryEntries, t as requireRegistryUrl } from "./registry-selection-PY1ivwQR.mjs";
 // ../workspace-tools/dist/release-publication/registry-policy.js
 var import_dist = require_dist();
 /**

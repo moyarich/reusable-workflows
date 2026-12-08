@@ -1,4 +1,4 @@
-import { n as artifactName } from "./release-artifact-Dbg7EIbd.mjs";
+import { n as artifactName } from "./release-artifact-D1oqfh-Q.mjs";
 // ../workspace-tools/dist/release-publication/publication.js
 var marker = /<!-- release-publication:v1 ([A-Za-z0-9+/=]+) -->/g;
 /**

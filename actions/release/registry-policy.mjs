@@ -1,1 +1,1 @@
-export { t as loadRegistryPolicy } from "./registry-policy-cli-BXukl_6t.mjs";
+export { t as loadRegistryPolicy } from "./_chunks/registry-policy-cli-DaXWveWh.mjs";

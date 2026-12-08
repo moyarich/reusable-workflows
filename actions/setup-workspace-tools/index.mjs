@@ -1,8 +1,7 @@
+import { t as Command } from "../_chunks/commander-DJIKgZkp.mjs";
 import { appendFileSync, existsSync } from "node:fs";
-import { parseArgs } from "node:util";
-import "../_chunks/dist-CoSRBplQ.mjs";
 import { dirname, join, resolve } from "node:path";
-// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools.js
+// src/setup-workspace-tools/setup-workspace-tools.ts
 /**
 * Parse an explicit Workspace Tools installation source.
 *
@@ -86,35 +85,19 @@ function resolveSetupOutputs(opts) {
 		source: source.source
 	};
 }
-// src/setup-workspace-tools/action-entry.ts
-var { values } = parseArgs({ options: {
-	"workspace-tools-source": { type: "string" },
-	mode: {
-		type: "string",
-		default: "resolve"
-	},
-	workspace: {
-		type: "string",
-		default: process.env.GITHUB_WORKSPACE
-	},
-	"runner-temp": {
-		type: "string",
-		default: process.env.RUNNER_TEMP
-	},
-	"release-bin": { type: "string" },
-	"github-output": {
-		type: "string",
-		default: process.env.GITHUB_OUTPUT
-	}
-} });
-if (values["workspace-tools-source"] === void 0) throw new Error("workspace-tools-source is required");
-var entries = resolveSetupOutputs({
-	workspaceToolsSource: values["workspace-tools-source"],
-	mode: values.mode,
-	workspace: values.workspace,
-	runnerTemp: values["runner-temp"],
-	releaseBin: values["release-bin"]
-});
-if (values["github-output"]) appendFileSync(values["github-output"], Object.entries(entries).map(([key, value]) => `${key}=${value}\n`).join(""));
-else process.stdout.write(JSON.stringify(entries) + "\n");
+// src/setup-workspace-tools/setup-workspace-tools-command.ts
+/** Commander-powered CLI command and feature implementation. @module */
+function createSetupWorkspaceToolsCommand() {
+	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {
+		const entries = resolveSetupOutputs(opts);
+		if (opts.githubOutput) appendFileSync(opts.githubOutput, Object.entries(entries).map(([key, value]) => `${key}=${value}\n`).join(""));
+		else process.stdout.write(JSON.stringify(entries) + "\n");
+	});
+}
+/** Invoke the Workspace Tools setup CLI explicitly. */
+async function runSetupWorkspaceToolsCli(argv = process.argv) {
+	await createSetupWorkspaceToolsCommand().parseAsync(argv);
+}
+// src/runtime/setup-workspace-tools-entry.ts
+await runSetupWorkspaceToolsCli();
 export {};

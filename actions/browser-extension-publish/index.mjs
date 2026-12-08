@@ -1,54 +1,10 @@
+import { n as Option, t as Command } from "../_chunks/commander-DJIKgZkp.mjs";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { parseArgs } from "node:util";
-import "../_chunks/dist-CoSRBplQ.mjs";
-import process$1 from "node:process";
+import process from "node:process";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "module";
-// ../workspace-tools/dist/browser-extension-publish/manifest-rules.js
-/** Verify extension metadata without accessing the filesystem. */
-function validateManifest(manifest, registry, firefoxId = "") {
-	if (typeof manifest.manifest_version !== "number" || ![2, 3].includes(manifest.manifest_version) || typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error("Invalid browser extension manifest version, name, or version");
-	const gecko = manifest.browser_specific_settings?.gecko?.id ?? manifest.applications?.gecko?.id;
-	if (registry !== "chrome" && !gecko) throw new Error("Firefox requires browser_specific_settings.gecko.id");
-	if (firefoxId && gecko !== firefoxId) throw new Error("Firefox ID does not match manifest");
-	return {
-		version: manifest.version,
-		name: manifest.name
-	};
-}
-// ../workspace-tools/dist/browser-extension-publish/manifest.js
-/**
-* Resolve a directory relative to the current working directory.
-*
-* @param value - Relative or absolute directory path.
-* @returns Absolute path within the current workspace (lexical containment).
-* @throws Error when the resolved path is outside the workspace.
-*/
-function safeDir(value) {
-	const root = process$1.cwd();
-	const absolute = resolve(root, value);
-	const rel = relative(root, absolute);
-	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
-	return absolute;
-}
-/**
-* Read and validate a browser extension manifest for the selected store.
-*
-* @param directory - Extension directory containing manifest.json.
-* @param registry - Target browser extension store.
-* @param firefoxId - Optional Firefox extension identifier.
-* @returns Validated manifest information with the absolute directory path.
-* @throws Error when the directory, manifest, or store-specific metadata is invalid.
-*/
-function validate(directory, registry, firefoxId = "") {
-	const dir = safeDir(directory);
-	return {
-		dir,
-		...validateManifest(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), registry, firefoxId)
-	};
-}
-// ../workspace-tools/dist/browser-extension-publish/chrome-publish.js
+// src/browser-extension-publish/chrome-publish.ts
 /** Chrome Web Store API orchestration, independent of Commander parsing. */
 async function jsonRequest(url, init) {
 	const response = await fetch(url, init);
@@ -57,9 +13,9 @@ async function jsonRequest(url, init) {
 	return payload ? JSON.parse(payload) : {};
 }
 async function chromePublish(archive, options) {
-	const client = process$1.env.CHROME_CLIENT_ID || "";
-	const secret = process$1.env.CHROME_CLIENT_SECRET || "";
-	const refresh = process$1.env.CHROME_REFRESH_TOKEN || "";
+	const client = process.env.CHROME_CLIENT_ID || "";
+	const secret = process.env.CHROME_CLIENT_SECRET || "";
+	const refresh = process.env.CHROME_REFRESH_TOKEN || "";
 	if (![
 		client,
 		secret,
@@ -105,12 +61,55 @@ async function chromePublish(archive, options) {
 		body: JSON.stringify({ publishType: "DEFAULT_PUBLISH" })
 	});
 }
-// ../workspace-tools/dist/browser-extension-publish/firefox-publish.js
+// src/browser-extension-publish/manifest-rules.ts
+/** Verify extension metadata without accessing the filesystem. */
+function validateManifest(manifest, registry, firefoxId = "") {
+	if (typeof manifest.manifest_version !== "number" || ![2, 3].includes(manifest.manifest_version) || typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error("Invalid browser extension manifest version, name, or version");
+	const gecko = manifest.browser_specific_settings?.gecko?.id ?? manifest.applications?.gecko?.id;
+	if (registry !== "chrome" && !gecko) throw new Error("Firefox requires browser_specific_settings.gecko.id");
+	if (firefoxId && gecko !== firefoxId) throw new Error("Firefox ID does not match manifest");
+	return {
+		version: manifest.version,
+		name: manifest.name
+	};
+}
+// src/browser-extension-publish/manifest.ts
+/**
+* Resolve a directory relative to the current working directory.
+*
+* @param value - Relative or absolute directory path.
+* @returns Absolute path within the current workspace (lexical containment).
+* @throws Error when the resolved path is outside the workspace.
+*/
+function safeDir(value) {
+	const root = process.cwd();
+	const absolute = resolve(root, value);
+	const rel = relative(root, absolute);
+	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
+	return absolute;
+}
+/**
+* Read and validate a browser extension manifest for the selected store.
+*
+* @param directory - Extension directory containing manifest.json.
+* @param registry - Target browser extension store.
+* @param firefoxId - Optional Firefox extension identifier.
+* @returns Validated manifest information with the absolute directory path.
+* @throws Error when the directory, manifest, or store-specific metadata is invalid.
+*/
+function validate(directory, registry, firefoxId = "") {
+	const dir = safeDir(directory);
+	return {
+		dir,
+		...validateManifest(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), registry, firefoxId)
+	};
+}
+// src/browser-extension-publish/firefox-publish.ts
 /** Firefox Add-ons signing and submission service, independent of Commander. */
 /** Validate an extension and submit it to Firefox Add-ons for signing. */
 function firefoxPublish(buildDirectory, outputDirectory = "firefox-signed") {
-	const key = process$1.env.FIREFOX_API_KEY;
-	const secret = process$1.env.FIREFOX_API_SECRET;
+	const key = process.env.FIREFOX_API_KEY;
+	const secret = process.env.FIREFOX_API_SECRET;
 	if (!key || !secret) throw new Error("Firefox API credentials required");
 	validate(buildDirectory, "firefox");
 	const output = safeDir(outputDirectory);
@@ -821,13 +820,13 @@ function zipSync(data, opts) {
 	wzf(out, o, files.length, cdl, oe);
 	return out;
 }
-// ../workspace-tools/dist/browser-extension-publish/package-extension.js
+// src/browser-extension-publish/package-extension.ts
 /** ZIP packaging service for browser extension distribution. */
 /** Package an extension directory as a ZIP without external executables. */
 function packageExtension(buildDirectory, destination = "extension.zip") {
 	const directory = safeDir(buildDirectory);
 	readFileSync(join(directory, "manifest.json"));
-	const output = resolve(process$1.cwd(), destination);
+	const output = resolve(process.cwd(), destination);
 	if (existsSync(output)) throw new Error("Output already exists: " + output);
 	const entries = Object.create(null);
 	function collect(dir, prefix = "") {
@@ -846,64 +845,45 @@ function packageExtension(buildDirectory, destination = "extension.zip") {
 	writeFileSync(output, zipSync(entries), { flag: "wx" });
 	return output;
 }
-// src/browser-extension-publish/action-entry.ts
-var [operation, ...args] = process.argv.slice(2);
-var { values } = parseArgs({
-	args,
-	options: {
-		"build-directory": { type: "string" },
-		registry: {
-			type: "string",
-			default: "all"
-		},
-		"firefox-addon-id": {
-			type: "string",
-			default: ""
-		},
-		archive: { type: "string" },
-		output: {
-			type: "string",
-			default: "extension.zip"
-		},
-		"output-directory": {
-			type: "string",
-			default: "firefox-signed"
-		},
-		"publisher-id": { type: "string" },
-		"extension-id": { type: "string" }
-	}
-});
-function required(name) {
-	const value = values[name];
-	if (value === void 0) throw new Error(`${name} is required`);
-	return value;
-}
-switch (operation) {
-	case "validate": {
-		const registry = values.registry;
-		if (registry !== "chrome" && registry !== "firefox" && registry !== "all") throw new Error("registry must be chrome, firefox, or all");
-		const result = validate(required("build-directory"), registry, values["firefox-addon-id"]);
+// src/browser-extension-publish/browser-extension-publish-command.ts
+/** Commander-powered CLI command and feature implementation. @module */
+var STORES = [
+	"chrome",
+	"firefox",
+	"all"
+];
+/** Build the browser extension command tree without executing it. */
+function createBrowserExtensionProgram() {
+	const program = new Command().name("browser-extension-publish").description("Validate, package and submit Chrome/Firefox browser extensions");
+	program.command("validate").requiredOption("--build-directory <dir>", "built extension directory").addOption(new Option("--registry <store>", STORES.join(" | ")).choices(STORES).default("all")).option("--firefox-addon-id <id>", "Expected Gecko extension ID", "").action((opts) => {
+		const result = validate(opts.buildDirectory, opts.registry, opts.firefoxAddonId);
 		if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${result.version}\n`);
 		console.log(JSON.stringify({
 			name: result.name,
 			version: result.version
 		}));
-		break;
-	}
-	case "package":
-		console.log(`Packaged ${packageExtension(required("build-directory"), values.output)}`);
-		break;
-	case "publish-chrome":
-		await chromePublish(resolve(required("archive")), {
-			publisher: required("publisher-id"),
-			extension: required("extension-id")
+	});
+	program.command("package").requiredOption("--build-directory <dir>", "built extension directory").option("--output <zip>", "Archive destination", "extension.zip").action((opts) => {
+		const output = packageExtension(opts.buildDirectory, opts.output);
+		console.log(`Packaged ${output}`);
+	});
+	program.command("publish-chrome").requiredOption("--archive <zip>", "extension archive to upload").requiredOption("--publisher-id <id>", "Chrome Web Store publisher ID").requiredOption("--extension-id <id>", "Chrome Web Store extension ID").action(async (opts) => {
+		await chromePublish(resolve(opts.archive), {
+			publisher: opts.publisherId,
+			extension: opts.extensionId
 		});
 		console.log("Chrome Web Store publication submitted");
-		break;
-	case "publish-firefox":
-		await firefoxPublish(required("build-directory"), values["output-directory"]);
+	});
+	program.command("publish-firefox").requiredOption("--build-directory <dir>", "built extension directory").option("--output-directory <dir>", "Signed artifact directory", "firefox-signed").action(async (opts) => {
+		await firefoxPublish(opts.buildDirectory, opts.outputDirectory);
 		console.log("Firefox Add-ons submission completed");
-		break;
-	default: throw new Error("Unknown browser extension operation: " + operation);
+	});
+	return program;
 }
+/** Invoke the browser extension CLI explicitly. */
+async function runBrowserExtensionCli(argv = process.argv) {
+	await createBrowserExtensionProgram().parseAsync(argv);
+}
+// src/runtime/browser-extension-publish-entry.ts
+await runBrowserExtensionCli();
 export {};

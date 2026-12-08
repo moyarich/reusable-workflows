@@ -4,11 +4,11 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-Dbg7EIbd.mjs";
-import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-5ykYPxny.mjs";
-import { t as queryNpmField } from "./npm-registry-COMgYglO.mjs";
-import { n as selectCanonicalRelease } from "./find-canonical-release-B2mTvtML.mjs";
-import { t as loadRegistryPolicy } from "./registry-policy-cli-BXukl_6t.mjs";
+import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./_chunks/release-artifact-D1oqfh-Q.mjs";
+import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./_chunks/publication-DHrP-K13.mjs";
+import { t as queryNpmField } from "./_chunks/npm-registry-COMgYglO.mjs";
+import { n as selectCanonicalRelease } from "./_chunks/find-canonical-release-DpN4Y41u.mjs";
+import { t as loadRegistryPolicy } from "./_chunks/registry-policy-cli-DaXWveWh.mjs";
 // ../workspace-tools/dist/release-publication/verify-extension-publication.js
 async function verifyExtensionPublication(info, target, options = {}) {
 	const request = options.fetch ?? globalThis.fetch;
