@@ -4,10 +4,10 @@ import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-dgwLQQ0m.mjs";
-import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-6vgnloSd.mjs";
+import { a as verifyArtifact, n as artifactName, o as verifyNpmZip, t as archiveChecksums } from "./release-artifact-Dbg7EIbd.mjs";
+import { i as writePublication, n as validatePublication, r as verifyRegistryDist, t as readPublication } from "./publication-5ykYPxny.mjs";
 import { t as queryNpmField } from "./npm-registry-COMgYglO.mjs";
-import { n as selectCanonicalRelease } from "./find-canonical-release-B98K-mtL.mjs";
+import { n as selectCanonicalRelease } from "./find-canonical-release-B2mTvtML.mjs";
 import { t as loadRegistryPolicy } from "./registry-policy-cli-BXukl_6t.mjs";
 // ../workspace-tools/dist/release-publication/verify-extension-publication.js
 async function verifyExtensionPublication(info, target, options = {}) {

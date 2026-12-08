@@ -2,7 +2,7 @@ import "./rolldown-runtime-BNWGG1sI.mjs";
 import { readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { t as require_semver } from "./semver-D11MXbg9.mjs";
-import { n as artifactName } from "./release-artifact-dgwLQQ0m.mjs";
+import { n as artifactName } from "./release-artifact-Dbg7EIbd.mjs";
 require_semver();
 /** Resolve an explicitly selected extension package without requiring workspace membership. */
 function resolveExtensionReleaseTarget(root, directory, artifactType, tagPrefix = "v", requestedTag = "") {
