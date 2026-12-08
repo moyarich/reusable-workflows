@@ -41,7 +41,10 @@ function fixture(run) {
       "resolve-workspaces/index.mjs",
     ])
       write("packages/runtime/dist/actions/" + file);
-    for (const name of ["check-dist-config.schema.json", "copy-config.schema.json"])
+    for (const name of [
+      "check-dist-config.schema.json",
+      "copy-config.schema.json",
+    ])
       write("packages/workspace-tools/dist/schemas/" + name);
     for (const name of ["release", "check-dist", "resolve-workspaces"])
       write(
