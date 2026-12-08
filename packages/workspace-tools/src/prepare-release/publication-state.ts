@@ -70,7 +70,12 @@ export function verifyGitHubPackageAbsence(
   };
   try {
     const account = JSON.parse(run("gh", ["api", "user"], options));
-    if (account?.login?.toLowerCase() !== owner.toLowerCase()) return false;
+    if (account?.login?.toLowerCase() !== owner.toLowerCase()) {
+      console.error(
+        "GitHub package inventory credential does not belong to the package owner.",
+      );
+      return false;
+    }
     const pages = JSON.parse(
       run(
         "gh",
@@ -96,7 +101,14 @@ export function verifyGitHubPackageAbsence(
           ),
       )
     );
-  } catch {
+  } catch (error) {
+    const failure = error as { status?: number; stderr?: string | Buffer };
+    const status = String(failure.stderr ?? "").match(/HTTP (\\d{3})/)?.[1];
+    console.error(
+      "GitHub package inventory verification failed" +
+        (status ? " (HTTP " + status + ")" : "") +
+        "; check the owner credential and read:packages permission.",
+    );
     return false;
   }
 }
