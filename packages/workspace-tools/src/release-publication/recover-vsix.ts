@@ -64,4 +64,3 @@ export async function recoverVsix(
     throw Error("Insecure download redirect");
   await writeFile(output, Buffer.from(await response.arrayBuffer()));
 }
-
