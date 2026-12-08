@@ -13,10 +13,6 @@
     "rewriteRelativeImportExtensions": true,
     "removeComments": false
   },
-  "include": [
-    "src/**/*.ts"
-  ],
-  "exclude": [
-    "src/**/*-bin.ts"
-  ]
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/**/*-bin.ts"]
 }
