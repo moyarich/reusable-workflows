@@ -22,7 +22,7 @@ export default defineConfig({
   plugins: [
     packageBin({
       outDir: "dist/bin",
-      emptyOutDir: true,
+      emptyOutDir: false,
       builds: [
         {
           input: entries,
