@@ -73,6 +73,7 @@
     "src/release-identity/persistent-draft.ts",
     "src/prepare-release/release-package-selection-cli.ts",
     "src/release-publication/recover-vsix.ts",
+    "src/release-publication/recover-vsix-cli.ts",
     "src/check-jsdoc/check-jsdoc.ts",
     "src/dependency-check/dependency-check.ts",
     "src/discover-packages/discover-packages.ts",
