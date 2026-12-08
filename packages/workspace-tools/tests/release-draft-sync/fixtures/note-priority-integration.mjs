@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 
 const action = fileURLToPath(
   new URL(
-    "../../../../../actions/release-draft-sync/index.mjs",
+    "../../../../../actions/cli/index.mjs",
     import.meta.url,
   ),
 );
@@ -70,7 +70,7 @@ try {
   writeFileSync(generated, rank <= 2 ? native : boilerplate);
   const run = () => {
     writeFileSync(output, "");
-    execFileSync(process.execPath, [action], {
+    execFileSync(process.execPath, [action, "release-draft-sync"], {
       cwd: root,
       env: {
         ...process.env,
