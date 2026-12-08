@@ -37,8 +37,6 @@ function fixture(run) {
       "release/draft-release-version.mjs",
       "release/release-package-selection.mjs",
       "release/recover-vsix.mjs",
-      "check-dist/index.mjs",
-      "resolve-workspaces/index.mjs",
     ])
       write("packages/runtime/dist/actions/" + file);
     for (const name of [

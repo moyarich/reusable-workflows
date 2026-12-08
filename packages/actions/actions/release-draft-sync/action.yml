@@ -31,6 +31,7 @@ inputs:
     default: root
   seed-sha:
     description: Commit SHA establishing the initial draft baseline.
+    value: ${{ steps.execute.outputs.seed-sha }}
     required: false
     default: ""
   target-path:
@@ -41,24 +42,24 @@ inputs:
 outputs:
   body-file:
     description: Path to the reconciled release body.
+    value: ${{ steps.execute.outputs.body-file }}
   seed-sha:
     description: Seed SHA carried into the reconciled draft metadata.
 
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: execute
+      shell: bash
       env:
-        INPUT_EXISTING-BODY-FILE: ${{ inputs.existing-body-file }}
-        INPUT_GENERATED-BODY-FILE: ${{ inputs.generated-body-file }}
-        INPUT_OUTPUT-FILE: ${{ inputs.output-file }}
-        INPUT_CHANGELOG-PATH: ${{ inputs.changelog-path }}
+        INPUT_EXISTING_BODY_FILE: ${{ inputs.existing-body-file }}
+        INPUT_GENERATED_BODY_FILE: ${{ inputs.generated-body-file }}
+        INPUT_OUTPUT_FILE: ${{ inputs.output-file }}
+        INPUT_CHANGELOG_PATH: ${{ inputs.changelog-path }}
         INPUT_TAG: ${{ inputs.tag }}
-        INPUT_PACKAGE-NAME: ${{ inputs.package-name }}
+        INPUT_PACKAGE_NAME: ${{ inputs.package-name }}
         INPUT_VERSION: ${{ inputs.version }}
-        INPUT_TARGET-KEY: ${{ inputs.target-key }}
-        INPUT_SEED-SHA: ${{ inputs.seed-sha }}
-        INPUT_TARGET-PATH: ${{ inputs.target-path }}
-        INPUT_BODY-FILE: ${{ inputs.body-file }}
-        INPUT_SEED-SHA: ${{ inputs.seed-sha }}
+        INPUT_TARGET_KEY: ${{ inputs.target-key }}
+        INPUT_SEED_SHA: ${{ inputs.seed-sha }}
+        INPUT_TARGET_PATH: ${{ inputs.target-path }}
       run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" release-draft-sync

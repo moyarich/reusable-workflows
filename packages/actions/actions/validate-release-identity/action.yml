@@ -19,15 +19,16 @@ inputs:
 outputs:
   format:
     description: v2, legacy, or none.
+    value: ${{ steps.execute.outputs.format }}
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: execute
+      shell: bash
       env:
-        INPUT_RELEASE-TAG: ${{ inputs.release-tag }}
+        INPUT_RELEASE_TAG: ${{ inputs.release-tag }}
         INPUT_VERSION: ${{ inputs.version }}
-        INPUT_PACKAGE-NAME: ${{ inputs.package-name }}
+        INPUT_PACKAGE_NAME: ${{ inputs.package-name }}
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_REQUIRED: ${{ inputs.required }}
-        INPUT_FORMAT: ${{ inputs.format }}
       run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" validate-release-identity

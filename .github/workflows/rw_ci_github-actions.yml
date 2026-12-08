@@ -96,8 +96,7 @@ jobs:
           test ! -e actions/check-dist/check-dist-config.schema.json
           node actions/cli/index.mjs --help
           node actions/cli/index.mjs copy-workflow --help
-          test -f actions/setup-workspace-tools/index.mjs
-          test -f actions/release-draft-sync/index.mjs
-          test -f actions/validate-release-identity/index.mjs
+          node actions/cli/index.mjs resolve-workspaces --help
+          node actions/cli/index.mjs setup-workspace-tools --help
           test -f actions/check-dist/action.yml
           test -f actions/resolve-workspaces/action.yml
