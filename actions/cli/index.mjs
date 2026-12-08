@@ -1,13 +1,26 @@
 import { a as __toCommonJS, n as __esmMin, o as __toESM, r as __exportAll, t as __commonJSMin } from "../release/_chunks/rolldown-runtime-DTMTOcZb.mjs";
 import { EventEmitter } from "node:events";
 import childProcess, { execFileSync } from "node:child_process";
-import path, { basename, dirname, join, relative, resolve } from "node:path";
-import fs, { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import path, { basename, dirname, join, relative, resolve, sep } from "node:path";
+import fs, { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync as readFileSync$1, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import process$1 from "node:process";
 import { stripVTControlCharacters } from "node:util";
+import { s as zipSync } from "../release/_chunks/release-artifact-BnGYTeww.mjs";
 import { t as require_dist } from "../release/_chunks/dist-BM-YWw4n.mjs";
-import { n as zipSync } from "../release/_chunks/esm-Dg5JspR3.mjs";
-import { n as validateReleaseMarker } from "../release/_chunks/release-marker-BygkcdTM.mjs";
+import { createRequire } from "node:module";
+import { createRequire as createRequire$1 } from "module";
+import { t as require_semver } from "../release/_chunks/semver-CoxGBs3M.mjs";
+import "../release/_chunks/release-package-selection-CgmZBS8C.mjs";
+import "../release/_chunks/release-targets-BFHaI0j5.mjs";
+import { r as validateReleaseMarker, t as findCanonicalRelease } from "../release/_chunks/find-canonical-release-DxEBU9kg.mjs";
+import "../release/_chunks/finalize-staged-releases-8Sqc4UGY.mjs";
+import { n as dependencyClosure, r as dependencyLevels, t as publishDependencyNames } from "../release/_chunks/workspace-CiOi3pq4.mjs";
+import "../release/_chunks/draft-release-version-B1qS_eFG.mjs";
+import "../release/_chunks/publication-XpXop5n6.mjs";
+import "../release/_chunks/release-record-Bpid15XV.mjs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
 // ../workspace-tools/node_modules/commander/lib/error.js
 /**
 * CommanderError class
@@ -2957,6 +2970,199 @@ function useColor() {
 	if (process$1.env.FORCE_COLOR || process$1.env.CLICOLOR_FORCE !== void 0) return true;
 }
 new Command();
+// ../workspace-tools/dist/browser-extension-publish/manifest-rules.js
+/** Verify extension metadata without accessing the filesystem. */
+function validateManifest(manifest, registry, firefoxId = "") {
+	if (typeof manifest.manifest_version !== "number" || ![2, 3].includes(manifest.manifest_version) || typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error("Invalid browser extension manifest version, name, or version");
+	const gecko = manifest.browser_specific_settings?.gecko?.id ?? manifest.applications?.gecko?.id;
+	if (registry !== "chrome" && !gecko) throw new Error("Firefox requires browser_specific_settings.gecko.id");
+	if (firefoxId && gecko !== firefoxId) throw new Error("Firefox ID does not match manifest");
+	return {
+		version: manifest.version,
+		name: manifest.name
+	};
+}
+// ../workspace-tools/dist/browser-extension-publish/manifest.js
+/**
+* Resolve a directory relative to the current working directory.
+*
+* @param value - Relative or absolute directory path.
+* @returns Absolute path within the current workspace (lexical containment).
+* @throws Error when the resolved path is outside the workspace.
+*/
+function safeDir(value) {
+	const root = process$1.cwd();
+	const absolute = resolve(root, value);
+	const rel = relative(root, absolute);
+	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
+	return absolute;
+}
+/**
+* Read and validate a browser extension manifest for the selected store.
+*
+* @param directory - Extension directory containing manifest.json.
+* @param registry - Target browser extension store.
+* @param firefoxId - Optional Firefox extension identifier.
+* @returns Validated manifest information with the absolute directory path.
+* @throws Error when the directory, manifest, or store-specific metadata is invalid.
+*/
+function validate(directory, registry, firefoxId = "") {
+	const dir = safeDir(directory);
+	return {
+		dir,
+		...validateManifest(JSON.parse(readFileSync$1(join(dir, "manifest.json"), "utf8")), registry, firefoxId)
+	};
+}
+// ../workspace-tools/dist/browser-extension-publish/chrome-publish.js
+/** Chrome Web Store API orchestration, independent of Commander parsing. */
+async function jsonRequest(url, init) {
+	const response = await fetch(url, init);
+	const payload = await response.text();
+	if (!response.ok) throw new Error("Store HTTP " + response.status + ": " + payload.slice(0, 1e3));
+	return payload ? JSON.parse(payload) : {};
+}
+async function chromePublish(archive, options) {
+	const client = process$1.env.CHROME_CLIENT_ID || "";
+	const secret = process$1.env.CHROME_CLIENT_SECRET || "";
+	const refresh = process$1.env.CHROME_REFRESH_TOKEN || "";
+	if (![
+		client,
+		secret,
+		refresh,
+		options.publisher,
+		options.extension
+	].every(Boolean)) throw new Error("Chrome OAuth credentials, publisher ID, and extension ID required");
+	const token = (await jsonRequest("https://oauth2.googleapis.com/token", {
+		method: "POST",
+		headers: { "Content-Type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			client_id: client,
+			client_secret: secret,
+			refresh_token: refresh,
+			grant_type: "refresh_token"
+		})
+	})).access_token;
+	if (!token) throw new Error("Missing Chrome access token");
+	const base = "https://chromewebstore.googleapis.com";
+	const item = "/v2/publishers/" + encodeURIComponent(options.publisher) + "/items/" + encodeURIComponent(options.extension);
+	const headers = { Authorization: "Bearer " + token };
+	let result = await jsonRequest(base + "/upload" + item + ":upload", {
+		method: "POST",
+		headers: {
+			...headers,
+			"Content-Type": "application/zip"
+		},
+		body: readFileSync$1(archive)
+	});
+	let state = result.uploadState;
+	for (let attempt = 0; state === "IN_PROGRESS" && attempt < 30; attempt++) {
+		await new Promise((resolve) => setTimeout(resolve, 1e4));
+		result = await jsonRequest(base + item + ":fetchStatus", { headers });
+		state = result.lastAsyncUploadState ?? result.uploadState;
+	}
+	if (state !== "SUCCEEDED") throw new Error("Chrome Web Store upload failed: " + state);
+	await jsonRequest(base + item + ":publish", {
+		method: "POST",
+		headers: {
+			...headers,
+			"Content-Type": "application/json"
+		},
+		body: JSON.stringify({ publishType: "DEFAULT_PUBLISH" })
+	});
+}
+// ../workspace-tools/dist/browser-extension-publish/firefox-publish.js
+/** Firefox Add-ons signing and submission service, independent of Commander. */
+/** Validate an extension and submit it to Firefox Add-ons for signing. */
+function firefoxPublish(buildDirectory, outputDirectory = "firefox-signed") {
+	const key = process$1.env.FIREFOX_API_KEY;
+	const secret = process$1.env.FIREFOX_API_SECRET;
+	if (!key || !secret) throw new Error("Firefox API credentials required");
+	validate(buildDirectory, "firefox");
+	const output = safeDir(outputDirectory);
+	mkdirSync(output, { recursive: true });
+	execFileSync("npm", [
+		"exec",
+		"--yes",
+		"--package=web-ext",
+		"--",
+		"web-ext",
+		"sign",
+		"--source-dir",
+		safeDir(buildDirectory),
+		"--artifacts-dir",
+		output,
+		"--channel",
+		"listed",
+		"--api-key",
+		key,
+		"--api-secret",
+		secret
+	], { stdio: "inherit" });
+}
+// ../workspace-tools/dist/browser-extension-publish/package-extension.js
+/** ZIP packaging service for browser extension distribution. */
+/** Package an extension directory as a ZIP without external executables. */
+function packageExtension(buildDirectory, destination = "extension.zip") {
+	const directory = safeDir(buildDirectory);
+	readFileSync$1(join(directory, "manifest.json"));
+	const output = resolve(process$1.cwd(), destination);
+	if (existsSync(output)) throw new Error("Output already exists: " + output);
+	const entries = Object.create(null);
+	function collect(dir, prefix = "") {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const file = join(dir, entry.name);
+			const name = prefix + entry.name;
+			if (entry.isDirectory()) {
+				entries[name + "/"] = /* @__PURE__ */ new Uint8Array();
+				collect(file, name + "/");
+			} else if (entry.isFile()) entries[name] = readFileSync$1(file);
+			else throw new Error("Unsupported extension entry: " + name);
+		}
+	}
+	collect(directory);
+	mkdirSync(dirname(output), { recursive: true });
+	writeFileSync(output, zipSync(entries), { flag: "wx" });
+	return output;
+}
+// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-command.js
+/** Commander-powered CLI command and feature implementation. @module */
+var STORES = [
+	"chrome",
+	"firefox",
+	"all"
+];
+/** Build the browser extension command tree without executing it. */
+function createBrowserExtensionProgram() {
+	const program = new Command().name("browser-extension-publish").description("Validate, package and submit Chrome/Firefox browser extensions");
+	program.command("validate").requiredOption("--build-directory <dir>", "built extension directory").addOption(new Option("--registry <store>", STORES.join(" | ")).choices(STORES).default("all")).option("--firefox-addon-id <id>", "Expected Gecko extension ID", "").action((opts) => {
+		const result = validate(opts.buildDirectory, opts.registry, opts.firefoxAddonId);
+		if (process$1.env.GITHUB_OUTPUT) appendFileSync(process$1.env.GITHUB_OUTPUT, `version=${result.version}\n`);
+		console.log(JSON.stringify({
+			name: result.name,
+			version: result.version
+		}));
+	});
+	program.command("package").requiredOption("--build-directory <dir>", "built extension directory").option("--output <zip>", "Archive destination", "extension.zip").action((opts) => {
+		const output = packageExtension(opts.buildDirectory, opts.output);
+		console.log(`Packaged ${output}`);
+	});
+	program.command("publish-chrome").requiredOption("--archive <zip>", "extension archive to upload").requiredOption("--publisher-id <id>", "Chrome Web Store publisher ID").requiredOption("--extension-id <id>", "Chrome Web Store extension ID").action(async (opts) => {
+		await chromePublish(resolve(opts.archive), {
+			publisher: opts.publisherId,
+			extension: opts.extensionId
+		});
+		console.log("Chrome Web Store publication submitted");
+	});
+	program.command("publish-firefox").requiredOption("--build-directory <dir>", "built extension directory").option("--output-directory <dir>", "Signed artifact directory", "firefox-signed").action(async (opts) => {
+		await firefoxPublish(opts.buildDirectory, opts.outputDirectory);
+		console.log("Firefox Add-ons submission completed");
+	});
+	return program;
+}
+/** Create the browser extension Commander subcommand. */
+function createBrowserCommand() {
+	return createBrowserExtensionProgram().name("browser").description("Browser extension publishing utilities");
+}
 // ../workspace-tools/node_modules/ajv/dist/compile/codegen/code.js
 var require_code$1 = /* @__PURE__ */ __commonJSMin(((exports) => {
 	Object.defineProperty(exports, "__esModule", { value: true });
@@ -5641,29 +5847,29 @@ var require_compile = /* @__PURE__ */ __commonJSMin(((exports) => {
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/data.json
 var data_exports = /* @__PURE__ */ __exportAll({
-	$id: () => $id$9,
+	$id: () => $id$10,
 	additionalProperties: () => false,
 	default: () => data_default,
 	description: () => description,
-	properties: () => properties$9,
-	required: () => required$1,
-	type: () => type$9
-}), $id$9, description, type$9, required$1, properties$9, data_default;
+	properties: () => properties$10,
+	required: () => required$2,
+	type: () => type$10
+}), $id$10, description, type$10, required$2, properties$10, data_default;
 var init_data = __esmMin((() => {
-	$id$9 = "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#";
+	$id$10 = "https://raw.githubusercontent.com/ajv-validator/ajv/master/lib/refs/data.json#";
 	description = "Meta-schema for $data reference (JSON AnySchema extension proposal)";
-	type$9 = "object";
-	required$1 = ["$data"];
-	properties$9 = { "$data": {
+	type$10 = "object";
+	required$2 = ["$data"];
+	properties$10 = { "$data": {
 		"type": "string",
 		"anyOf": [{ "format": "relative-json-pointer" }, { "format": "json-pointer" }]
 	} };
 	data_default = {
-		$id: $id$9,
+		$id: $id$10,
 		description,
-		type: type$9,
-		required: required$1,
-		properties: properties$9,
+		type: type$10,
+		required: required$2,
+		properties: properties$10,
 		additionalProperties: false
 	};
 }));
@@ -9301,19 +9507,19 @@ var require_discriminator = /* @__PURE__ */ __commonJSMin(((exports) => {
 var schema_exports = /* @__PURE__ */ __exportAll({
 	$comment: () => $comment,
 	$dynamicAnchor: () => $dynamicAnchor$7,
-	$id: () => $id$8,
-	$schema: () => $schema$8,
+	$id: () => $id$9,
+	$schema: () => $schema$9,
 	$vocabulary: () => $vocabulary$7,
 	allOf: () => allOf,
 	default: () => schema_default,
-	properties: () => properties$8,
-	title: () => title$8,
-	type: () => type$8
+	properties: () => properties$9,
+	title: () => title$9,
+	type: () => type$9
 });
-var $schema$8, $id$8, $vocabulary$7, $dynamicAnchor$7, title$8, allOf, type$8, $comment, properties$8, schema_default;
+var $schema$9, $id$9, $vocabulary$7, $dynamicAnchor$7, title$9, allOf, type$9, $comment, properties$9, schema_default;
 var init_schema = __esmMin((() => {
-	$schema$8 = "https://json-schema.org/draft/2020-12/schema";
-	$id$8 = "https://json-schema.org/draft/2020-12/schema";
+	$schema$9 = "https://json-schema.org/draft/2020-12/schema";
+	$id$9 = "https://json-schema.org/draft/2020-12/schema";
 	$vocabulary$7 = {
 		"https://json-schema.org/draft/2020-12/vocab/core": true,
 		"https://json-schema.org/draft/2020-12/vocab/applicator": true,
@@ -9324,7 +9530,7 @@ var init_schema = __esmMin((() => {
 		"https://json-schema.org/draft/2020-12/vocab/content": true
 	};
 	$dynamicAnchor$7 = "meta";
-	title$8 = "Core and Validation specifications meta-schema";
+	title$9 = "Core and Validation specifications meta-schema";
 	allOf = [
 		{ "$ref": "meta/core" },
 		{ "$ref": "meta/applicator" },
@@ -9334,9 +9540,9 @@ var init_schema = __esmMin((() => {
 		{ "$ref": "meta/format-annotation" },
 		{ "$ref": "meta/content" }
 	];
-	type$8 = ["object", "boolean"];
+	type$9 = ["object", "boolean"];
 	$comment = "This meta-schema also defines keywords that have appeared in previous drafts in order to prevent incompatible extensions as they remain in common use.";
-	properties$8 = {
+	properties$9 = {
 		"definitions": {
 			"$comment": "\"definitions\" has been replaced by \"$defs\".",
 			"type": "object",
@@ -9363,38 +9569,38 @@ var init_schema = __esmMin((() => {
 		}
 	};
 	schema_default = {
-		$schema: $schema$8,
-		$id: $id$8,
+		$schema: $schema$9,
+		$id: $id$9,
 		$vocabulary: $vocabulary$7,
 		$dynamicAnchor: $dynamicAnchor$7,
-		title: title$8,
+		title: title$9,
 		allOf,
-		type: type$8,
+		type: type$9,
 		$comment,
-		properties: properties$8
+		properties: properties$9
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/applicator.json
 var applicator_exports = /* @__PURE__ */ __exportAll({
 	$defs: () => $defs$3,
 	$dynamicAnchor: () => $dynamicAnchor$6,
-	$id: () => $id$7,
-	$schema: () => $schema$7,
+	$id: () => $id$8,
+	$schema: () => $schema$8,
 	$vocabulary: () => $vocabulary$6,
 	default: () => applicator_default,
-	properties: () => properties$7,
-	title: () => title$7,
-	type: () => type$7
+	properties: () => properties$8,
+	title: () => title$8,
+	type: () => type$8
 });
-var $schema$7, $id$7, $vocabulary$6, $dynamicAnchor$6, title$7, type$7, properties$7, $defs$3, applicator_default;
+var $schema$8, $id$8, $vocabulary$6, $dynamicAnchor$6, title$8, type$8, properties$8, $defs$3, applicator_default;
 var init_applicator = __esmMin((() => {
-	$schema$7 = "https://json-schema.org/draft/2020-12/schema";
-	$id$7 = "https://json-schema.org/draft/2020-12/meta/applicator";
+	$schema$8 = "https://json-schema.org/draft/2020-12/schema";
+	$id$8 = "https://json-schema.org/draft/2020-12/meta/applicator";
 	$vocabulary$6 = { "https://json-schema.org/draft/2020-12/vocab/applicator": true };
 	$dynamicAnchor$6 = "meta";
-	title$7 = "Applicator vocabulary meta-schema";
-	type$7 = ["object", "boolean"];
-	properties$7 = {
+	title$8 = "Applicator vocabulary meta-schema";
+	type$8 = ["object", "boolean"];
+	properties$8 = {
 		"prefixItems": { "$ref": "#/$defs/schemaArray" },
 		"items": { "$dynamicRef": "#meta" },
 		"contains": { "$dynamicRef": "#meta" },
@@ -9430,104 +9636,104 @@ var init_applicator = __esmMin((() => {
 		"items": { "$dynamicRef": "#meta" }
 	} };
 	applicator_default = {
-		$schema: $schema$7,
-		$id: $id$7,
+		$schema: $schema$8,
+		$id: $id$8,
 		$vocabulary: $vocabulary$6,
 		$dynamicAnchor: $dynamicAnchor$6,
-		title: title$7,
-		type: type$7,
-		properties: properties$7,
+		title: title$8,
+		type: type$8,
+		properties: properties$8,
 		$defs: $defs$3
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/unevaluated.json
 var unevaluated_exports = /* @__PURE__ */ __exportAll({
 	$dynamicAnchor: () => $dynamicAnchor$5,
-	$id: () => $id$6,
-	$schema: () => $schema$6,
+	$id: () => $id$7,
+	$schema: () => $schema$7,
 	$vocabulary: () => $vocabulary$5,
 	default: () => unevaluated_default,
-	properties: () => properties$6,
-	title: () => title$6,
-	type: () => type$6
+	properties: () => properties$7,
+	title: () => title$7,
+	type: () => type$7
 });
-var $schema$6, $id$6, $vocabulary$5, $dynamicAnchor$5, title$6, type$6, properties$6, unevaluated_default;
+var $schema$7, $id$7, $vocabulary$5, $dynamicAnchor$5, title$7, type$7, properties$7, unevaluated_default;
 var init_unevaluated = __esmMin((() => {
-	$schema$6 = "https://json-schema.org/draft/2020-12/schema";
-	$id$6 = "https://json-schema.org/draft/2020-12/meta/unevaluated";
+	$schema$7 = "https://json-schema.org/draft/2020-12/schema";
+	$id$7 = "https://json-schema.org/draft/2020-12/meta/unevaluated";
 	$vocabulary$5 = { "https://json-schema.org/draft/2020-12/vocab/unevaluated": true };
 	$dynamicAnchor$5 = "meta";
-	title$6 = "Unevaluated applicator vocabulary meta-schema";
-	type$6 = ["object", "boolean"];
-	properties$6 = {
+	title$7 = "Unevaluated applicator vocabulary meta-schema";
+	type$7 = ["object", "boolean"];
+	properties$7 = {
 		"unevaluatedItems": { "$dynamicRef": "#meta" },
 		"unevaluatedProperties": { "$dynamicRef": "#meta" }
 	};
 	unevaluated_default = {
-		$schema: $schema$6,
-		$id: $id$6,
+		$schema: $schema$7,
+		$id: $id$7,
 		$vocabulary: $vocabulary$5,
 		$dynamicAnchor: $dynamicAnchor$5,
-		title: title$6,
-		type: type$6,
-		properties: properties$6
+		title: title$7,
+		type: type$7,
+		properties: properties$7
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/content.json
 var content_exports = /* @__PURE__ */ __exportAll({
 	$dynamicAnchor: () => $dynamicAnchor$4,
-	$id: () => $id$5,
-	$schema: () => $schema$5,
+	$id: () => $id$6,
+	$schema: () => $schema$6,
 	$vocabulary: () => $vocabulary$4,
 	default: () => content_default,
-	properties: () => properties$5,
-	title: () => title$5,
-	type: () => type$5
+	properties: () => properties$6,
+	title: () => title$6,
+	type: () => type$6
 });
-var $schema$5, $id$5, $vocabulary$4, $dynamicAnchor$4, title$5, type$5, properties$5, content_default;
+var $schema$6, $id$6, $vocabulary$4, $dynamicAnchor$4, title$6, type$6, properties$6, content_default;
 var init_content = __esmMin((() => {
-	$schema$5 = "https://json-schema.org/draft/2020-12/schema";
-	$id$5 = "https://json-schema.org/draft/2020-12/meta/content";
+	$schema$6 = "https://json-schema.org/draft/2020-12/schema";
+	$id$6 = "https://json-schema.org/draft/2020-12/meta/content";
 	$vocabulary$4 = { "https://json-schema.org/draft/2020-12/vocab/content": true };
 	$dynamicAnchor$4 = "meta";
-	title$5 = "Content vocabulary meta-schema";
-	type$5 = ["object", "boolean"];
-	properties$5 = {
+	title$6 = "Content vocabulary meta-schema";
+	type$6 = ["object", "boolean"];
+	properties$6 = {
 		"contentEncoding": { "type": "string" },
 		"contentMediaType": { "type": "string" },
 		"contentSchema": { "$dynamicRef": "#meta" }
 	};
 	content_default = {
-		$schema: $schema$5,
-		$id: $id$5,
+		$schema: $schema$6,
+		$id: $id$6,
 		$vocabulary: $vocabulary$4,
 		$dynamicAnchor: $dynamicAnchor$4,
-		title: title$5,
-		type: type$5,
-		properties: properties$5
+		title: title$6,
+		type: type$6,
+		properties: properties$6
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/core.json
 var core_exports = /* @__PURE__ */ __exportAll({
 	$defs: () => $defs$2,
 	$dynamicAnchor: () => $dynamicAnchor$3,
-	$id: () => $id$4,
-	$schema: () => $schema$4,
+	$id: () => $id$5,
+	$schema: () => $schema$5,
 	$vocabulary: () => $vocabulary$3,
 	default: () => core_default,
-	properties: () => properties$4,
-	title: () => title$4,
-	type: () => type$4
+	properties: () => properties$5,
+	title: () => title$5,
+	type: () => type$5
 });
-var $schema$4, $id$4, $vocabulary$3, $dynamicAnchor$3, title$4, type$4, properties$4, $defs$2, core_default;
+var $schema$5, $id$5, $vocabulary$3, $dynamicAnchor$3, title$5, type$5, properties$5, $defs$2, core_default;
 var init_core = __esmMin((() => {
-	$schema$4 = "https://json-schema.org/draft/2020-12/schema";
-	$id$4 = "https://json-schema.org/draft/2020-12/meta/core";
+	$schema$5 = "https://json-schema.org/draft/2020-12/schema";
+	$id$5 = "https://json-schema.org/draft/2020-12/meta/core";
 	$vocabulary$3 = { "https://json-schema.org/draft/2020-12/vocab/core": true };
 	$dynamicAnchor$3 = "meta";
-	title$4 = "Core vocabulary meta-schema";
-	type$4 = ["object", "boolean"];
-	properties$4 = {
+	title$5 = "Core vocabulary meta-schema";
+	type$5 = ["object", "boolean"];
+	properties$5 = {
 		"$id": {
 			"$ref": "#/$defs/uriReferenceString",
 			"$comment": "Non-empty fragments not allowed.",
@@ -9564,66 +9770,66 @@ var init_core = __esmMin((() => {
 		}
 	};
 	core_default = {
-		$schema: $schema$4,
-		$id: $id$4,
+		$schema: $schema$5,
+		$id: $id$5,
 		$vocabulary: $vocabulary$3,
 		$dynamicAnchor: $dynamicAnchor$3,
-		title: title$4,
-		type: type$4,
-		properties: properties$4,
+		title: title$5,
+		type: type$5,
+		properties: properties$5,
 		$defs: $defs$2
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/format-annotation.json
 var format_annotation_exports = /* @__PURE__ */ __exportAll({
 	$dynamicAnchor: () => $dynamicAnchor$2,
-	$id: () => $id$3,
-	$schema: () => $schema$3,
+	$id: () => $id$4,
+	$schema: () => $schema$4,
 	$vocabulary: () => $vocabulary$2,
 	default: () => format_annotation_default,
-	properties: () => properties$3,
-	title: () => title$3,
-	type: () => type$3
+	properties: () => properties$4,
+	title: () => title$4,
+	type: () => type$4
 });
-var $schema$3, $id$3, $vocabulary$2, $dynamicAnchor$2, title$3, type$3, properties$3, format_annotation_default;
+var $schema$4, $id$4, $vocabulary$2, $dynamicAnchor$2, title$4, type$4, properties$4, format_annotation_default;
 var init_format_annotation = __esmMin((() => {
-	$schema$3 = "https://json-schema.org/draft/2020-12/schema";
-	$id$3 = "https://json-schema.org/draft/2020-12/meta/format-annotation";
+	$schema$4 = "https://json-schema.org/draft/2020-12/schema";
+	$id$4 = "https://json-schema.org/draft/2020-12/meta/format-annotation";
 	$vocabulary$2 = { "https://json-schema.org/draft/2020-12/vocab/format-annotation": true };
 	$dynamicAnchor$2 = "meta";
-	title$3 = "Format vocabulary meta-schema for annotation results";
-	type$3 = ["object", "boolean"];
-	properties$3 = { "format": { "type": "string" } };
+	title$4 = "Format vocabulary meta-schema for annotation results";
+	type$4 = ["object", "boolean"];
+	properties$4 = { "format": { "type": "string" } };
 	format_annotation_default = {
-		$schema: $schema$3,
-		$id: $id$3,
+		$schema: $schema$4,
+		$id: $id$4,
 		$vocabulary: $vocabulary$2,
 		$dynamicAnchor: $dynamicAnchor$2,
-		title: title$3,
-		type: type$3,
-		properties: properties$3
+		title: title$4,
+		type: type$4,
+		properties: properties$4
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/meta-data.json
 var meta_data_exports = /* @__PURE__ */ __exportAll({
 	$dynamicAnchor: () => $dynamicAnchor$1,
-	$id: () => $id$2,
-	$schema: () => $schema$2,
+	$id: () => $id$3,
+	$schema: () => $schema$3,
 	$vocabulary: () => $vocabulary$1,
 	default: () => meta_data_default,
-	properties: () => properties$2,
-	title: () => title$2,
-	type: () => type$2
+	properties: () => properties$3,
+	title: () => title$3,
+	type: () => type$3
 });
-var $schema$2, $id$2, $vocabulary$1, $dynamicAnchor$1, title$2, type$2, properties$2, meta_data_default;
+var $schema$3, $id$3, $vocabulary$1, $dynamicAnchor$1, title$3, type$3, properties$3, meta_data_default;
 var init_meta_data = __esmMin((() => {
-	$schema$2 = "https://json-schema.org/draft/2020-12/schema";
-	$id$2 = "https://json-schema.org/draft/2020-12/meta/meta-data";
+	$schema$3 = "https://json-schema.org/draft/2020-12/schema";
+	$id$3 = "https://json-schema.org/draft/2020-12/meta/meta-data";
 	$vocabulary$1 = { "https://json-schema.org/draft/2020-12/vocab/meta-data": true };
 	$dynamicAnchor$1 = "meta";
-	title$2 = "Meta-data vocabulary meta-schema";
-	type$2 = ["object", "boolean"];
-	properties$2 = {
+	title$3 = "Meta-data vocabulary meta-schema";
+	type$3 = ["object", "boolean"];
+	properties$3 = {
 		"title": { "type": "string" },
 		"description": { "type": "string" },
 		"default": true,
@@ -9645,36 +9851,36 @@ var init_meta_data = __esmMin((() => {
 		}
 	};
 	meta_data_default = {
-		$schema: $schema$2,
-		$id: $id$2,
+		$schema: $schema$3,
+		$id: $id$3,
 		$vocabulary: $vocabulary$1,
 		$dynamicAnchor: $dynamicAnchor$1,
-		title: title$2,
-		type: type$2,
-		properties: properties$2
+		title: title$3,
+		type: type$3,
+		properties: properties$3
 	};
 }));
 // ../workspace-tools/node_modules/ajv/dist/refs/json-schema-2020-12/meta/validation.json
 var validation_exports = /* @__PURE__ */ __exportAll({
 	$defs: () => $defs$1,
 	$dynamicAnchor: () => $dynamicAnchor,
-	$id: () => $id$1,
-	$schema: () => $schema$1,
+	$id: () => $id$2,
+	$schema: () => $schema$2,
 	$vocabulary: () => $vocabulary,
 	default: () => validation_default,
-	properties: () => properties$1,
-	title: () => title$1,
-	type: () => type$1
+	properties: () => properties$2,
+	title: () => title$2,
+	type: () => type$2
 });
-var $schema$1, $id$1, $vocabulary, $dynamicAnchor, title$1, type$1, properties$1, $defs$1, validation_default;
+var $schema$2, $id$2, $vocabulary, $dynamicAnchor, title$2, type$2, properties$2, $defs$1, validation_default;
 var init_validation = __esmMin((() => {
-	$schema$1 = "https://json-schema.org/draft/2020-12/schema";
-	$id$1 = "https://json-schema.org/draft/2020-12/meta/validation";
+	$schema$2 = "https://json-schema.org/draft/2020-12/schema";
+	$id$2 = "https://json-schema.org/draft/2020-12/meta/validation";
 	$vocabulary = { "https://json-schema.org/draft/2020-12/vocab/validation": true };
 	$dynamicAnchor = "meta";
-	title$1 = "Validation vocabulary meta-schema";
-	type$1 = ["object", "boolean"];
-	properties$1 = {
+	title$2 = "Validation vocabulary meta-schema";
+	type$2 = ["object", "boolean"];
+	properties$2 = {
 		"type": { "anyOf": [{ "$ref": "#/$defs/simpleTypes" }, {
 			"type": "array",
 			"items": { "$ref": "#/$defs/simpleTypes" },
@@ -9745,13 +9951,13 @@ var init_validation = __esmMin((() => {
 		}
 	};
 	validation_default = {
-		$schema: $schema$1,
-		$id: $id$1,
+		$schema: $schema$2,
+		$id: $id$2,
 		$vocabulary,
 		$dynamicAnchor,
-		title: title$1,
-		type: type$1,
-		properties: properties$1,
+		title: title$2,
+		type: type$2,
+		properties: properties$2,
 		$defs: $defs$1
 	};
 }));
@@ -9922,336 +10128,1289 @@ var validateSchema = (schema, data, label = "configuration") => {
 		};
 	}
 };
-// ../workspace-tools/dist/validate-schema/validate-schema-command.js
-/** Create a command for explicitly validating a JSON or YAML document. */
-var createValidateSchemaCommand = () => {
-	return new Command("validate-schema").description("Validate a JSON or YAML file against a JSON schema").requiredOption("--schema <path>", "JSON schema file").requiredOption("--file <path>", "JSON or YAML document to validate").action((options) => {
-		try {
-			const result = validateSchema(JSON.parse(readFileSync(options.schema, "utf8")), (0, import_dist.parse)(readFileSync(options.file, "utf8"), { merge: true }), options.file);
-			console.log(JSON.stringify({
-				...result,
-				file: options.file,
-				schema: options.schema
-			}));
-			if (!result.valid) process.exitCode = 1;
-		} catch (error) {
-			console.log(JSON.stringify({
-				valid: false,
-				file: options.file,
-				schema: options.schema,
-				error: error instanceof Error ? error.message : String(error),
-				errors: []
-			}));
-			process.exitCode = 1;
+var check_dist_config_schema_default = {
+	$schema: "https://json-schema.org/draft/2020-12/schema",
+	$id: "https://raw.githubusercontent.com/moyarich/reusable-workflows/main/actions/schemas/check-dist-config.schema.json",
+	title: "Check distribution configuration",
+	type: "object",
+	additionalProperties: false,
+	properties: {
+		"packages": {
+			"type": "object",
+			"propertyNames": { "minLength": 1 },
+			"additionalProperties": {
+				"type": "object",
+				"additionalProperties": false,
+				"properties": {
+					"distPath": {
+						"type": "string",
+						"minLength": 1,
+						"description": "Supports {packageDir}, {package}, {packageName}, and {workspace} placeholders."
+					},
+					"buildCommand": {
+						"type": "string",
+						"minLength": 1
+					},
+					"commitDist": {
+						"type": "boolean",
+						"default": false,
+						"description": "Whether rebuilt distribution files are expected to be checked into Git. False validates build output without staging or committing it."
+					}
+				}
+			},
+			"description": "The 'all' key applies defaults to all discovered and extra packages; package-specific entries override individual fields."
+		},
+		"extraPackages": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["name", "directory"],
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"directory": {
+						"type": "string",
+						"minLength": 1
+					}
+				}
+			}
 		}
-	});
+	}
 };
-// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools.js
-/**
-* Parse an explicit Workspace Tools installation source.
-*
-* @param source - Registry version, current checkout, or upstream Git reference.
-* @returns The source mode and normalized version or ref.
-* @throws Error when the source syntax or reference is invalid.
-* @example
-* parseWorkspaceToolsSource("registry:npm:latest");
-* parseWorkspaceToolsSource("checkout:upstream;branch:main");
-*/
-function parseWorkspaceToolsSource(source) {
-	if (source === "checkout:current") return {
-		mode: "current",
-		value: "",
-		source
-	};
-	if (source.startsWith("registry:npm:")) {
-		const value = source.slice(13);
-		if (value !== "latest" && !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(value)) throw new Error("Expected npm latest or an explicit npm version");
-		return {
-			mode: "registry",
-			value,
-			source
-		};
-	}
-	const match = /^checkout:upstream;(branch|tag|sha):(.+)$/.exec(source);
-	if (match) {
-		const [, kind, ref] = match;
-		if (kind === "sha") {
-			if (!/^[0-9a-fA-F]{40}$/.test(ref)) throw new Error("Expected a full 40-character SHA");
-		} else if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref) || ref.includes("..")) throw new Error("Invalid Git ref");
-		return {
-			mode: "upstream",
-			value: kind === "branch" ? `refs/heads/${ref}` : kind === "tag" ? `refs/tags/${ref}` : ref,
-			source
-		};
-	}
-	throw new Error(`Invalid workspace-tools source: ${source}`);
-}
-/**
-* Resolve the directory containing the Workspace Tools executables.
-*
-* @param mode - Validated installation mode.
-* @param paths - Checkout location, runner temporary directory, and optional
-* installed workspace-release executable path.
-* @returns The directory containing the CLI bundles.
-* @throws Error when registry mode lacks an executable path.
-*/
-function resolveBinDir(mode, paths) {
-	if (mode === "current") return join(paths.workspace, "packages/workspace-tools/dist/bin");
-	if (mode === "upstream") return join(paths.runnerTemp, "workspace-tools-upstream/packages/workspace-tools/dist/bin");
-	if (!paths.releaseBin) throw new Error("registry source requires the workspace-release executable path");
-	return dirname(resolve(paths.releaseBin));
-}
-/**
-* Verify that workspace-release and workspace-publish bundles exist.
-*
-* @param dir - Directory containing the installed CLI bundles.
-* @throws Error when either required executable is missing.
-*/
-function validateBinDir(dir) {
-	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
-}
-/** Resolve setup outputs independently of the command-line parser. */
-function resolveSetupOutputs(opts) {
-	const source = parseWorkspaceToolsSource(opts.workspaceToolsSource);
-	if (opts.mode === "resolve") return {
-		mode: source.mode,
-		value: source.value
-	};
-	if (opts.mode !== "bin-dir") throw new Error("mode must be resolve or bin-dir");
-	if (!opts.workspace || !opts.runnerTemp) throw new Error("workspace and runner-temp are required");
-	const binDir = resolveBinDir(source.mode, {
-		workspace: opts.workspace,
-		runnerTemp: opts.runnerTemp,
-		releaseBin: opts.releaseBin
-	});
-	validateBinDir(binDir);
+// ../workspace-tools/dist/check-dist/select-targets.js
+/** Produce a GitHub Actions matrix from explicit inputs. Does not mutate inputs. */
+function selectDistributionTargets({ discovered, config, requested, distPathOverride = "", buildCommandOverride = "" }) {
+	const overrides = config.packages ?? {};
+	const available = [...discovered, ...config.extraPackages ?? []];
+	const selected = requested === "all" ? available : available.filter((p) => p.directory === requested || p.name === requested);
+	if (selected.length === 0) throw new Error("No packages match: " + requested);
 	return {
-		"bin-dir": binDir,
-		source: source.source
+		matrix: { include: selected.map((p) => {
+			const settings = {
+				...overrides.all ?? {},
+				...overrides[p.name] ?? {},
+				...overrides[p.directory] ?? {}
+			};
+			const dir = p.directory === "." ? "root" : p.directory;
+			return {
+				...p,
+				artifactSuffix: dir.replace(/^(packages|apps)\//, "").replace(/[^a-zA-Z0-9._-]+/g, "-"),
+				commitDist: settings.commitDist ?? false,
+				distTemplate: distPathOverride || settings.distPath || "{packageDir}/dist",
+				buildCommand: buildCommandOverride || settings.buildCommand || (p.directory === "." ? "npm run build" : "npm run build --workspace " + p.name)
+			};
+		}) },
+		hasPackages: true,
+		singlePackage: selected.length === 1,
+		directories: selected.map((p) => p.directory)
 	};
 }
-// ../workspace-tools/dist/setup-workspace-tools/workspace-source-command.js
-/** Executable workspace source CLI entrypoint. */
-/** Create the workspace-tools source Commander command. */
-function createWorkspaceSourceCommand() {
-	return new Command("workspace-source").description("Parse a workspace-tools source selection").requiredOption("--source <source>").action(({ source }) => console.log(JSON.stringify(parseWorkspaceToolsSource(source))));
+// ../workspace-tools/dist/check-dist/select.js
+/** CLI adapter for distribution selection and GitHub Actions outputs. */
+function required$1(env, name) {
+	const value = env[name];
+	if (!value) throw new Error("Missing " + name);
+	return value;
 }
-// ../workspace-tools/dist/browser-extension-publish/chrome-publish.js
-/** Chrome Web Store API orchestration, independent of Commander parsing. */
-async function jsonRequest(url, init) {
-	const response = await fetch(url, init);
-	const payload = await response.text();
-	if (!response.ok) throw new Error("Store HTTP " + response.status + ": " + payload.slice(0, 1e3));
-	return payload ? JSON.parse(payload) : {};
-}
-async function chromePublish(archive, options) {
-	const client = process$1.env.CHROME_CLIENT_ID || "";
-	const secret = process$1.env.CHROME_CLIENT_SECRET || "";
-	const refresh = process$1.env.CHROME_REFRESH_TOKEN || "";
-	if (![
-		client,
-		secret,
-		refresh,
-		options.publisher,
-		options.extension
-	].every(Boolean)) throw new Error("Chrome OAuth credentials, publisher ID, and extension ID required");
-	const token = (await jsonRequest("https://oauth2.googleapis.com/token", {
-		method: "POST",
-		headers: { "Content-Type": "application/x-www-form-urlencoded" },
-		body: new URLSearchParams({
-			client_id: client,
-			client_secret: secret,
-			refresh_token: refresh,
-			grant_type: "refresh_token"
-		})
-	})).access_token;
-	if (!token) throw new Error("Missing Chrome access token");
-	const base = "https://chromewebstore.googleapis.com";
-	const item = "/v2/publishers/" + encodeURIComponent(options.publisher) + "/items/" + encodeURIComponent(options.extension);
-	const headers = { Authorization: "Bearer " + token };
-	let result = await jsonRequest(base + "/upload" + item + ":upload", {
-		method: "POST",
-		headers: {
-			...headers,
-			"Content-Type": "application/zip"
-		},
-		body: readFileSync(archive)
-	});
-	let state = result.uploadState;
-	for (let attempt = 0; state === "IN_PROGRESS" && attempt < 30; attempt++) {
-		await new Promise((resolve) => setTimeout(resolve, 1e4));
-		result = await jsonRequest(base + item + ":fetchStatus", { headers });
-		state = result.lastAsyncUploadState ?? result.uploadState;
+/** Discover local npm workspaces without Workspace Tools or generated actions. */
+function discoverLocalPackages() {
+	const root = process.cwd();
+	const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+	const patterns = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages ?? [];
+	const found = /* @__PURE__ */ new Map();
+	for (const pattern of patterns.filter((value) => !value.startsWith("!"))) for (const file of fs.globSync(pattern.replaceAll("\\", "/").replace(/\/$/, "") + "/package.json", { cwd: root })) {
+		const directory = path.posix.dirname(file.replace(/\\/g, "/"));
+		const pkg = JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
+		if (pkg.name && pkg.scripts?.build) found.set(directory, {
+			name: pkg.name,
+			directory
+		});
 	}
-	if (state !== "SUCCEEDED") throw new Error("Chrome Web Store upload failed: " + state);
-	await jsonRequest(base + item + ":publish", {
-		method: "POST",
-		headers: {
-			...headers,
-			"Content-Type": "application/json"
-		},
-		body: JSON.stringify({ publishType: "DEFAULT_PUBLISH" })
+	return [...found.values()].sort((a, b) => a.directory.localeCompare(b.directory));
+}
+/** Read CI inputs and emit GitHub outputs; called only by the CLI entrypoint. */
+function runSelection(env = process.env) {
+	const report = env.DISCOVERED ? JSON.parse(env.DISCOVERED) : { included: discoverLocalPackages() };
+	const configPath = required$1(env, "CONFIG_FILE");
+	const parsedConfig = fs.existsSync(configPath) ? (0, import_dist.parse)(fs.readFileSync(configPath, "utf8")) : {};
+	const validation = validateSchema(check_dist_config_schema_default, parsedConfig, "check-dist configuration");
+	if (validation.valid === false) throw new Error(validation.error);
+	const config = parsedConfig;
+	const result = selectDistributionTargets({
+		discovered: report.included,
+		config,
+		requested: required$1(env, "PACKAGES").trim(),
+		distPathOverride: env.DIST_PATH_OVERRIDE,
+		buildCommandOverride: env.BUILD_COMMAND_OVERRIDE
 	});
+	fs.appendFileSync(required$1(env, "GITHUB_OUTPUT"), [
+		"matrix=" + JSON.stringify(result.matrix),
+		"has-packages=" + result.hasPackages,
+		"single-package=" + result.singlePackage,
+		""
+	].join("\n"));
+	console.log("Selected distribution targets:", result.directories.join(", "));
 }
-// ../workspace-tools/dist/browser-extension-publish/manifest-rules.js
-/** Verify extension metadata without accessing the filesystem. */
-function validateManifest(manifest, registry, firefoxId = "") {
-	if (typeof manifest.manifest_version !== "number" || ![2, 3].includes(manifest.manifest_version) || typeof manifest.name !== "string" || !manifest.name.trim() || typeof manifest.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error("Invalid browser extension manifest version, name, or version");
-	const gecko = manifest.browser_specific_settings?.gecko?.id ?? manifest.applications?.gecko?.id;
-	if (registry !== "chrome" && !gecko) throw new Error("Firefox requires browser_specific_settings.gecko.id");
-	if (firefoxId && gecko !== firefoxId) throw new Error("Firefox ID does not match manifest");
-	return {
-		version: manifest.version,
-		name: manifest.name
+// ../../node_modules/oxc-parser/src-js/bindings.js
+var require$2 = createRequire$1(import.meta.url);
+var { readFileSync } = require$2("fs");
+var nativeBinding = null;
+var loadErrors = [];
+var isMusl = () => {
+	let musl = false;
+	if (process.platform === "linux") {
+		musl = isMuslFromFilesystem();
+		if (musl === null) musl = isMuslFromReport();
+		if (musl === null) musl = isMuslFromChildProcess();
+	}
+	return musl;
+};
+var isFileMusl = (f) => f.includes("libc.musl-") || f.includes("ld-musl-");
+var isMuslFromFilesystem = () => {
+	try {
+		return readFileSync("/usr/bin/ldd", "utf-8").includes("musl");
+	} catch {
+		return null;
+	}
+};
+var isMuslFromReport = () => {
+	let report = null;
+	if (process.report && typeof process.report.getReport === "function") {
+		process.report.excludeNetwork = true;
+		report = process.report.getReport();
+	}
+	if (!report) return null;
+	if (report.header && report.header.glibcVersionRuntime) return false;
+	if (Array.isArray(report.sharedObjects)) {
+		if (report.sharedObjects.some(isFileMusl)) return true;
+	}
+	return false;
+};
+var isMuslFromChildProcess = () => {
+	try {
+		return require$2("child_process").execSync("ldd --version", { encoding: "utf8" }).includes("musl");
+	} catch (e) {
+		return false;
+	}
+};
+function requireNative() {
+	if (process.env.NAPI_RS_NATIVE_LIBRARY_PATH) try {
+		const overrideBinding = require$2(process.env.NAPI_RS_NATIVE_LIBRARY_PATH);
+		overrideBinding && typeof overrideBinding.__napiBindingTarget === "string" && overrideBinding.__napiBindingTarget;
+		return overrideBinding;
+	} catch (err) {
+		loadErrors.push(err);
+	}
+	else if (process.platform === "android") {
+		if (process.arch === "arm64") {
+			try {
+				return require$2("./parser.android-arm64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-android-arm64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-android-arm64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "arm") {
+			try {
+				return require$2("./parser.android-arm-eabi.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-android-arm-eabi");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-android-arm-eabi/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on Android ${process.arch}`));
+	} else if (process.platform === "win32") {
+		if (process.arch === "x64") {
+			if (process.config && process.config.variables && process.config.variables.shlib_suffix === "dll.a" || process.config && process.config.variables && process.config.variables.node_target_type === "shared_library") {
+				try {
+					return require$2("./parser.win32-x64-gnu.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-win32-x64-gnu");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-win32-x64-gnu/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.win32-x64-msvc.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-win32-x64-msvc");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-win32-x64-msvc/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "ia32") {
+			try {
+				return require$2("./parser.win32-ia32-msvc.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-win32-ia32-msvc");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-win32-ia32-msvc/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "arm64") {
+			try {
+				return require$2("./parser.win32-arm64-msvc.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-win32-arm64-msvc");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-win32-arm64-msvc/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on Windows: ${process.arch}`));
+	} else if (process.platform === "darwin") {
+		try {
+			return require$2("./parser.darwin-universal.node");
+		} catch (e) {
+			loadErrors.push(e);
+		}
+		try {
+			const binding = require$2("@oxc-parser/binding-darwin-universal");
+			const bindingPackageVersion = require$2("@oxc-parser/binding-darwin-universal/package.json").version;
+			if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+			return binding;
+		} catch (e) {
+			loadErrors.push(e);
+		}
+		if (process.arch === "x64") {
+			try {
+				return require$2("./parser.darwin-x64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-darwin-x64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-darwin-x64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "arm64") {
+			try {
+				return require$2("./parser.darwin-arm64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-darwin-arm64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-darwin-arm64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on macOS: ${process.arch}`));
+	} else if (process.platform === "freebsd") {
+		if (process.arch === "x64") {
+			try {
+				return require$2("./parser.freebsd-x64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-freebsd-x64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-freebsd-x64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "arm64") {
+			try {
+				return require$2("./parser.freebsd-arm64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-freebsd-arm64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-freebsd-arm64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on FreeBSD: ${process.arch}`));
+	} else if (process.platform === "linux") {
+		if (process.arch === "x64") {
+			if (isMusl()) {
+				try {
+					return require$2("./parser.linux-x64-musl.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-x64-musl");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-x64-musl/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.linux-x64-gnu.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-x64-gnu");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-x64-gnu/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "arm64") {
+			if (isMusl()) {
+				try {
+					return require$2("./parser.linux-arm64-musl.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-arm64-musl");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-arm64-musl/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.linux-arm64-gnu.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-arm64-gnu");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-arm64-gnu/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "arm") {
+			if (isMusl()) {
+				try {
+					return require$2("./parser.linux-arm-musleabihf.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-arm-musleabihf");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-arm-musleabihf/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.linux-arm-gnueabihf.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-arm-gnueabihf");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-arm-gnueabihf/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "loong64") {
+			if (isMusl()) {
+				try {
+					return require$2("./parser.linux-loong64-musl.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-loong64-musl");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-loong64-musl/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.linux-loong64-gnu.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-loong64-gnu");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-loong64-gnu/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "riscv64") {
+			if (isMusl()) {
+				try {
+					return require$2("./parser.linux-riscv64-musl.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-riscv64-musl");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-riscv64-musl/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			} else {
+				try {
+					return require$2("./parser.linux-riscv64-gnu.node");
+				} catch (e) {
+					loadErrors.push(e);
+				}
+				try {
+					const binding = require$2("@oxc-parser/binding-linux-riscv64-gnu");
+					const bindingPackageVersion = require$2("@oxc-parser/binding-linux-riscv64-gnu/package.json").version;
+					if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+					return binding;
+				} catch (e) {
+					loadErrors.push(e);
+				}
+			}
+		} else if (process.arch === "ppc64") {
+			try {
+				return require$2("./parser.linux-ppc64-gnu.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-linux-ppc64-gnu");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-linux-ppc64-gnu/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "s390x") {
+			try {
+				return require$2("./parser.linux-s390x-gnu.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-linux-s390x-gnu");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-linux-s390x-gnu/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on Linux: ${process.arch}`));
+	} else if (process.platform === "openharmony") {
+		if (process.arch === "arm64") {
+			try {
+				return require$2("./parser.openharmony-arm64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-openharmony-arm64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-openharmony-arm64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "x64") {
+			try {
+				return require$2("./parser.openharmony-x64.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-openharmony-x64");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-openharmony-x64/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else if (process.arch === "arm") {
+			try {
+				return require$2("./parser.openharmony-arm.node");
+			} catch (e) {
+				loadErrors.push(e);
+			}
+			try {
+				const binding = require$2("@oxc-parser/binding-openharmony-arm");
+				const bindingPackageVersion = require$2("@oxc-parser/binding-openharmony-arm/package.json").version;
+				if (bindingPackageVersion !== "0.153.0" && process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") throw new Error(`Native binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				return binding;
+			} catch (e) {
+				loadErrors.push(e);
+			}
+		} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported architecture on OpenHarmony: ${process.arch}`));
+	} else loadErrors.push(/* @__PURE__ */ new Error(`Unsupported OS: ${process.platform}, architecture: ${process.arch}`));
+}
+function createLoadErrorChain(errors) {
+	return errors.reduce((previous, current) => {
+		let message;
+		try {
+			message = current && typeof current.message === "string" ? current.message : String(current);
+		} catch {
+			message = "Unknown error";
+		}
+		const error = new Error(message);
+		error.cause = previous;
+		return error;
+	}, null);
+}
+var __napiWasiFlavors = ["wasm32-wasi", "wasm32-wasip1"];
+var __napiWasiFlavor = process.env.NAPI_RS_WASI_FLAVOR;
+var __napiWasiFlavorRequested = typeof __napiWasiFlavor === "string" && __napiWasiFlavor.length > 0;
+if (__napiWasiFlavorRequested && __napiWasiFlavors.indexOf(__napiWasiFlavor) === -1) throw new Error("Unsupported WASI flavor \"" + __napiWasiFlavor + "\". Available flavors: " + __napiWasiFlavors.join(", "));
+var forceWasiError = process.env.NAPI_RS_FORCE_WASI === "error";
+var forceWasi = process.env.NAPI_RS_FORCE_WASI === "true" || forceWasiError || __napiWasiFlavorRequested;
+if (!forceWasi) nativeBinding = requireNative();
+if (!nativeBinding || forceWasi) {
+	let wasiBinding = null;
+	let wasiBindingLoaded = false;
+	const wasiBindingErrors = [];
+	const __napiWasiResolveCandidate = (specifier, isPackage, localArtifacts) => {
+		try {
+			require$2.resolve(specifier);
+		} catch (resolveError) {
+			if (!resolveError || resolveError.code !== "MODULE_NOT_FOUND") throw resolveError;
+			if (isPackage) {
+				try {
+					require$2.resolve(specifier + "/package.json");
+				} catch (packageError) {
+					if (packageError && packageError.code === "MODULE_NOT_FOUND") return resolveError;
+					throw resolveError;
+				}
+				throw resolveError;
+			}
+			return resolveError;
+		}
+		if (localArtifacts) {
+			let artifactError = null;
+			for (let i = 0; i < localArtifacts.length; i++) try {
+				require$2.resolve(localArtifacts[i]);
+				return null;
+			} catch (resolveError) {
+				if (!resolveError || resolveError.code !== "MODULE_NOT_FOUND") throw resolveError;
+				artifactError = resolveError;
+			}
+			return artifactError;
+		}
+		return null;
 	};
-}
-// ../workspace-tools/dist/browser-extension-publish/manifest.js
-/**
-* Resolve a directory relative to the current working directory.
-*
-* @param value - Relative or absolute directory path.
-* @returns Absolute path within the current workspace (lexical containment).
-* @throws Error when the resolved path is outside the workspace.
-*/
-function safeDir(value) {
-	const root = process$1.cwd();
-	const absolute = resolve(root, value);
-	const rel = relative(root, absolute);
-	if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || rel.startsWith("/")) throw new Error("Directory must be inside the workspace");
-	return absolute;
-}
-/**
-* Read and validate a browser extension manifest for the selected store.
-*
-* @param directory - Extension directory containing manifest.json.
-* @param registry - Target browser extension store.
-* @param firefoxId - Optional Firefox extension identifier.
-* @returns Validated manifest information with the absolute directory path.
-* @throws Error when the directory, manifest, or store-specific metadata is invalid.
-*/
-function validate(directory, registry, firefoxId = "") {
-	const dir = safeDir(directory);
-	return {
-		dir,
-		...validateManifest(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")), registry, firefoxId)
-	};
-}
-// ../workspace-tools/dist/browser-extension-publish/firefox-publish.js
-/** Firefox Add-ons signing and submission service, independent of Commander. */
-/** Validate an extension and submit it to Firefox Add-ons for signing. */
-function firefoxPublish(buildDirectory, outputDirectory = "firefox-signed") {
-	const key = process$1.env.FIREFOX_API_KEY;
-	const secret = process$1.env.FIREFOX_API_SECRET;
-	if (!key || !secret) throw new Error("Firefox API credentials required");
-	validate(buildDirectory, "firefox");
-	const output = safeDir(outputDirectory);
-	mkdirSync(output, { recursive: true });
-	execFileSync("npm", [
-		"exec",
-		"--yes",
-		"--package=web-ext",
-		"--",
-		"web-ext",
-		"sign",
-		"--source-dir",
-		safeDir(buildDirectory),
-		"--artifacts-dir",
-		output,
-		"--channel",
-		"listed",
-		"--api-key",
-		key,
-		"--api-secret",
-		secret
-	], { stdio: "inherit" });
-}
-// ../workspace-tools/dist/browser-extension-publish/package-extension.js
-/** ZIP packaging service for browser extension distribution. */
-/** Package an extension directory as a ZIP without external executables. */
-function packageExtension(buildDirectory, destination = "extension.zip") {
-	const directory = safeDir(buildDirectory);
-	readFileSync(join(directory, "manifest.json"));
-	const output = resolve(process$1.cwd(), destination);
-	if (existsSync(output)) throw new Error("Output already exists: " + output);
-	const entries = Object.create(null);
-	function collect(dir, prefix = "") {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const file = join(dir, entry.name);
-			const name = prefix + entry.name;
-			if (entry.isDirectory()) {
-				entries[name + "/"] = /* @__PURE__ */ new Uint8Array();
-				collect(file, name + "/");
-			} else if (entry.isFile()) entries[name] = readFileSync(file);
-			else throw new Error("Unsupported extension entry: " + name);
+	if (!wasiBindingLoaded && (!__napiWasiFlavorRequested || __napiWasiFlavor === "wasm32-wasi")) {
+		let candidateError = null;
+		let candidateFailed = false;
+		try {
+			candidateError = __napiWasiResolveCandidate("./parser.wasi.cjs", false, ["./parser.wasm32-wasi.debug.wasm", "./parser.wasm32-wasi.wasm"]);
+			candidateFailed = candidateError !== null;
+			if (!candidateFailed) {
+				wasiBinding = require$2("./parser.wasi.cjs");
+				nativeBinding = wasiBinding;
+				wasiBindingLoaded = true;
+			}
+		} catch (err) {
+			candidateError = err;
+			candidateFailed = true;
+		}
+		if (candidateFailed) {
+			wasiBindingErrors.push(candidateError);
+			loadErrors.push(candidateError);
 		}
 	}
-	collect(directory);
-	mkdirSync(dirname(output), { recursive: true });
-	writeFileSync(output, zipSync(entries), { flag: "wx" });
-	return output;
+	if (!wasiBindingLoaded && (!__napiWasiFlavorRequested || __napiWasiFlavor === "wasm32-wasip1")) {
+		let candidateError = null;
+		let candidateFailed = false;
+		try {
+			candidateError = __napiWasiResolveCandidate("./parser.wasip1.cjs", false, ["./parser.wasm32-wasip1.debug.wasm", "./parser.wasm32-wasip1.wasm"]);
+			candidateFailed = candidateError !== null;
+			if (!candidateFailed) {
+				wasiBinding = require$2("./parser.wasip1.cjs");
+				nativeBinding = wasiBinding;
+				wasiBindingLoaded = true;
+			}
+		} catch (err) {
+			candidateError = err;
+			candidateFailed = true;
+		}
+		if (candidateFailed) {
+			wasiBindingErrors.push(candidateError);
+			loadErrors.push(candidateError);
+		}
+	}
+	if (!wasiBindingLoaded && (!__napiWasiFlavorRequested || __napiWasiFlavor === "wasm32-wasi")) {
+		let candidateError = null;
+		let candidateFailed = false;
+		try {
+			candidateError = __napiWasiResolveCandidate("@oxc-parser/binding-wasm32-wasi", true, void 0);
+			candidateFailed = candidateError !== null;
+			if (!candidateFailed) {
+				if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") {
+					const bindingPackageVersion = require$2("@oxc-parser/binding-wasm32-wasi/package.json").version;
+					if (bindingPackageVersion !== "0.153.0") throw new Error(`WASI binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				}
+				wasiBinding = require$2("@oxc-parser/binding-wasm32-wasi");
+				nativeBinding = wasiBinding;
+				wasiBindingLoaded = true;
+			}
+		} catch (err) {
+			candidateError = err;
+			candidateFailed = true;
+		}
+		if (candidateFailed) {
+			wasiBindingErrors.push(candidateError);
+			loadErrors.push(candidateError);
+		}
+	}
+	if (!wasiBindingLoaded && (!__napiWasiFlavorRequested || __napiWasiFlavor === "wasm32-wasip1")) {
+		let candidateError = null;
+		let candidateFailed = false;
+		try {
+			candidateError = __napiWasiResolveCandidate("@oxc-parser/binding-wasm32-wasip1", true, void 0);
+			candidateFailed = candidateError !== null;
+			if (!candidateFailed) {
+				if (process.env.NAPI_RS_ENFORCE_VERSION_CHECK && process.env.NAPI_RS_ENFORCE_VERSION_CHECK !== "0") {
+					const bindingPackageVersion = require$2("@oxc-parser/binding-wasm32-wasip1/package.json").version;
+					if (bindingPackageVersion !== "0.153.0") throw new Error(`WASI binding package version mismatch, expected 0.153.0 but got ${bindingPackageVersion}. You can reinstall dependencies to fix this issue.`);
+				}
+				wasiBinding = require$2("@oxc-parser/binding-wasm32-wasip1");
+				nativeBinding = wasiBinding;
+				wasiBindingLoaded = true;
+			}
+		} catch (err) {
+			candidateError = err;
+			candidateFailed = true;
+		}
+		if (candidateFailed) {
+			wasiBindingErrors.push(candidateError);
+			loadErrors.push(candidateError);
+		}
+	}
+	if (!wasiBindingLoaded && forceWasi && !forceWasiError && !__napiWasiFlavorRequested) nativeBinding = requireNative();
+	if ((forceWasiError || __napiWasiFlavorRequested) && !wasiBindingLoaded) {
+		const error = /* @__PURE__ */ new Error(__napiWasiFlavorRequested ? "WASI binding for flavor \"" + __napiWasiFlavor + "\" not found" : "WASI binding not found and NAPI_RS_FORCE_WASI is set to error");
+		error.cause = createLoadErrorChain(wasiBindingErrors);
+		throw error;
+	}
 }
-// ../workspace-tools/dist/browser-extension-publish/browser-extension-publish-command.js
-/** Commander-powered CLI command and feature implementation. @module */
-var STORES = [
-	"chrome",
-	"firefox",
-	"all"
-];
-/** Build the browser extension command tree without executing it. */
-function createBrowserExtensionProgram() {
-	const program = new Command().name("browser-extension-publish").description("Validate, package and submit Chrome/Firefox browser extensions");
-	program.command("validate").requiredOption("--build-directory <dir>", "built extension directory").addOption(new Option("--registry <store>", STORES.join(" | ")).choices(STORES).default("all")).option("--firefox-addon-id <id>", "Expected Gecko extension ID", "").action((opts) => {
-		const result = validate(opts.buildDirectory, opts.registry, opts.firefoxAddonId);
-		if (process$1.env.GITHUB_OUTPUT) appendFileSync(process$1.env.GITHUB_OUTPUT, `version=${result.version}\n`);
-		console.log(JSON.stringify({
-			name: result.name,
-			version: result.version
-		}));
+if (!nativeBinding && globalThis.process?.versions?.["webcontainer"]) try {
+	nativeBinding = require$2("./webcontainer-fallback.cjs");
+} catch (err) {
+	loadErrors.push(err);
+}
+if (!nativeBinding) {
+	if (loadErrors.length > 0) {
+		const error = /* @__PURE__ */ new Error("Cannot find native binding. npm has a bug related to optional dependencies (https://github.com/npm/cli/issues/4828). Please try `npm i` again after removing both package-lock.json and node_modules directory.");
+		error.cause = createLoadErrorChain(loadErrors);
+		throw error;
+	}
+	throw new Error(`Failed to load native binding`);
+}
+var { Severity, ParseResult, ExportExportNameKind, ExportImportNameKind, ExportLocalNameKind, ImportNameKind, parse: parse$4, parseSync, rawTransferSupported } = nativeBinding;
+var { getBufferOffset, parseRaw, parseRawSync } = nativeBinding;
+// ../../node_modules/oxc-parser/src-js/generated/visit/keys.js
+var { freeze } = Object;
+var $EMPTY = freeze([]);
+var DECORATORS__KEY__TYPE_ANNOTATION__VALUE = freeze([
+	"decorators",
+	"key",
+	"typeAnnotation",
+	"value"
+]);
+var LEFT__RIGHT = freeze(["left", "right"]);
+var ARGUMENT = freeze(["argument"]);
+var BODY = freeze(["body"]);
+var LABEL = freeze(["label"]);
+var CALLEE__TYPE_ARGUMENTS__ARGUMENTS = freeze([
+	"callee",
+	"typeArguments",
+	"arguments"
+]);
+var EXPRESSION = freeze(["expression"]);
+var DECORATORS__ID__TYPE_PARAMETERS__SUPER_CLASS__SUPER_TYPE_ARGUMENTS__IMPLEMENTS__BODY = freeze([
+	"decorators",
+	"id",
+	"typeParameters",
+	"superClass",
+	"superTypeArguments",
+	"implements",
+	"body"
+]);
+var TEST__CONSEQUENT__ALTERNATE = freeze([
+	"test",
+	"consequent",
+	"alternate"
+]);
+var LEFT__RIGHT__BODY = freeze([
+	"left",
+	"right",
+	"body"
+]);
+var ID__TYPE_PARAMETERS__PARAMS__RETURN_TYPE__BODY = freeze([
+	"id",
+	"typeParameters",
+	"params",
+	"returnType",
+	"body"
+]);
+var KEY__VALUE = freeze(["key", "value"]);
+var LOCAL = freeze(["local"]);
+var OBJECT__PROPERTY = freeze(["object", "property"]);
+var DECORATORS__KEY__TYPE_ANNOTATION = freeze([
+	"decorators",
+	"key",
+	"typeAnnotation"
+]);
+var EXPRESSION__TYPE_ANNOTATION = freeze(["expression", "typeAnnotation"]);
+var TYPE_PARAMETERS__PARAMS__RETURN_TYPE = freeze([
+	"typeParameters",
+	"params",
+	"returnType"
+]);
+var EXPRESSION__TYPE_ARGUMENTS = freeze(["expression", "typeArguments"]);
+var MEMBERS = freeze(["members"]);
+var ID__BODY = freeze(["id", "body"]);
+var TYPES = freeze(["types"]);
+var TYPE_ANNOTATION = freeze(["typeAnnotation"]);
+var PARAMS = freeze(["params"]);
+freeze({
+	DebuggerStatement: $EMPTY,
+	EmptyStatement: $EMPTY,
+	Literal: $EMPTY,
+	PrivateIdentifier: $EMPTY,
+	Super: $EMPTY,
+	TemplateElement: $EMPTY,
+	ThisExpression: $EMPTY,
+	JSXClosingFragment: $EMPTY,
+	JSXEmptyExpression: $EMPTY,
+	JSXIdentifier: $EMPTY,
+	JSXOpeningFragment: $EMPTY,
+	JSXText: $EMPTY,
+	TSAnyKeyword: $EMPTY,
+	TSBigIntKeyword: $EMPTY,
+	TSBooleanKeyword: $EMPTY,
+	TSIntrinsicKeyword: $EMPTY,
+	TSJSDocUnknownType: $EMPTY,
+	TSNeverKeyword: $EMPTY,
+	TSNullKeyword: $EMPTY,
+	TSNumberKeyword: $EMPTY,
+	TSObjectKeyword: $EMPTY,
+	TSStringKeyword: $EMPTY,
+	TSSymbolKeyword: $EMPTY,
+	TSThisType: $EMPTY,
+	TSUndefinedKeyword: $EMPTY,
+	TSUnknownKeyword: $EMPTY,
+	TSVoidKeyword: $EMPTY,
+	AccessorProperty: DECORATORS__KEY__TYPE_ANNOTATION__VALUE,
+	ArrayExpression: freeze(["elements"]),
+	ArrayPattern: freeze([
+		"decorators",
+		"elements",
+		"typeAnnotation"
+	]),
+	ArrowFunctionExpression: freeze([
+		"typeParameters",
+		"params",
+		"returnType",
+		"body"
+	]),
+	AssignmentExpression: LEFT__RIGHT,
+	AssignmentPattern: freeze([
+		"decorators",
+		"left",
+		"right",
+		"typeAnnotation"
+	]),
+	AwaitExpression: ARGUMENT,
+	BinaryExpression: LEFT__RIGHT,
+	BlockStatement: BODY,
+	BreakStatement: LABEL,
+	CallExpression: CALLEE__TYPE_ARGUMENTS__ARGUMENTS,
+	CatchClause: freeze(["param", "body"]),
+	ChainExpression: EXPRESSION,
+	ClassBody: BODY,
+	ClassDeclaration: DECORATORS__ID__TYPE_PARAMETERS__SUPER_CLASS__SUPER_TYPE_ARGUMENTS__IMPLEMENTS__BODY,
+	ClassExpression: DECORATORS__ID__TYPE_PARAMETERS__SUPER_CLASS__SUPER_TYPE_ARGUMENTS__IMPLEMENTS__BODY,
+	ConditionalExpression: TEST__CONSEQUENT__ALTERNATE,
+	ContinueStatement: LABEL,
+	Decorator: EXPRESSION,
+	DoWhileStatement: freeze(["body", "test"]),
+	ExportAllDeclaration: freeze([
+		"exported",
+		"source",
+		"attributes"
+	]),
+	ExportDefaultDeclaration: freeze(["declaration"]),
+	ExportNamedDeclaration: freeze([
+		"declaration",
+		"specifiers",
+		"source",
+		"attributes"
+	]),
+	ExportSpecifier: freeze(["local", "exported"]),
+	ExpressionStatement: EXPRESSION,
+	ForInStatement: LEFT__RIGHT__BODY,
+	ForOfStatement: LEFT__RIGHT__BODY,
+	ForStatement: freeze([
+		"init",
+		"test",
+		"update",
+		"body"
+	]),
+	FunctionDeclaration: ID__TYPE_PARAMETERS__PARAMS__RETURN_TYPE__BODY,
+	FunctionExpression: ID__TYPE_PARAMETERS__PARAMS__RETURN_TYPE__BODY,
+	Identifier: freeze(["decorators", "typeAnnotation"]),
+	IfStatement: TEST__CONSEQUENT__ALTERNATE,
+	ImportAttribute: KEY__VALUE,
+	ImportDeclaration: freeze([
+		"specifiers",
+		"source",
+		"attributes"
+	]),
+	ImportDefaultSpecifier: LOCAL,
+	ImportExpression: freeze(["source", "options"]),
+	ImportNamespaceSpecifier: LOCAL,
+	ImportSpecifier: freeze(["imported", "local"]),
+	LabeledStatement: freeze(["label", "body"]),
+	LogicalExpression: LEFT__RIGHT,
+	MemberExpression: OBJECT__PROPERTY,
+	MetaProperty: freeze(["meta", "property"]),
+	MethodDefinition: freeze([
+		"decorators",
+		"key",
+		"value"
+	]),
+	NewExpression: CALLEE__TYPE_ARGUMENTS__ARGUMENTS,
+	ObjectExpression: freeze(["properties"]),
+	ObjectPattern: freeze([
+		"decorators",
+		"properties",
+		"typeAnnotation"
+	]),
+	ParenthesizedExpression: EXPRESSION,
+	Program: BODY,
+	Property: KEY__VALUE,
+	PropertyDefinition: DECORATORS__KEY__TYPE_ANNOTATION__VALUE,
+	RestElement: freeze([
+		"decorators",
+		"argument",
+		"typeAnnotation"
+	]),
+	ReturnStatement: ARGUMENT,
+	SequenceExpression: freeze(["expressions"]),
+	SpreadElement: ARGUMENT,
+	StaticBlock: BODY,
+	SwitchCase: freeze(["test", "consequent"]),
+	SwitchStatement: freeze(["discriminant", "cases"]),
+	TaggedTemplateExpression: freeze([
+		"tag",
+		"typeArguments",
+		"quasi"
+	]),
+	TemplateLiteral: freeze(["quasis", "expressions"]),
+	ThrowStatement: ARGUMENT,
+	TryStatement: freeze([
+		"block",
+		"handler",
+		"finalizer"
+	]),
+	UnaryExpression: ARGUMENT,
+	UpdateExpression: ARGUMENT,
+	V8IntrinsicExpression: freeze(["name", "arguments"]),
+	VariableDeclaration: freeze(["declarations"]),
+	VariableDeclarator: freeze(["id", "init"]),
+	WhileStatement: freeze(["test", "body"]),
+	WithStatement: freeze(["object", "body"]),
+	YieldExpression: ARGUMENT,
+	JSXAttribute: freeze(["name", "value"]),
+	JSXClosingElement: freeze(["name"]),
+	JSXElement: freeze([
+		"openingElement",
+		"children",
+		"closingElement"
+	]),
+	JSXExpressionContainer: EXPRESSION,
+	JSXFragment: freeze([
+		"openingFragment",
+		"children",
+		"closingFragment"
+	]),
+	JSXMemberExpression: OBJECT__PROPERTY,
+	JSXNamespacedName: freeze(["namespace", "name"]),
+	JSXOpeningElement: freeze([
+		"name",
+		"typeArguments",
+		"attributes"
+	]),
+	JSXSpreadAttribute: ARGUMENT,
+	JSXSpreadChild: EXPRESSION,
+	TSAbstractAccessorProperty: DECORATORS__KEY__TYPE_ANNOTATION,
+	TSAbstractMethodDefinition: KEY__VALUE,
+	TSAbstractPropertyDefinition: DECORATORS__KEY__TYPE_ANNOTATION,
+	TSArrayType: freeze(["elementType"]),
+	TSAsExpression: EXPRESSION__TYPE_ANNOTATION,
+	TSCallSignatureDeclaration: TYPE_PARAMETERS__PARAMS__RETURN_TYPE,
+	TSClassImplements: EXPRESSION__TYPE_ARGUMENTS,
+	TSConditionalType: freeze([
+		"checkType",
+		"extendsType",
+		"trueType",
+		"falseType"
+	]),
+	TSConstructSignatureDeclaration: TYPE_PARAMETERS__PARAMS__RETURN_TYPE,
+	TSConstructorType: TYPE_PARAMETERS__PARAMS__RETURN_TYPE,
+	TSDeclareFunction: ID__TYPE_PARAMETERS__PARAMS__RETURN_TYPE__BODY,
+	TSEmptyBodyFunctionExpression: freeze([
+		"id",
+		"typeParameters",
+		"params",
+		"returnType"
+	]),
+	TSEnumBody: MEMBERS,
+	TSEnumDeclaration: ID__BODY,
+	TSEnumMember: freeze(["id", "initializer"]),
+	TSExportAssignment: EXPRESSION,
+	TSExternalModuleReference: EXPRESSION,
+	TSFunctionType: TYPE_PARAMETERS__PARAMS__RETURN_TYPE,
+	TSImportEqualsDeclaration: freeze(["id", "moduleReference"]),
+	TSImportType: freeze([
+		"source",
+		"options",
+		"qualifier",
+		"typeArguments"
+	]),
+	TSIndexSignature: freeze(["parameters", "typeAnnotation"]),
+	TSIndexedAccessType: freeze(["objectType", "indexType"]),
+	TSInferType: freeze(["typeParameter"]),
+	TSInstantiationExpression: EXPRESSION__TYPE_ARGUMENTS,
+	TSInterfaceBody: BODY,
+	TSInterfaceDeclaration: freeze([
+		"id",
+		"typeParameters",
+		"extends",
+		"body"
+	]),
+	TSInterfaceHeritage: EXPRESSION__TYPE_ARGUMENTS,
+	TSIntersectionType: TYPES,
+	TSJSDocNonNullableType: TYPE_ANNOTATION,
+	TSJSDocNullableType: TYPE_ANNOTATION,
+	TSLiteralType: freeze(["literal"]),
+	TSMappedType: freeze([
+		"key",
+		"constraint",
+		"nameType",
+		"typeAnnotation"
+	]),
+	TSMethodSignature: freeze([
+		"key",
+		"typeParameters",
+		"params",
+		"returnType"
+	]),
+	TSModuleBlock: BODY,
+	TSModuleDeclaration: ID__BODY,
+	TSNamedTupleMember: freeze(["label", "elementType"]),
+	TSNamespaceExportDeclaration: freeze(["id"]),
+	TSNonNullExpression: EXPRESSION,
+	TSOptionalType: TYPE_ANNOTATION,
+	TSParameterProperty: freeze(["decorators", "parameter"]),
+	TSParenthesizedType: TYPE_ANNOTATION,
+	TSPropertySignature: freeze(["key", "typeAnnotation"]),
+	TSQualifiedName: LEFT__RIGHT,
+	TSRestType: TYPE_ANNOTATION,
+	TSSatisfiesExpression: EXPRESSION__TYPE_ANNOTATION,
+	TSTemplateLiteralType: freeze(["quasis", "types"]),
+	TSTupleType: freeze(["elementTypes"]),
+	TSTypeAliasDeclaration: freeze([
+		"id",
+		"typeParameters",
+		"typeAnnotation"
+	]),
+	TSTypeAnnotation: TYPE_ANNOTATION,
+	TSTypeAssertion: freeze(["typeAnnotation", "expression"]),
+	TSTypeLiteral: MEMBERS,
+	TSTypeOperator: TYPE_ANNOTATION,
+	TSTypeParameter: freeze([
+		"name",
+		"constraint",
+		"default"
+	]),
+	TSTypeParameterDeclaration: PARAMS,
+	TSTypeParameterInstantiation: PARAMS,
+	TSTypePredicate: freeze(["parameterName", "typeAnnotation"]),
+	TSTypeQuery: freeze(["exprName", "typeArguments"]),
+	TSTypeReference: freeze(["typeName", "typeArguments"]),
+	TSUnionType: TYPES
+});
+createRequire(import.meta.url);
+// ../workspace-tools/dist/copy-files-to-another-repository/copy-files.js
+/**
+* Validate synchronization inputs before performing Git operations.
+*
+* @param o - Source, destination, credentials, and copy options.
+* @throws Error for unsafe paths, invalid references, missing credentials, or invalid modes.
+*/
+function validateOptions(o) {
+	if (!/^[\w.-]+\/[\w.-]+$/.test(o.sourceRepository) || o.sourceRepository.split("/").some((part) => part === "." || part === "..")) throw new Error("Invalid source repository");
+	if (!/^[\w.-][\w./-]*$/.test(o.sourceRef) || o.sourceRef.includes("..") || o.sourceRef.includes("//")) throw new Error("Invalid source ref");
+	const parts = o.repository.split("/");
+	if (parts.length !== 2 || parts.some((part) => !part || part === "." || part === "..") || !/^[\w.-]+\/[\w.-]+$/.test(o.repository)) throw new Error("Invalid repository");
+	if (!/^[\w.-][\w./-]*$/.test(o.branch) || o.branch.includes("..") || o.branch.includes("//")) throw new Error("Invalid branch");
+	if (o.mode !== void 0 && !["pull-request", "update-branch"].includes(o.mode)) throw new Error("Invalid copy mode");
+	if (!o.token) throw new Error("Destination token is required");
+	if (!existsSync(o.sourceDirectory) || !statSync(o.sourceDirectory).isDirectory()) throw new Error("Source directory not found");
+	if (!Array.isArray(o.deleteFiles ?? [])) throw new Error("delete-files must be a JSON array");
+	for (const file of o.deleteFiles ?? []) if (typeof file !== "string" || !file || /[\\:*?[\]]/.test(file) || [...file].some((character) => character.charCodeAt(0) < 32) || file.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) throw new Error("Unsafe delete-files path: " + file);
+	if (!readdirSync(o.sourceDirectory).length && !(o.deleteFiles ?? []).length) throw new Error("Source directory is empty");
+}
+/**
+* Synchronize prepared files into a destination GitHub repository.
+*
+* @param options - Source files, destination, credentials, and publication strategy.
+* @returns Change and commit status, summary, and optional pull request details.
+* @throws Error for invalid options, conflicts, or failed Git/GitHub operations.
+* @remarks Requires git and gh on PATH. Defaults to pull-request mode;
+* dry runs do not commit, push, or create pull requests.
+*/
+function copyFiles(options) {
+	validateOptions(options);
+	const temp = mkdtempSync(join(tmpdir(), "copy-repository-"));
+	const destination = join(temp, "destination");
+	const auth = "AUTHORIZATION: basic " + Buffer.from("x-access-token:" + options.token).toString("base64");
+	const mode = options.mode ?? "pull-request";
+	let pullRequestBranch = "automation/copy-workflows-" + createHash("sha256").update(JSON.stringify([
+		options.sourceRepository,
+		options.sourceRef,
+		options.branch
+	])).digest("hex").slice(0, 16);
+	const git = (...args) => execFileSync("git", args, {
+		cwd: destination,
+		encoding: "utf8",
+		maxBuffer: 16777216,
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
 	});
-	program.command("package").requiredOption("--build-directory <dir>", "built extension directory").option("--output <zip>", "Archive destination", "extension.zip").action((opts) => {
-		const output = packageExtension(opts.buildDirectory, opts.output);
-		console.log(`Packaged ${output}`);
+	const authenticatedGit = (...args) => git("-c", "http.extraheader=" + auth, ...args);
+	const github = (...args) => execFileSync("gh", args, {
+		cwd: destination,
+		encoding: "utf8",
+		env: {
+			...process.env,
+			GH_TOKEN: options.token
+		},
+		stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		]
 	});
-	program.command("publish-chrome").requiredOption("--archive <zip>", "extension archive to upload").requiredOption("--publisher-id <id>", "Chrome Web Store publisher ID").requiredOption("--extension-id <id>", "Chrome Web Store extension ID").action(async (opts) => {
-		await chromePublish(resolve(opts.archive), {
-			publisher: opts.publisherId,
-			extension: opts.extensionId
+	const existingPullRequest = () => JSON.parse(github("pr", "list", "--repo", options.repository, "--base", options.branch, "--head", pullRequestBranch, "--state", "open", "--json", "url,title", "--jq", ".[0] // {}").trim());
+	try {
+		execFileSync("git", [
+			"-c",
+			"http.extraheader=" + auth,
+			"clone",
+			"--depth",
+			"1",
+			"--branch",
+			options.branch,
+			"https://github.com/" + options.repository + ".git",
+			destination
+		], { stdio: [
+			"ignore",
+			"pipe",
+			"pipe"
+		] });
+		let existingBranch = false;
+		let existingBranchSha;
+		let pullRequestUrl;
+		let pullRequestTitle;
+		let pullRequestStatus;
+		if (mode === "pull-request") {
+			existingBranchSha = authenticatedGit("ls-remote", "--heads", "origin", "refs/heads/" + pullRequestBranch).trim().split(/\s+/)[0] || void 0;
+			existingBranch = Boolean(existingBranchSha);
+			if (existingBranch) {
+				const existing = existingPullRequest();
+				pullRequestUrl = existing.url;
+				pullRequestTitle = existing.title;
+				if (pullRequestUrl) pullRequestStatus = "existing";
+				if (!pullRequestUrl) {
+					pullRequestBranch += "-" + randomUUID().slice(0, 8);
+					existingBranch = false;
+				}
+			}
+			if (!pullRequestUrl) {
+				const candidates = JSON.parse(github("pr", "list", "--repo", options.repository, "--base", options.branch, "--state", "open", "--limit", "100", "--json", "number,url,title,body,headRefName").trim());
+				const match = Array.isArray(candidates) ? candidates.filter((pr) => pr.headRefName.startsWith("automation/copy-workflows-") && pr.body?.includes(`Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`)).sort((a, b) => a.number - b.number)[0] : void 0;
+				if (match) {
+					const sha = authenticatedGit("ls-remote", "--heads", "origin", "refs/heads/" + match.headRefName).trim().split(/\s+/)[0];
+					if (sha) {
+						pullRequestBranch = match.headRefName;
+						existingBranch = true;
+						existingBranchSha = sha;
+						pullRequestUrl = match.url;
+						pullRequestTitle = match.title;
+						pullRequestStatus = "existing";
+					}
+				}
+			}
+			git("checkout", "-b", pullRequestBranch);
+			if (pullRequestUrl && existingBranchSha) {
+				authenticatedGit("fetch", "--unshallow", "origin", options.branch, pullRequestBranch);
+				const ancestor = git("merge-base", "HEAD", existingBranchSha).trim();
+				if (!ancestor) throw new Error("Cannot determine synchronization PR merge base");
+				const selected = /* @__PURE__ */ new Set();
+				function collect(directory, prefix = "") {
+					for (const name of readdirSync(directory)) {
+						const file = join(directory, name);
+						const relative = prefix + name;
+						if (lstatSync(file).isDirectory()) collect(file, relative + "/");
+						else selected.add(relative);
+					}
+				}
+				collect(options.sourceDirectory);
+				const deletedOnBase = new Set(git("diff", "--diff-filter=D", "--name-only", "--no-renames", "-z", ancestor, "HEAD").split("\0").filter(Boolean));
+				const pending = git("diff", "--name-only", "--no-renames", "-z", ancestor, existingBranchSha).split("\0").filter(Boolean).filter((file) => !selected.has(file) && !deletedOnBase.has(file) && !(options.deleteFiles ?? []).includes(file));
+				for (let offset = 0; offset < pending.length; offset += 100) {
+					const patchFile = join(temp, "pending.patch");
+					git("diff", "--binary", "--no-renames", "--output=" + patchFile, ancestor, existingBranchSha, "--", ...pending.slice(offset, offset + 100).map((file) => ":(literal)" + file));
+					git("apply", "--3way", "--index", patchFile);
+				}
+			}
+		}
+		const deletionSummary = [];
+		for (const file of new Set(options.deleteFiles ?? [])) {
+			if (existsSync(join(options.sourceDirectory, file))) throw new Error("Cannot copy and delete the same path: " + file);
+			const pathspec = ":(literal)" + file;
+			const tracked = git("ls-files", "-z", "--", pathspec).split("\0").filter(Boolean);
+			if (tracked.some((path) => path !== file)) throw new Error("Refusing to delete a directory: " + file);
+			const inPendingPr = existingBranchSha && pullRequestUrl && git("ls-tree", "--name-only", existingBranchSha, "--", file).trim() === file;
+			if (tracked.includes(file)) git("rm", "-f", "--", pathspec);
+			deletionSummary.push(file + ": " + (tracked.includes(file) || inPendingPr ? options.dryRun ? "would delete" : "deleted" : "already absent"));
+		}
+		for (const name of readdirSync(options.sourceDirectory)) {
+			if (name === ".git") throw new Error("Refusing to copy .git");
+			if (lstatSync(resolve(options.sourceDirectory, name)).isSymbolicLink()) throw new Error("Refusing symbolic-link source: " + name);
+			const target = join(destination, name);
+			mkdirSync(dirname(target), { recursive: true });
+			cpSync(resolve(options.sourceDirectory, name), target, {
+				recursive: true,
+				force: true,
+				dereference: false
+			});
+		}
+		git("add", "-A");
+		const hasBaseChanges = git("diff", "--cached", "--name-only").trim().length > 0;
+		const changed = pullRequestUrl && existingBranchSha ? git("diff", "--cached", "--name-only", existingBranchSha).trim().length > 0 || git("merge-base", "HEAD", existingBranchSha).trim() !== git("rev-parse", "HEAD").trim() : hasBaseChanges;
+		const summary = (changed ? git("diff", "--cached", "--stat", ...pullRequestUrl && existingBranchSha ? [existingBranchSha] : []) || "Refresh PR base" : "No changes") + (deletionSummary.length ? "\n\nDeletion results:\n" + deletionSummary.join("\n") : "");
+		if (options.dryRun) return {
+			changed,
+			committed: false,
+			summary,
+			pullRequestUrl,
+			pullRequestTitle,
+			pullRequestStatus
+		};
+		if (!changed) return {
+			changed,
+			committed: false,
+			summary,
+			pullRequestUrl,
+			pullRequestTitle,
+			pullRequestStatus
+		};
+		git("config", "user.name", "github-actions[bot]");
+		git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com");
+		git("commit", ...hasBaseChanges ? [] : ["--allow-empty"], "-m", options.message);
+		authenticatedGit("push", ...mode === "pull-request" && existingBranch && existingBranchSha ? [`--force-with-lease=refs/heads/${pullRequestBranch}:${existingBranchSha}`] : [], "origin", "HEAD:" + (mode === "pull-request" ? pullRequestBranch : options.branch));
+		pullRequestUrl = mode === "pull-request" ? pullRequestUrl || github("pr", "create", "--repo", options.repository, "--base", options.branch, "--head", pullRequestBranch, "--title", options.message, "--body", `Synchronize prepared files from ${options.sourceRepository} at ${options.sourceRef}.`).trim() : void 0;
+		if (mode === "pull-request" && pullRequestStatus !== "existing") {
+			pullRequestTitle = options.message;
+			pullRequestStatus = "created";
+		}
+		return {
+			changed: true,
+			committed: true,
+			summary,
+			pullRequestUrl,
+			pullRequestTitle,
+			pullRequestStatus
+		};
+	} finally {
+		rmSync(temp, {
+			recursive: true,
+			force: true
 		});
-		console.log("Chrome Web Store publication submitted");
-	});
-	program.command("publish-firefox").requiredOption("--build-directory <dir>", "built extension directory").option("--output-directory <dir>", "Signed artifact directory", "firefox-signed").action(async (opts) => {
-		await firefoxPublish(opts.buildDirectory, opts.outputDirectory);
-		console.log("Firefox Add-ons submission completed");
-	});
-	return program;
+	}
 }
-/** Create the browser extension Commander subcommand. */
-function createBrowserCommand() {
-	return createBrowserExtensionProgram().name("browser").description("Browser extension publishing utilities");
-}
-// ../workspace-tools/dist/release-draft-sync/release-validate-command.js
-/** Executable release metadata validation CLI entrypoint. */
-/** Create the release metadata validation Commander command. */
-function createReleaseValidateCommand() {
-	return new Command("release-validate").description("Validate release identity in a Markdown file").requiredOption("--file <file>").option("--tag <tag>").option("--package <name>").option("--version <version>").option("--target <directory>").action((opts) => {
-		const marker = validateReleaseMarker(readFileSync(opts.file, "utf8"), {
-			tag: opts.tag,
-			package: opts.package,
-			version: opts.version,
-			target: opts.target
-		});
-		if (marker.format === "none") throw new Error("Release identity marker not found");
-		console.log(JSON.stringify(marker));
+function runCopyAction() {
+	const dryRun = process.env.COPY_DRY_RUN ?? "true";
+	if (dryRun !== "true" && dryRun !== "false") throw new Error("dry-run must be true or false");
+	const result = copyFiles({
+		mode: process.env.COPY_MODE ?? "pull-request",
+		sourceRepository: process.env.COPY_SOURCE_REPO ?? "",
+		sourceRef: process.env.COPY_SOURCE_REF ?? "main",
+		sourceDirectory: process.env.COPY_SOURCE ?? "",
+		repository: process.env.COPY_DEST ?? "",
+		branch: process.env.COPY_BRANCH ?? "main",
+		token: process.env.COPY_TOKEN ?? "",
+		deleteFiles: JSON.parse(process.env.COPY_DELETE_FILES || "[]"),
+		dryRun: dryRun === "true",
+		message: process.env.COPY_MESSAGE ?? "chore: synchronize repository files"
 	});
-}
-// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-command.js
-/** Commander-powered CLI command and feature implementation. @module */
-function createSetupWorkspaceToolsCommand() {
-	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {
-		const entries = resolveSetupOutputs(opts);
-		if (opts.githubOutput) appendFileSync(opts.githubOutput, Object.entries(entries).map(([key, value]) => `${key}=${value}\n`).join(""));
-		else process.stdout.write(JSON.stringify(entries) + "\n");
-	});
+	if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + result.changed + "\ncommitted=" + result.committed + "\npull-request-url=" + (result.pullRequestUrl ?? "") + "\npull-request-title=" + (result.pullRequestTitle ?? "") + "\npull-request-status=" + (result.pullRequestStatus ?? "") + "\n");
+	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### " + process.env.COPY_DEST + "\n" + (result.pullRequestUrl ? `PR: [${result.pullRequestTitle ?? "Existing pull request"}](${result.pullRequestUrl}) (${result.pullRequestStatus})\n\n` : "") + "```\n" + result.summary + "\n```\n");
 }
 // ../workspace-tools/dist/copy-files-to-another-repository/generate.js
 var object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -10364,7 +11523,7 @@ function generateWorkflows(opts) {
 		"restore-release.yml",
 		"reset-release.yml",
 		"check-dist.yml"
-	].includes(basename(f)) && readFileSync(safeSource(sourceRoot, f), "utf8").includes("packages/example"));
+	].includes(basename(f)) && readFileSync$1(safeSource(sourceRoot, f), "utf8").includes("packages/example"));
 	if (selectors.length && opts.existingFiles && !selected.some((f) => [
 		"sync-release-package-choices.yml",
 		"release-internal-sync-packages.yml",
@@ -10372,7 +11531,7 @@ function generateWorkflows(opts) {
 	].includes(basename(f)))) selected = selected.filter((f) => !selectors.includes(f));
 	for (const file of selected) {
 		const sourceFile = safeSource(sourceRoot, file);
-		let text = readFileSync(sourceFile, "utf8");
+		let text = readFileSync$1(sourceFile, "utf8");
 		if (Object.hasOwn(overrides, file)) {
 			const patch = overrides[file];
 			if (!object(patch)) throw Error("Unsafe workflow override: " + file);
@@ -10508,8 +11667,8 @@ var copy_config_schema_default = {
 var copyWorkflow = (opts) => {
 	const requestedRepository = opts.repository === "all" ? "" : opts.repository ?? "";
 	const selectedWorkflow = opts.workflow === "all" ? "" : opts.workflow;
-	const parsedConfig = (0, import_dist.parse)(readFileSync(opts.config, "utf8"), { merge: true });
-	const validation = validateSchema(opts.schema ? JSON.parse(readFileSync(opts.schema, "utf8")) : copy_config_schema_default, parsedConfig, "copier configuration");
+	const parsedConfig = (0, import_dist.parse)(readFileSync$1(opts.config, "utf8"), { merge: true });
+	const validation = validateSchema(opts.schema ? JSON.parse(readFileSync$1(opts.schema, "utf8")) : copy_config_schema_default, parsedConfig, "copier configuration");
 	if (validation.valid === false) throw new Error(validation.error);
 	const config = parsedConfig;
 	const { repositories } = config;
@@ -10536,7 +11695,7 @@ var copyWorkflow = (opts) => {
 	if (!requestedRepository || !opts.output) throw new Error("--repository and --output are required");
 	let existingFiles;
 	if (opts.existingFiles) {
-		const parsed = JSON.parse(readFileSync(opts.existingFiles, "utf8"));
+		const parsed = JSON.parse(readFileSync$1(opts.existingFiles, "utf8"));
 		if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== "string")) throw new Error("--existing-files must contain a JSON array of filenames");
 		existingFiles = parsed;
 	}
@@ -10553,11 +11712,6 @@ var copyWorkflow = (opts) => {
 		files
 	})}\n`);
 };
-// ../workspace-tools/dist/copy-workflows/copy-workflows-command.js
-/** Create the copy-workflow Commander command. */
-function createCopyWorkflowCommand() {
-	return new Command("copy-workflow").option("--config <path>", "copier config file", ".github/copy-files-config.yml").option("--schema <path>", "JSON schema for the config").option("--repository <name>", "destination repository (must be allowlisted; empty or all selects all during planning)").option("--plan", "emit the job matrix instead of generating files").option("--output <path>", "output directory for generated files").option("--existing-files <path>", "JSON array of existing destination filenames").option("--source-root <path>", "source repository root", ".").option("--workflow <name>", "workflow name or all", "").action(copyWorkflow);
-}
 // ../workspace-tools/dist/sync-yaml-values/sync-yaml-values.js
 /**
 * Synchronize selected YAML properties while retaining unrelated content.
@@ -10574,7 +11728,7 @@ function createCopyWorkflowCommand() {
 function syncYamlValues({ file, updates, check = false, createMissing = false }) {
 	if (!/\.ya?ml$/.test(file) || file.startsWith("/") || file.includes("\\") || file.split("/").includes("..")) throw new Error("Invalid YAML file path");
 	if (!updates.length) throw new Error("At least one YAML update is required");
-	const original = readFileSync(file, "utf8");
+	const original = readFileSync$1(file, "utf8");
 	const document = (0, import_dist.parseDocument)(original, { keepSourceTokens: true });
 	if (document.errors.length) throw new Error(document.errors.join("; "));
 	let changed = false;
@@ -10607,7 +11761,7 @@ var matches = (name, globs) => globs.some((glob) => {
 	return new RegExp(`^${regex}$`).test(name);
 });
 var syncCopyWorkflowChoices = (opts) => {
-	const source = (0, import_dist.parse)(readFileSync(opts.config, "utf8"))?.source;
+	const source = (0, import_dist.parse)(readFileSync$1(opts.config, "utf8"))?.source;
 	if (!source || source.directory !== WORKFLOW_DIRECTORY) throw new Error(`Expected source.directory ${WORKFLOW_DIRECTORY}`);
 	const patterns = (kind) => {
 		const list = source[kind] ?? [];
@@ -10637,16 +11791,558 @@ var syncCopyWorkflowChoices = (opts) => {
 	});
 	console.log(changed ? "Updated workflow choices" : "Workflow choices already current");
 };
-// ../workspace-tools/dist/copy-workflows/sync-copy-workflow-choices-command.js
-function createSyncCopyWorkflowChoicesCommand() {
-	return new Command("copy-workflow-choices").requiredOption("--config <path>", "YAML config file with a `source` section").requiredOption("--source-directory <path>", "directory containing canonical workflow files").requiredOption("--workflow <path>", "workflow file whose choices are synced").option("--check", "verify choices are current without writing").action(syncCopyWorkflowChoices);
+// ../workspace-tools/dist/workspace/discovery.js
+/**
+* Compile a workspace path glob into an anchored regular expression.
+* @param glob - Slash-separated pattern supporting *, **, and ?.
+* @returns A regular expression matching the entire relative path.
+* @remarks Other regular expression metacharacters are treated literally.
+*/
+function globRegex(glob) {
+	let pattern = "^";
+	for (let i = 0; i < glob.length; i++) {
+		const c = glob[i];
+		if (c === "*") {
+			if (glob[i + 1] === "*") {
+				i++;
+				if (glob[i + 1] === "/") {
+					i++;
+					pattern += "(?:.*/)?";
+				} else pattern += ".*";
+			} else pattern += "[^/]*";
+		} else if (c === "?") pattern += "[^/]";
+		else pattern += (/* @__PURE__ */ new Set([
+			".",
+			"+",
+			"^",
+			"$",
+			"(",
+			")",
+			"{",
+			"}",
+			"|",
+			"[",
+			"]",
+			"\\"
+		])).has(c) ? "\\" + c : c;
+	}
+	return new RegExp(pattern + "$");
+}
+function workspaceMatcher(patterns) {
+	const normalized = patterns.map((pattern) => {
+		const exclude = pattern.startsWith("!");
+		return {
+			exclude,
+			value: (exclude ? pattern.slice(1) : pattern).replace(/^\.\//, "").replace(/\/$/, "")
+		};
+	});
+	const include = normalized.filter(({ exclude, value }) => !exclude && value).map(({ value }) => globRegex(value));
+	const exclude = normalized.filter((pattern) => pattern.exclude && pattern.value).map(({ value }) => globRegex(value));
+	return (directory) => include.some((pattern) => pattern.test(directory)) && !exclude.some((pattern) => pattern.test(directory));
+}
+/**
+* Discover declared workspace manifests from the working tree, including untracked files.
+* @param root - Repository root directory.
+* @param patterns - Inclusion globs and exclusion globs prefixed with !.
+* @returns Sorted absolute package.json paths; generated and dependency directories are skipped.
+*/
+function workspaceManifestFiles(root, patterns) {
+	if (!patterns.length) return [];
+	const matches = workspaceMatcher(patterns);
+	const result = [];
+	function walk(directory) {
+		for (const entry of readdirSync(directory, { withFileTypes: true })) {
+			if (!entry.isDirectory() || [
+				"node_modules",
+				".git",
+				".publish",
+				"dist"
+			].includes(entry.name)) continue;
+			const full = path.join(directory, entry.name);
+			const relative = path.relative(root, full).split(path.sep).join("/");
+			const file = path.join(full, "package.json");
+			if (matches(relative) && existsSync(file)) result.push(file);
+			walk(full);
+		}
+	}
+	walk(path.resolve(root));
+	return result.sort();
+}
+/**
+* Read workspace declarations from the root package.json.
+* @param root - Directory containing the root manifest.
+* @returns String patterns from array or object-form workspaces, or undefined when unavailable.
+* @throws SyntaxError when the root manifest contains invalid JSON.
+*/
+function declaredWorkspacePatterns(root) {
+	const file = path.join(root, "package.json");
+	if (!existsSync(file)) return void 0;
+	const manifest = JSON.parse(readFileSync$1(file, "utf8"));
+	const patterns = Array.isArray(manifest.workspaces) ? manifest.workspaces : manifest.workspaces?.packages;
+	return Array.isArray(patterns) ? patterns.filter((p) => typeof p === "string") : void 0;
+}
+require_semver();
+// ../workspace-tools/dist/release-identity/release-identity.js
+/**
+* Derive a canonical directory-scoped release identity. Root packages use their package name as the tag scope.
+* @param pkg - Workspace package directory and manifest identity.
+* @param version - Target version; defaults to the manifest version.
+* @param scope - Explicit tag convention; defaults to the historical CLI directory scope.
+* @returns Normalized package identity, tag name, tag prefix, and display name.
+* @throws Error when the package name, directory, or version is empty.
+*/
+function releaseIdentity(pkg, version = pkg.manifest.version, scope = "directory") {
+	const packageName = pkg.manifest.name?.trim();
+	const packageDirectory = pkg.directory.replace(/^\.\//, "").replace(/\/$/, "");
+	const resolvedVersion = version?.trim();
+	if (!packageName) throw new Error("Package name is required for release identity.");
+	if (!packageDirectory) throw new Error("Package directory is required for release identity.");
+	if (!resolvedVersion) throw new Error("Version is required for release identity.");
+	const tagScope = scope === "package-name" || packageDirectory === "." ? packageName : packageDirectory;
+	return {
+		packageName,
+		packageDirectory,
+		version: resolvedVersion,
+		tagName: `${tagScope}@${resolvedVersion}`,
+		tagPrefix: `${tagScope}@`,
+		releaseName: `${packageName} v${resolvedVersion}`
+	};
+}
+Boolean(process.stdout.isTTY && !process.env.NO_COLOR);
+// ../workspace-tools/dist/release-draft-sync/commit-rules.js
+/** Format a git log into stable, deduplicated release-note bullets. */
+function formatReleaseCommits(output) {
+	if (!output) return "";
+	const excludedTypes = /* @__PURE__ */ new Set([
+		"docs",
+		"build",
+		"ci",
+		"test",
+		"style",
+		"chore",
+		"refactor"
+	]);
+	const seen = /* @__PURE__ */ new Set();
+	const entries = [];
+	for (const row of output.split("\n")) {
+		const [rawSubject, hash = ""] = row.split("	", 2);
+		const subject = rawSubject?.trim();
+		if (!subject || /^release(?:\([^)]*\))?:/i.test(subject)) continue;
+		const match = subject.match(/^(feat|fix|perf|refactor|docs|build|ci|test|style|chore)(?:\([^)]*\))?!?:\s*(.+)$/i);
+		const type = match?.[1]?.toLowerCase() ?? "";
+		const summary = (match?.[2] ?? subject).replace(/\s*\(#\d+\)$/, "").trim();
+		if (!summary || excludedTypes.has(type)) continue;
+		const key = summary.toLowerCase();
+		if (seen.has(key)) continue;
+		seen.add(key);
+		entries.push(hash ? `- ${summary} (${hash})` : `- ${summary}`);
+	}
+	return entries.join("\n");
+}
+// ../workspace-tools/dist/release-draft-sync/release-note-rules.js
+/** Pure release-note extraction and content classification. */
+function changelogSection(markdown, version) {
+	if (!version) return "";
+	const sections = /* @__PURE__ */ new Map();
+	let current = "";
+	for (const line of markdown.split("\n")) {
+		if (/^##\s+/.test(line)) {
+			current = line.trim().match(/^##\s+\[?([^\]\s]+)\]?(?:\s+-\s+.+)?\s*$/)?.[1]?.toLowerCase() ?? "";
+			if (current && !sections.has(current)) sections.set(current, []);
+			continue;
+		}
+		if (current && !/^\[(?:unreleased|v?\d+\.\d+\.\d+[^\]]*)\]:\s/i.test(line.trim())) sections.get(current)?.push(line);
+	}
+	const exact = sections.get(version.toLowerCase());
+	if (exact) return exact.join("\n").trim();
+	const requested = version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+	if (!requested) return "";
+	const newerThan = (previous) => {
+		const match = previous.match(/^(\d+)\.(\d+)\.(\d+)$/);
+		if (!match) return false;
+		for (let i = 1; i <= 3; i++) {
+			const difference = Number(requested[i]) - Number(match[i]);
+			if (difference) return difference > 0;
+		}
+		return false;
+	};
+	if (![...sections.keys()].filter((key) => key !== "unreleased").every(newerThan)) return "";
+	return sections.get("unreleased")?.join("\n").trim() ?? "";
+}
+function hasMeaningfulGeneratedBody(body) {
+	return body.replace(/^---\r?\n> \[!WARNING\]\r?\n> Release Drafter could not find a previous \*\*published release\*\* for \x60[^\r\n]+\x60\. This draft was created \*\*without a comparison baseline\*\*\.\r?\n\r?\n> \[!IMPORTANT\]\r?\n> Treat this draft as a manual starting point\.\r?\n> Review the proposed version, tag, and notes before publishing\.\r?\n\r?\nIf you did not expect this to happen, \[open an issue\]\(https:\/\/github\.com\/release-drafter\/release-drafter\/issues\/new\?template=previous-published-release-not-found\.yml\)\.\r?\n(?:[ \t]*\r?\n)*---[ \t]*$/gm, "").replace(/^<!-- release-draft-sync:candidate package=[^\r\n]+ -->[ \t]*$/gm, "").replace(/^## Install[ \t]*\r?\n(?:[ \t]*\r?\n)*\x60{3}sh\r?\nnpm install [^\r\n]+\r?\n\x60{3}[ \t]*$/gm, "").replace(/^[ \t]*[*-]\s*No changes\.?[ \t]*$/gim, "").replace(/^[ \t]*#+[ \t]+(?:Changes|Release notes|What's Changed)[ \t]*$/gim, "").trim().length > 0;
+}
+// ../workspace-tools/dist/release-draft-sync/reconcile-rules.js
+/** Deterministic release draft entry merging and metadata rules. */
+var GENERATED_START = "<!-- release-draft-sync:generated:start -->";
+var GENERATED_END = "<!-- release-draft-sync:generated:end -->";
+function splitGeneratedRegion(body) {
+	const start = body.indexOf(GENERATED_START);
+	const end = body.indexOf(GENERATED_END);
+	if (start < 0 || end < 0 || end < start) return null;
+	return {
+		before: body.slice(0, start).trimEnd(),
+		generated: body.slice(start + 43, end).trim(),
+		after: body.slice(end + 41).trimStart()
+	};
+}
+function pullRequestMarkers(body) {
+	const markers = /* @__PURE__ */ new Set();
+	for (const match of body.matchAll(/<!--\s*release-draft-sync:pr=(\d+)\s*-->/g)) markers.add(match[1]);
+	return markers;
+}
+function generatedEntries(body) {
+	const groups = /* @__PURE__ */ new Map();
+	let category = "Changes";
+	for (const line of body.trim().split("\n")) {
+		const heading = line.match(/^###\s+(.+?)\s*$/);
+		if (heading) {
+			category = heading[1];
+			continue;
+		}
+		if (/^\s*[-*]\s+.+<!--\s*release-draft-sync:pr=\d+\s*-->\s*$/.test(line)) {
+			const entries = groups.get(category) ?? [];
+			entries.push(line.trim());
+			groups.set(category, entries);
+		}
+	}
+	return groups;
+}
+function appendCategoryEntries(markdown, category, entries) {
+	if (!entries.length) return markdown;
+	const source = markdown.trim();
+	const heading = `### ${category}`;
+	if (!source) return `${heading}
+
+${entries.join("\n")}`;
+	const lines = source.split("\n");
+	const headingIndex = lines.findIndex((line) => line.trim() === heading);
+	if (headingIndex < 0) return `${source}
+
+${heading}
+
+${entries.join("\n")}`;
+	let insertAt = lines.length;
+	for (let index = headingIndex + 1; index < lines.length; index += 1) if (/^###\s+/.test(lines[index])) {
+		insertAt = index;
+		break;
+	}
+	const prefix = lines.slice(0, insertAt);
+	while (prefix.length && prefix.at(-1) === "") prefix.pop();
+	return [
+		...prefix,
+		...entries,
+		"",
+		...lines.slice(insertAt)
+	].join("\n").trim();
+}
+function mergeGeneratedEntries(existingGenerated, latestGenerated) {
+	let merged = existingGenerated.trim();
+	const seen = pullRequestMarkers(merged);
+	for (const [category, entries] of generatedEntries(latestGenerated)) {
+		const missing = entries.filter((entry) => {
+			const match = entry.match(/release-draft-sync:pr=(\d+)/);
+			return match && !seen.has(match[1]);
+		});
+		for (const entry of missing) {
+			const match = entry.match(/release-draft-sync:pr=(\d+)/);
+			if (match) seen.add(match[1]);
+		}
+		merged = appendCategoryEntries(merged, category, missing);
+	}
+	return merged;
+}
+function generatedRegion(body) {
+	return [
+		GENERATED_START,
+		body.trim(),
+		GENERATED_END
+	].filter(Boolean).join("\n\n");
+}
+function ensureMetadata(body, targetKey, seedSha, source) {
+	let result = body.trim();
+	if (!/<!--\s*release-draft-sync:target=/.test(result)) result = `<!-- release-draft-sync:target=${targetKey} -->
+${result}`;
+	if (seedSha && !/<!--\s*release-draft-sync:seed-sha=/.test(result)) result = result.replace(/^(<!--\s*release-draft-sync:target=.*?-->)/, `$1
+<!-- release-draft-sync:seed-sha=${seedSha} source=${source} -->`);
+	return result.trim().replace(/(<!-- release-draft-sync:(?:target|seed-sha)=[^\n]* -->)\n(<!-- release-draft-sync:generated:start -->)/g, "$1\n\n$2");
+}
+// ../workspace-tools/dist/release-draft-sync/release-body-rules.js
+/** Release body decisions with all external data supplied by the caller. */
+function resolveInitialSeed(options) {
+	if (options.curatedNotes) return {
+		source: "changelog",
+		body: options.curatedNotes
+	};
+	const generated = options.generatedBody.trim();
+	if (hasMeaningfulGeneratedBody(generated)) return {
+		source: "release-drafter",
+		body: generatedRegion(generated)
+	};
+	const commits = options.commitNotes;
+	if (commits) return {
+		source: "commits",
+		body: `## Release notes
+
+${commits}`
+	};
+	return {
+		source: "missing",
+		body: ""
+	};
+}
+function reconcileReleaseBody(options) {
+	const existing = options.existingBody.trim();
+	const generated = options.generatedBody.trim();
+	if (!existing) {
+		const seed = resolveInitialSeed(options);
+		if (seed.source === "missing") process.stderr.write(`Missing release notes: ${options.targetKey}\n`);
+		return ensureMetadata(seed.body, options.targetKey, options.seedSha, seed.source);
+	}
+	let body = existing;
+	const split = splitGeneratedRegion(body);
+	if (hasMeaningfulGeneratedBody(generated)) {
+		if (split) {
+			const mergedGenerated = mergeGeneratedEntries(split.generated, generated);
+			body = [
+				split.before,
+				generatedRegion(mergedGenerated),
+				split.after
+			].filter(Boolean).join("\n\n");
+		} else {
+			const existingMarkers = pullRequestMarkers(body);
+			let managed = "";
+			for (const [category, entries] of generatedEntries(generated)) {
+				const missing = entries.filter((entry) => {
+					const match = entry.match(/release-draft-sync:pr=(\d+)/);
+					return match && !existingMarkers.has(match[1]);
+				});
+				managed = appendCategoryEntries(managed, category, missing);
+			}
+			if (managed) body = `${body.trim()}
+
+${generatedRegion(managed)}`;
+		}
+	}
+	return ensureMetadata(body, options.targetKey, options.seedSha, "existing");
+}
+// ../workspace-tools/dist/release-draft-sync/release-draft-sync.js
+/** Commander-powered CLI command and feature implementation. @module */
+function commitFallback(targetPath) {
+	const args = [
+		"log",
+		"--reverse",
+		"--format=%s%x09%h",
+		"HEAD"
+	];
+	if (targetPath && targetPath !== ".") args.push("--", targetPath);
+	return formatReleaseCommits(execFileSync("git", args, { encoding: "utf8" }).trim());
+}
+function input$1(name, required = false) {
+	const suffix = name.toUpperCase();
+	const value = process$1.env[`INPUT_${suffix}`] ?? process$1.env[`INPUT_${suffix.replaceAll("-", "_")}`] ?? "";
+	if (required && !value) throw new Error(`Missing required input: ${name}`);
+	return value;
+}
+function setOutput(name, value) {
+	const outputFile = process$1.env.GITHUB_OUTPUT;
+	if (outputFile) appendFileSync(outputFile, `${name}=${value}
+`);
+}
+function runAction$1() {
+	const existingBodyFile = input$1("existing-body-file", true);
+	const generatedBodyFile = input$1("generated-body-file", true);
+	const outputFile = input$1("output-file", true);
+	const changelogPath = input$1("changelog-path") || "CHANGELOG.md";
+	const version = input$1("version");
+	const targetKey = input$1("target-key") || "root";
+	const seedSha = input$1("seed-sha");
+	const targetPath = input$1("target-path");
+	const existingBody = existsSync(existingBodyFile) ? readFileSync$1(existingBodyFile, "utf8") : "";
+	const generatedBody = existsSync(generatedBodyFile) ? readFileSync$1(generatedBodyFile, "utf8") : "";
+	const curatedNotes = version && existsSync(changelogPath) ? changelogSection(readFileSync$1(changelogPath, "utf8"), version) : "";
+	const result = reconcileReleaseBody({
+		existingBody,
+		generatedBody,
+		curatedNotes,
+		commitNotes: !curatedNotes && !existingBody.trim() && !hasMeaningfulGeneratedBody(generatedBody.trim()) ? commitFallback(targetPath) : "",
+		targetKey,
+		seedSha
+	});
+	writeFileSync(outputFile, `${result.trim()}
+`);
+	setOutput("body-file", outputFile);
+	setOutput("seed-sha", seedSha);
+}
+// ../workspace-tools/dist/release-identity/workspace-approved-release.js
+var fail = (message) => {
+	throw new Error(message);
+};
+var exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+var safeDirectory = /^(?:packages\/)?[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)*$/;
+/**
+* Validate an approved workspace release manifest against the checked-out
+* merged commit and return publish stages in dependency order.
+*
+* This planner never publishes, tags, or mutates files.
+*/
+function planApprovedRelease(root, manifest) {
+	if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.packages) || manifest.packages.length === 0) fail("Expected a nonempty schemaVersion 1 release manifest");
+	const selected = /* @__PURE__ */ new Map();
+	for (const item of manifest.packages) {
+		if (!item || typeof item.name !== "string" || typeof item.directory !== "string" || typeof item.version !== "string" || !safeDirectory.test(item.directory) || item.directory.split("/").some((part) => part === "." || part === "..") || !exactVersion.test(item.version)) fail("Invalid release manifest package");
+		if (selected.has(item.name)) fail("Duplicate release package: " + item.name);
+		const file = resolve(root, item.directory, "package.json");
+		if (relative(root, file).startsWith(".." + sep)) fail("Package path escapes workspace");
+		const actual = JSON.parse(readFileSync$1(file, "utf8"));
+		if (actual.name !== item.name || actual.version !== item.version || actual.private === true) fail("Approved release manifest differs from package.json: " + item.name);
+		selected.set(item.name, {
+			...item,
+			tag: releaseIdentity({
+				directory: item.directory,
+				manifest: actual
+			}).tagName,
+			dependencies: publishDependencyNames(actual),
+			stage: -1
+		});
+	}
+	const levels = dependencyLevels(new Map([...selected].map(([name, pkg]) => [name, pkg.dependencies])), (name) => "Circular workspace release dependency: " + name);
+	for (const pkg of selected.values()) {
+		pkg.stage = levels.get(pkg.name);
+		pkg.dependencies = pkg.dependencies.filter((name) => selected.has(name));
+	}
+	const packages = [...selected.values()].sort((a, b) => a.stage - b.stage || a.name.localeCompare(b.name));
+	return {
+		packages,
+		stages: Array.from({ length: Math.max(...packages.map((pkg) => pkg.stage)) + 1 }, (_, stage) => packages.filter((pkg) => pkg.stage === stage))
+	};
+}
+function main() {
+	const argv = process.argv.slice(2);
+	const argument = (key) => {
+		const index = argv.indexOf(key);
+		if (index < 0 || !argv[index + 1]) fail("Missing argument: " + key);
+		return argv[index + 1];
+	};
+	const root = resolve(argument("--root"));
+	const manifest = JSON.parse(readFileSync$1(resolve(root, argument("--manifest")), "utf8"));
+	const expected = argument("--expected-sha");
+	if (!/^[0-9a-f]{40}$/.test(expected)) fail("Expected exact 40-character merged commit SHA");
+	const actual = execFileSync("git", ["rev-parse", "HEAD"], {
+		cwd: root,
+		encoding: "utf8"
+	}).trim();
+	if (actual !== expected) fail("Checked-out SHA does not match merged release PR: " + actual);
+	process.stdout.write(JSON.stringify({
+		sha: actual,
+		...planApprovedRelease(root, manifest)
+	}) + "\n");
+}
+if (process.argv[1]?.includes("workspace-approved-release")) try {
+	main();
+} catch (error) {
+	process.stderr.write(String(error) + "\n");
+	process.exitCode = 1;
+}
+// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools.js
+/**
+* Parse an explicit Workspace Tools installation source.
+*
+* @param source - Registry version, current checkout, or upstream Git reference.
+* @returns The source mode and normalized version or ref.
+* @throws Error when the source syntax or reference is invalid.
+* @example
+* parseWorkspaceToolsSource("registry:npm:latest");
+* parseWorkspaceToolsSource("checkout:upstream;branch:main");
+*/
+function parseWorkspaceToolsSource(source) {
+	if (source === "checkout:current") return {
+		mode: "current",
+		value: "",
+		source
+	};
+	if (source.startsWith("registry:npm:")) {
+		const value = source.slice(13);
+		if (value !== "latest" && !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(value)) throw new Error("Expected npm latest or an explicit npm version");
+		return {
+			mode: "registry",
+			value,
+			source
+		};
+	}
+	const match = /^checkout:upstream;(branch|tag|sha):(.+)$/.exec(source);
+	if (match) {
+		const [, kind, ref] = match;
+		if (kind === "sha") {
+			if (!/^[0-9a-fA-F]{40}$/.test(ref)) throw new Error("Expected a full 40-character SHA");
+		} else if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(ref) || ref.includes("..")) throw new Error("Invalid Git ref");
+		return {
+			mode: "upstream",
+			value: kind === "branch" ? `refs/heads/${ref}` : kind === "tag" ? `refs/tags/${ref}` : ref,
+			source
+		};
+	}
+	throw new Error(`Invalid workspace-tools source: ${source}`);
+}
+/**
+* Resolve the directory containing the Workspace Tools executables.
+*
+* @param mode - Validated installation mode.
+* @param paths - Checkout location, runner temporary directory, and optional
+* installed workspace-release executable path.
+* @returns The directory containing the CLI bundles.
+* @throws Error when registry mode lacks an executable path.
+*/
+function resolveBinDir(mode, paths) {
+	if (mode === "current") return join(paths.workspace, "packages/workspace-tools/dist/bin");
+	if (mode === "upstream") return join(paths.runnerTemp, "workspace-tools-upstream/packages/workspace-tools/dist/bin");
+	if (!paths.releaseBin) throw new Error("registry source requires the workspace-release executable path");
+	return dirname(resolve(paths.releaseBin));
+}
+/**
+* Verify that workspace-release and workspace-publish bundles exist.
+*
+* @param dir - Directory containing the installed CLI bundles.
+* @throws Error when either required executable is missing.
+*/
+function validateBinDir(dir) {
+	for (const cli of ["workspace-release.mjs", "workspace-publish.mjs"]) if (!existsSync(join(dir, cli))) throw new Error(`Workspace Tools CLI is missing: ${join(dir, cli)}`);
+}
+/** Resolve setup outputs independently of the command-line parser. */
+function resolveSetupOutputs(opts) {
+	const source = parseWorkspaceToolsSource(opts.workspaceToolsSource);
+	if (opts.mode === "resolve") return {
+		mode: source.mode,
+		value: source.value
+	};
+	if (opts.mode !== "bin-dir") throw new Error("mode must be resolve or bin-dir");
+	if (!opts.workspace || !opts.runnerTemp) throw new Error("workspace and runner-temp are required");
+	const binDir = resolveBinDir(source.mode, {
+		workspace: opts.workspace,
+		runnerTemp: opts.runnerTemp,
+		releaseBin: opts.releaseBin
+	});
+	validateBinDir(binDir);
+	return {
+		"bin-dir": binDir,
+		source: source.source
+	};
+}
+// ../workspace-tools/dist/setup-workspace-tools/setup-workspace-tools-command.js
+/** Commander-powered CLI command and feature implementation. @module */
+function createSetupWorkspaceToolsCommand() {
+	return new Command().name("setup-workspace-tools").requiredOption("--workspace-tools-source <source>", "npm source or checkout reference").option("--mode <mode>", "resolve | bin-dir", "resolve").option("--workspace <path>", "GitHub workspace", process.env.GITHUB_WORKSPACE).option("--runner-temp <path>", "GitHub runner temporary directory", process.env.RUNNER_TEMP).option("--release-bin <path>", "Resolved workspace-release executable").option("--github-output <path>", "GitHub Actions output file", process.env.GITHUB_OUTPUT).action((opts) => {
+		const entries = resolveSetupOutputs(opts);
+		if (opts.githubOutput) appendFileSync(opts.githubOutput, Object.entries(entries).map(([key, value]) => `${key}=${value}\n`).join(""));
+		else process.stdout.write(JSON.stringify(entries) + "\n");
+	});
 }
 // ../workspace-tools/dist/sync/sync-workflow-choices.js
 var MAX_CHOICES = 100;
 var isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 var syncWorkflowChoices = (opts) => {
 	if (opts.source.split("/").includes("..") || !/\.(?:ya?ml|json)$/.test(opts.source)) throw new Error("Source must be a safe YAML or JSON file");
-	const data = (0, import_dist.parse)(readFileSync(opts.source, "utf8"));
+	const data = (0, import_dist.parse)(readFileSync$1(opts.source, "utf8"));
 	const keys = opts.valuesPath.split(".");
 	let values = data;
 	for (const key of keys) {
@@ -10694,11 +12390,6 @@ var syncWorkflowChoices = (opts) => {
 	});
 	console.log(changed ? "Updated workflow dispatch choices" : "Workflow dispatch choices already current");
 };
-// ../workspace-tools/dist/sync/sync-workflow-choices-command.js
-/** Create the sync-workflow-choices Commander command. */
-function createSyncWorkflowChoicesCommand() {
-	return new Command("sync-workflow-choices").requiredOption("--source <path>", "YAML or JSON file containing the values").requiredOption("--values-path <path>", "dot-separated path to the array in the source").option("--value-field <name>", "field to read from each object in the array").option("--prepend <value>", "extra option to place first (e.g. all)").requiredOption("--input <name>", "workflow_dispatch input to update").requiredOption("--default <value>", "default choice (must be an available option)").requiredOption("--workflow <path>", "workflow file to update").option("--check", "verify choices are current without writing").action(syncWorkflowChoices);
-}
 // ../workspace-tools/dist/sync/sync-release-choices.js
 var WORKFLOW_PREFIX = ".github/workflows/";
 var VSCODE_WORKFLOWS = ["publish-vscode-vsx.yml", "publish-vscode.yml"];
@@ -10733,7 +12424,7 @@ var syncReleaseChoices = (opts) => {
 		const manifest = `${dir}/package.json`;
 		if (!existsSync(manifest)) return false;
 		try {
-			const data = JSON.parse(readFileSync(manifest, "utf8"));
+			const data = JSON.parse(readFileSync$1(manifest, "utf8"));
 			return Boolean(data.engines?.vscode || existsSync(`${dir}/extension.manifest.json`));
 		} catch {
 			return false;
@@ -10745,7 +12436,7 @@ var syncReleaseChoices = (opts) => {
 			console.log(`Skipped missing ${file}`);
 			continue;
 		}
-		const document = (0, import_dist.parseDocument)(readFileSync(file, "utf8"));
+		const document = (0, import_dist.parseDocument)(readFileSync$1(file, "utf8"));
 		if (document.errors.length) throw new Error(`Invalid YAML in ${file}`);
 		if (!(0, import_dist.isMap)(document.getIn(INPUT_PATH, true))) {
 			console.log(`Preserved selector: ${file}`);
@@ -10788,11 +12479,6 @@ var syncReleaseChoices = (opts) => {
 		}) ? `Updated ${file}` : `Already current: ${file}`);
 	}
 };
-// ../workspace-tools/dist/sync/sync-release-choices-command.js
-/** Create the sync-release-choices Commander command. */
-function createSyncReleaseChoicesCommand() {
-	return new Command("sync-release-choices").description("Sync workflow_dispatch package choices in workflow files").addOption(new Option("--workflow-file <path>", "workflow file to update").env("WORKFLOW_FILE").default(DEFAULT_WORKFLOW)).addOption(new Option("--workflow-files <json>", "JSON array of workflow files").env("WORKFLOW_FILES").argParser(parseFileList).default([])).addOption(new Option("--release-packages <json>", "release packages JSON").env("RELEASE_PACKAGES_JSON").argParser(parseIncluded).default([])).addOption(new Option("--publish-packages <json>", "publish packages JSON").env("PUBLISH_PACKAGES_JSON").argParser(parseIncluded).default([])).action(syncReleaseChoices);
-}
 // ../workspace-tools/dist/sync/sync-release-summary.js
 function runSyncReleaseSummary() {
 	const env = process.env;
@@ -10846,6 +12532,463 @@ function runSyncReleaseSummary() {
 	if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summary);
 	else process.stdout.write(summary);
 }
+// ../workspace-tools/dist/validate-release-identity/release-lookup.js
+function findReleaseByTag(raw, tag) {
+	const pages = JSON.parse(raw);
+	if (!Array.isArray(pages)) throw new Error("GitHub releases response must be an array");
+	const releases = pages.flat().filter((value) => value !== null && typeof value === "object" && Number.isSafeInteger(value.id) && typeof value.tag_name === "string" && typeof value.draft === "boolean" && (value.body === void 0 || value.body === null || typeof value.body === "string"));
+	return findCanonicalRelease(releases, tag) ?? void 0;
+}
+// ../workspace-tools/dist/validate-release-identity/validate-release-identity.js
+/** GitHub release identity validation action adapter. */
+var input = (name) => {
+	const key = "INPUT_" + name.toUpperCase();
+	return process$1.env[key] ?? process$1.env[key.replaceAll("-", "_")] ?? "";
+};
+/** Run identity validation using GitHub CLI and GitHub Actions outputs. */
+function runAction() {
+	const tag = input("release-tag");
+	if (!tag) throw new Error("release-tag is required");
+	const repository = process$1.env.GITHUB_REPOSITORY;
+	if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error("Invalid GitHub repository");
+	const release = findReleaseByTag(execFileSync("gh", [
+		"api",
+		"--paginate",
+		"--slurp",
+		"repos/" + repository + "/releases?per_page=100"
+	], { encoding: "utf8" }), tag);
+	if (!release) {
+		if (input("required") === "true") throw new Error("No GitHub Release for tag: " + tag);
+		console.log("No release exists for tag " + tag + "; skipping marker validation.");
+		return;
+	}
+	const marker = validateReleaseMarker(release.body || "", {
+		tag,
+		package: input("package-name"),
+		version: input("version"),
+		target: input("target")
+	});
+	console.log("Release " + tag + " metadata format: " + marker.format);
+	if (process$1.env.GITHUB_OUTPUT) appendFileSync(process$1.env.GITHUB_OUTPUT, "format=" + marker.format + "\n");
+}
+// ../workspace-tools/dist/verify-workflow-runs/select-run.js
+function selectRun(runs, { path, sha, branch, event }) {
+	return runs.filter((run) => run.path === path && run.head_sha === sha && run.head_branch === branch && run.event === event).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.run_attempt - b.run_attempt || a.id - b.id).at(-1);
+}
+function validateRun(run, path) {
+	if (!run) throw new Error(`No matching run for ${path}`);
+	if (run.status !== "completed" || run.conclusion !== "success") throw new Error(`Latest run for ${path} is ${run.status}/${run.conclusion ?? "pending"}`);
+	return run;
+}
+// ../workspace-tools/dist/verify-workflow-runs/verify-workflow-runs.js
+/** GitHub API and runner output adapter for workflow verification. */
+var REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+var SHA_PATTERN = /^[0-9a-f]{40}$/i;
+var WORKFLOW_PATH_PATTERN = /^\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/;
+var PAGE_SIZE = 100;
+async function verify({ workflows, repository, token, sha, branch, event, apiRoot, request = fetch }) {
+	if (!REPOSITORY_PATTERN.test(repository)) throw new Error("Invalid repository");
+	if (!SHA_PATTERN.test(sha)) throw new Error("Invalid exact commit SHA");
+	if (!branch) throw new Error("Branch is required");
+	if (!workflows.length || !workflows.every((w) => WORKFLOW_PATH_PATTERN.test(w))) throw new Error("Required workflow paths must be .github/workflows/*.yml or *.yaml");
+	const headers = {
+		Authorization: `Bearer ${token}`,
+		Accept: "application/vnd.github+json",
+		"X-GitHub-Api-Version": "2022-11-28"
+	};
+	const output = [];
+	for (const path of workflows) {
+		const runs = [];
+		for (let page = 1;; page++) {
+			const url = new URL(`${apiRoot}/repos/${repository}/actions/workflows/${basename(path)}/runs`);
+			url.search = new URLSearchParams({
+				event,
+				head_sha: sha,
+				per_page: String(PAGE_SIZE),
+				page: String(page)
+			}).toString();
+			const response = await request(url, { headers });
+			if (!response.ok) throw new Error(`GitHub API returned ${response.status} for ${path}`);
+			const { workflow_runs = [] } = await response.json();
+			runs.push(...workflow_runs);
+			if (workflow_runs.length < PAGE_SIZE) break;
+		}
+		const run = validateRun(selectRun(runs, {
+			path,
+			sha,
+			branch,
+			event
+		}), path);
+		output.push({
+			path,
+			id: run.id,
+			url: run.html_url,
+			conclusion: run.conclusion,
+			head_sha: run.head_sha,
+			attempt: run.run_attempt
+		});
+	}
+	return output;
+}
+async function runVerifyWorkflowRunsAction() {
+	try {
+		const env = process.env;
+		const results = await verify({
+			workflows: (env.VERIFY_WORKFLOWS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+			repository: (env.GITHUB_REPOSITORY ?? "").trim(),
+			token: (env.GH_TOKEN ?? "").trim(),
+			sha: (env.VERIFY_SHA ?? "").trim(),
+			branch: (env.VERIFY_BRANCH ?? "").trim(),
+			event: (env.VERIFY_EVENT ?? "").trim() || "pull_request",
+			apiRoot: env.GITHUB_API_URL || "https://api.github.com"
+		});
+		if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `result-json=${JSON.stringify(results)}\n`);
+		if (env.GITHUB_STEP_SUMMARY) {
+			const lines = results.map((r) => `- [${r.path}](${r.url}): **${r.conclusion}** on \`${r.head_sha}\`\n`);
+			appendFileSync(env.GITHUB_STEP_SUMMARY, `## Required workflow verification\n\n${lines.join("")}`);
+		}
+	} catch (error) {
+		console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+		process.exitCode = 1;
+	}
+}
+// ../workspace-tools/dist/workflow-dispatch/dispatch-rules.js
+function normalizeInputs(json, shaInput, sha) {
+	const values = JSON.parse(json || "{}");
+	if (!values || Array.isArray(values) || typeof values !== "object") throw new Error("Workflow inputs must be a JSON object");
+	const normalized = {};
+	for (const [key, value] of Object.entries(values)) {
+		if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") throw new Error(`Input ${key} must be a string, number or boolean`);
+		normalized[key] = String(value);
+	}
+	if (shaInput) {
+		if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(shaInput)) throw new Error("Invalid SHA input name");
+		normalized[shaInput] = sha;
+	}
+	return normalized;
+}
+/** Parse workflow-specific workflow_dispatch inputs, keyed by workflow filename. */
+function normalizeWorkflowInputs(json, shaInput, sha) {
+	const value = JSON.parse(json || "{}");
+	if (value === null || Array.isArray(value) || typeof value !== "object") throw new Error("workflow_inputs must be a JSON object keyed by workflow filename");
+	const inputs = {};
+	for (const [name, config] of Object.entries(value)) {
+		if (!/^[\w.-]+\.ya?ml$/.test(name)) throw new Error("Invalid workflow_inputs filename: " + name);
+		inputs[name] = normalizeInputs(JSON.stringify(config), shaInput, sha);
+	}
+	return inputs;
+}
+function assertRun(run, { id, sha, branch, workflow }) {
+	if (run.id !== id || run.event !== "workflow_dispatch" || run.path !== `.github/workflows/${workflow}` || run.head_sha !== sha || run.head_branch !== branch) throw new Error("Dispatched run ID, workflow, branch or SHA does not match");
+	return run;
+}
+function parseRequiredWorkflows(required_workflows) {
+	const names = required_workflows.split(",").map((name) => name.trim()).filter(Boolean);
+	if (!names.length || names.some((name) => !/^[\w.-]+\.ya?ml$/.test(name))) throw new Error("Provide one or more valid workflow filenames");
+	if (new Set(names).size !== names.length) throw new Error("Duplicate workflow filenames are not allowed");
+	return names;
+}
+// ../workspace-tools/dist/workflow-dispatch/workflow-dispatch.js
+var env = (name) => process.env[name] ?? "";
+var apiRoot = "https://api.github.com";
+var sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function dispatchAndWait({ repository, workflow, branch, sha, token, inputs = {}, timeoutSeconds = 300, pollSeconds = 15, request = fetch, pause = sleep, root = env("GITHUB_API_URL") || apiRoot }) {
+	if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error("Invalid repository");
+	if (!/^[\w.-]+\.ya?ml$/.test(workflow)) throw new Error("Invalid workflow filename");
+	if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("Invalid healed SHA");
+	if (!branch) throw new Error("Missing branch");
+	if (!(timeoutSeconds > 0 && pollSeconds > 0)) throw new Error("Polling values must be positive");
+	const headers = {
+		Authorization: `Bearer ${token}`,
+		Accept: "application/vnd.github+json",
+		"X-GitHub-Api-Version": "2022-11-28",
+		"Content-Type": "application/json"
+	};
+	const base = `${root}/repos/${repository}`;
+	const dispatched = await request(`${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`, {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			ref: branch,
+			inputs,
+			return_run_details: true
+		})
+	});
+	if (!dispatched.ok) throw new Error(`Workflow dispatch failed: HTTP ${dispatched.status}`);
+	let details;
+	try {
+		details = await dispatched.json();
+	} catch {
+		throw new Error("Dispatch API did not return run details");
+	}
+	const id = Number(details.workflow_run_id);
+	if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Dispatch did not return workflow_run_id; cannot safely correlate run");
+	const deadline = Date.now() + timeoutSeconds * 1e3;
+	let failures = 0;
+	while (true) {
+		let run;
+		try {
+			const response = await request(`${base}/actions/runs/${id}`, { headers });
+			if (!response.ok) throw new Error(`Run lookup HTTP ${response.status}`);
+			failures = 0;
+			run = await response.json();
+		} catch (error) {
+			if (++failures >= 3) throw error;
+		}
+		if (run) assertRun(run, {
+			id,
+			sha,
+			branch,
+			workflow
+		});
+		if (run?.status === "completed") {
+			if (run.conclusion !== "success") throw new Error(`Required workflow ${id} concluded ${run.conclusion}`);
+			return {
+				id,
+				url: run.html_url || details.html_url || "",
+				conclusion: run.conclusion
+			};
+		}
+		if (Date.now() >= deadline) throw new Error(`Required workflow ${id} timed out after ${timeoutSeconds}s`);
+		await pause(Math.min(pollSeconds * 1e3, Math.max(0, deadline - Date.now())));
+	}
+}
+async function dispatchRequiredWorkflows(options) {
+	const names = parseRequiredWorkflows(options.required_workflows);
+	const results = [];
+	for (const workflow of names) {
+		const result = await dispatchAndWait({
+			...options,
+			workflow,
+			inputs: options.workflow_inputs?.[workflow] ?? options.inputs ?? {}
+		});
+		results.push({
+			workflow,
+			...result
+		});
+	}
+	return results;
+}
+async function runWorkflowDispatchAction() {
+	try {
+		const results = await dispatchRequiredWorkflows({
+			repository: env("GITHUB_REPOSITORY"),
+			required_workflows: env("REQUIRED_WORKFLOWS"),
+			branch: env("DISPATCH_BRANCH"),
+			sha: env("DISPATCH_SHA"),
+			token: env("GH_TOKEN"),
+			workflow_inputs: normalizeWorkflowInputs(env("WORKFLOW_INPUTS"), env("DISPATCH_SHA_INPUT"), env("DISPATCH_SHA")),
+			timeoutSeconds: Number(env("DISPATCH_TIMEOUT") || 300),
+			pollSeconds: Number(env("DISPATCH_POLL_INTERVAL") || 15)
+		});
+		if (env("GITHUB_OUTPUT")) appendFileSync(env("GITHUB_OUTPUT"), `workflow-results=${JSON.stringify(results)}\n`);
+		if (env("GITHUB_STEP_SUMMARY")) appendFileSync(env("GITHUB_STEP_SUMMARY"), "## Required workflow runs\n\n" + results.map((r) => `- [${r.workflow}](${r.url}): **${r.conclusion}**\n`).join(""));
+	} catch (error) {
+		console.error(`::error::${error instanceof Error ? error.message : String(error)}`);
+		process.exitCode = 1;
+	}
+}
+// ../workspace-tools/dist/workspace/resolve-workspaces/workspace-rules.js
+/** Pure workspace matching and publish dependency ordering. */
+function batchesFor(packages) {
+	const graph = new Map(packages.map((p) => [p.name, p.dependencies.filter((d) => d.publishDependency).map((d) => d.name)]));
+	const levels = dependencyLevels(graph, (name) => "Workspace publish dependency cycle: " + name);
+	const waves = [];
+	for (const [name, level] of levels) (waves[level] ??= []).push(name);
+	return waves.map((wave) => wave.sort());
+}
+// ../workspace-tools/dist/workspace/resolve-workspaces/resolve-manifests.js
+var fields = [
+	"dependencies",
+	"optionalDependencies",
+	"peerDependencies"
+];
+function resolveWorkspaceManifests(all, packageSelector, range) {
+	if (![
+		"caret",
+		"exact",
+		"tilde"
+	].includes(range)) throw new Error("Invalid range: " + range);
+	const byName = /* @__PURE__ */ new Map();
+	for (const item of all) {
+		if (!item.pkg.name || !item.pkg.version) throw new Error("Missing name or version: " + item.directory);
+		if (byName.has(item.pkg.name)) throw new Error("Duplicate workspace name: " + item.pkg.name);
+		byName.set(item.pkg.name, item);
+	}
+	const chosen = packageSelector === "all" ? all : all.filter((item) => item.pkg.name === packageSelector || item.directory === packageSelector.replace(/\/$/, ""));
+	if (!chosen.length) throw new Error("Unknown workspace selector: " + packageSelector);
+	const selected = dependencyClosure(chosen.map((item) => item.pkg.name), (name) => {
+		const item = byName.get(name);
+		if (!item) return void 0;
+		return [...Object.keys(item.pkg.dependencies ?? {}), ...Object.keys(item.pkg.optionalDependencies ?? {})];
+	});
+	const result = [];
+	for (const item of all.filter((x) => selected.has(x.pkg.name))) {
+		const next = structuredClone(item.pkg);
+		const dependencies = [], changes = [];
+		for (const field of fields) for (const [name, spec] of Object.entries(next[field] ?? {})) {
+			const local = byName.get(name);
+			if (!local) continue;
+			const version = local.pkg.version;
+			const resolved = range === "exact" ? version : (range === "caret" ? "^" : "~") + version;
+			if (spec === "*" || spec === "x" || spec === "X") {
+				(next[field] ??= {})[name] = resolved;
+				changes.push({
+					field,
+					name,
+					from: spec,
+					to: resolved
+				});
+			}
+			dependencies.push({
+				name,
+				field,
+				original: spec,
+				resolved: next[field]?.[name] ?? spec,
+				version,
+				publishDependency: field !== "peerDependencies" && selected.has(name)
+			});
+		}
+		result.push({
+			name: item.pkg.name,
+			version: item.pkg.version,
+			directory: item.directory,
+			private: item.pkg.private === true,
+			publishable: item.pkg.private !== true,
+			dependencies,
+			changes,
+			manifest: next,
+			absolute: item.absolute
+		});
+	}
+	const graph = result.filter((p) => p.publishable);
+	const graphNames = new Set(graph.map((p) => p.name));
+	for (const item of graph) for (const dep of item.dependencies) if (dep.publishDependency && !graphNames.has(dep.name)) throw new Error(item.name + " depends on private/unselected package " + dep.name);
+	return {
+		result,
+		graph,
+		batches: batchesFor(graph)
+	};
+}
+// ../workspace-tools/dist/workspace/resolve-workspaces/resolve-workspaces.js
+var read = async (file) => JSON.parse(await readFile(file, "utf8"));
+var slash = (value) => value.split(path.sep).join("/");
+async function resolveWorkspaces({ cwd = process.cwd(), packageSelector = "all", range = "caret", write = false, output = "resolve-workspaces.json" } = {}) {
+	if (![
+		"caret",
+		"exact",
+		"tilde"
+	].includes(range)) throw new Error("Invalid range: " + range);
+	const root = path.resolve(cwd);
+	const patterns = declaredWorkspacePatterns(root);
+	if (!patterns) throw new Error("No npm workspaces declared");
+	const { result, graph, batches } = resolveWorkspaceManifests(await Promise.all(workspaceManifestFiles(root, patterns).map(async (file) => ({
+		directory: slash(path.relative(root, path.dirname(file))),
+		absolute: path.dirname(file),
+		pkg: await read(file)
+	}))), packageSelector, range);
+	if (write) {
+		for (const item of result) if (item.changes.length) await writeFile(path.join(item.absolute, "package.json"), JSON.stringify(item.manifest, null, 2) + "\n");
+	}
+	const report = {
+		valid: true,
+		selector: packageSelector,
+		range,
+		modified: write,
+		summary: {
+			workspaces: result.length,
+			publishable: graph.length,
+			dependenciesResolved: result.reduce((n, p) => n + p.changes.length, 0),
+			batches: batches.length
+		},
+		packages: result.map(({ name, version, directory, private: isPrivate, publishable, dependencies, changes }) => ({
+			name,
+			version,
+			directory,
+			private: isPrivate,
+			publishable,
+			dependencies,
+			changes
+		})),
+		publish: {
+			order: batches.flat(),
+			batches: batches.map((packages, level) => ({
+				level,
+				packages
+			}))
+		}
+	};
+	if (output) {
+		const destination = path.resolve(root, output);
+		await mkdir(path.dirname(destination), { recursive: true });
+		await writeFile(destination, JSON.stringify(report, null, 2) + "\n");
+	}
+	return report;
+}
+// ../workspace-tools/dist/validate-schema/validate-schema-command.js
+/** Create a command for explicitly validating a JSON or YAML document. */
+var createValidateSchemaCommand = () => {
+	return new Command("validate-schema").description("Validate a JSON or YAML file against a JSON schema").requiredOption("--schema <path>", "JSON schema file").requiredOption("--file <path>", "JSON or YAML document to validate").action((options) => {
+		try {
+			const result = validateSchema(JSON.parse(readFileSync$1(options.schema, "utf8")), (0, import_dist.parse)(readFileSync$1(options.file, "utf8"), { merge: true }), options.file);
+			console.log(JSON.stringify({
+				...result,
+				file: options.file,
+				schema: options.schema
+			}));
+			if (!result.valid) process.exitCode = 1;
+		} catch (error) {
+			console.log(JSON.stringify({
+				valid: false,
+				file: options.file,
+				schema: options.schema,
+				error: error instanceof Error ? error.message : String(error),
+				errors: []
+			}));
+			process.exitCode = 1;
+		}
+	});
+};
+// ../workspace-tools/dist/setup-workspace-tools/workspace-source-command.js
+/** Executable workspace source CLI entrypoint. */
+/** Create the workspace-tools source Commander command. */
+function createWorkspaceSourceCommand() {
+	return new Command("workspace-source").description("Parse a workspace-tools source selection").requiredOption("--source <source>").action(({ source }) => console.log(JSON.stringify(parseWorkspaceToolsSource(source))));
+}
+// ../workspace-tools/dist/release-draft-sync/release-validate-command.js
+/** Executable release metadata validation CLI entrypoint. */
+/** Create the release metadata validation Commander command. */
+function createReleaseValidateCommand() {
+	return new Command("release-validate").description("Validate release identity in a Markdown file").requiredOption("--file <file>").option("--tag <tag>").option("--package <name>").option("--version <version>").option("--target <directory>").action((opts) => {
+		const marker = validateReleaseMarker(readFileSync$1(opts.file, "utf8"), {
+			tag: opts.tag,
+			package: opts.package,
+			version: opts.version,
+			target: opts.target
+		});
+		if (marker.format === "none") throw new Error("Release identity marker not found");
+		console.log(JSON.stringify(marker));
+	});
+}
+// ../workspace-tools/dist/copy-workflows/copy-workflows-command.js
+/** Create the copy-workflow Commander command. */
+function createCopyWorkflowCommand() {
+	return new Command("copy-workflow").option("--config <path>", "copier config file", ".github/copy-files-config.yml").option("--schema <path>", "JSON schema for the config").option("--repository <name>", "destination repository (must be allowlisted; empty or all selects all during planning)").option("--plan", "emit the job matrix instead of generating files").option("--output <path>", "output directory for generated files").option("--existing-files <path>", "JSON array of existing destination filenames").option("--source-root <path>", "source repository root", ".").option("--workflow <name>", "workflow name or all", "").action(copyWorkflow);
+}
+// ../workspace-tools/dist/copy-workflows/sync-copy-workflow-choices-command.js
+function createSyncCopyWorkflowChoicesCommand() {
+	return new Command("copy-workflow-choices").requiredOption("--config <path>", "YAML config file with a `source` section").requiredOption("--source-directory <path>", "directory containing canonical workflow files").requiredOption("--workflow <path>", "workflow file whose choices are synced").option("--check", "verify choices are current without writing").action(syncCopyWorkflowChoices);
+}
+// ../workspace-tools/dist/sync/sync-workflow-choices-command.js
+/** Create the sync-workflow-choices Commander command. */
+function createSyncWorkflowChoicesCommand() {
+	return new Command("sync-workflow-choices").requiredOption("--source <path>", "YAML or JSON file containing the values").requiredOption("--values-path <path>", "dot-separated path to the array in the source").option("--value-field <name>", "field to read from each object in the array").option("--prepend <value>", "extra option to place first (e.g. all)").requiredOption("--input <name>", "workflow_dispatch input to update").requiredOption("--default <value>", "default choice (must be an available option)").requiredOption("--workflow <path>", "workflow file to update").option("--check", "verify choices are current without writing").action(syncWorkflowChoices);
+}
+// ../workspace-tools/dist/sync/sync-release-choices-command.js
+/** Create the sync-release-choices Commander command. */
+function createSyncReleaseChoicesCommand() {
+	return new Command("sync-release-choices").description("Sync workflow_dispatch package choices in workflow files").addOption(new Option("--workflow-file <path>", "workflow file to update").env("WORKFLOW_FILE").default(DEFAULT_WORKFLOW)).addOption(new Option("--workflow-files <json>", "JSON array of workflow files").env("WORKFLOW_FILES").argParser(parseFileList).default([])).addOption(new Option("--release-packages <json>", "release packages JSON").env("RELEASE_PACKAGES_JSON").argParser(parseIncluded).default([])).addOption(new Option("--publish-packages <json>", "publish packages JSON").env("PUBLISH_PACKAGES_JSON").argParser(parseIncluded).default([])).action(syncReleaseChoices);
+}
 // ../workspace-tools/dist/sync/sync-release-summary-command.js
 /** Create the release package synchronization summary command. */
 function createSyncReleaseSummaryCommand() {
@@ -10866,6 +13009,22 @@ function createRootCliCommand() {
 	program.addCommand(createSyncWorkflowChoicesCommand());
 	program.addCommand(createSyncReleaseChoicesCommand());
 	program.addCommand(createSyncReleaseSummaryCommand());
+	program.command("check-dist").action(() => runSelection());
+	program.command("copy-files-to-another-repository").action(() => runCopyAction());
+	program.command("release-draft-sync").action(() => runAction$1());
+	program.command("validate-release-identity").action(() => runAction());
+	program.command("verify-workflow-runs").action(() => runVerifyWorkflowRunsAction());
+	program.command("workflow-dispatch").action(() => runWorkflowDispatchAction());
+	program.command("resolve-workspaces").option("--cwd <path>").option("--package <selector>", "Workspace selector", "all").option("--range <range>", "Dependency range", "caret").option("--output <file>", "Report file", "resolve-workspaces.json").option("--write", "Update manifests").action(async (options) => {
+		const report = await resolveWorkspaces({
+			cwd: options.cwd,
+			packageSelector: options.package,
+			range: options.range,
+			output: options.output,
+			write: options.write
+		});
+		console.log(JSON.stringify(report, null, 2));
+	});
 	return program;
 }
 await createRootCliCommand().parseAsync();

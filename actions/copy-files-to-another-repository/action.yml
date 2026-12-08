@@ -66,4 +66,4 @@ runs:
         COPY_BRANCH: ${{ inputs.destination-branch }}
         COPY_DRY_RUN: ${{ inputs.dry-run }}
         COPY_MESSAGE: ${{ inputs.commit-message }}
-      run: node "$GITHUB_ACTION_PATH/index.mjs"
+      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" copy-files-to-another-repository
