@@ -64,21 +64,6 @@ export default defineConfig({
           rename: { stripBase: true },
         },
         {
-          src: "build-input/schemas/check-dist-config.schema.json",
-          dest: "check-dist",
-          rename: { stripBase: true },
-        },
-        {
-          src: "build-input/schemas/copy-config.schema.json",
-          dest: "copy-files-to-another-repository",
-          rename: { stripBase: true, name: "config.schema.json" },
-        },
-        {
-          src: "build-input/schemas/copy-config.schema.json",
-          dest: "cli",
-          rename: { stripBase: true, name: "copy-files-config.schema.json" },
-        },
-        {
           src: "actions/**/*",
           dest: ".",
           rename: { stripBase: 1 },
