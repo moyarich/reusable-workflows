@@ -77,13 +77,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Bootstrap check-dist action from source
+        id: bootstrap
         shell: bash
         run: |
           set -euo pipefail
           npm install --no-package-lock --no-audit --no-fund
           npm run build:actions
           test -f actions/check-dist/action.yml
-          test -f actions/check-dist/index.mjs
+          test -f actions/cli/index.mjs
+          node actions/cli/index.mjs check-dist --help
 
       - name: Select and validate distribution packages
         id: select
@@ -93,6 +95,27 @@ jobs:
           dist-path: ${{ inputs.dist-path }}
           config-path: ${{ inputs.config-path }}
           build-command: ${{ inputs.build-command }}
+
+      - name: Distribution selection summary
+        if: ${{ always() && (steps.select.outcome != 'success' || steps.select.outputs.has-packages != 'true') }}
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BOOTSTRAP: ${{ steps.bootstrap.outcome }}
+          SELECTION: ${{ steps.select.outcome }}
+        run: |
+          {
+            echo "## Distribution verification"
+            printf '\nPackage: %s\n\n' "$PACKAGE"
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Bootstrap | $BOOTSTRAP |"
+            echo "| Package selection | $SELECTION |"
+            if [[ "$SELECTION" == "success" ]]; then
+              echo "| Distribution | No packages selected |"
+            else
+              echo "| Distribution | Not checked — see failed step logs |"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   check-dist:
     name: "dist: ${{ matrix.name }}"
@@ -176,6 +199,7 @@ jobs:
         run: bash -euo pipefail -c "$INSTALL_COMMAND"
 
       - name: Rebuild distribution
+        id: rebuild
         env:
           BUILD_COMMAND: ${{ matrix.buildCommand }}
           DIST_PATH: ${{ steps.resolve.outputs.dist-path }}
@@ -198,10 +222,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "$DIST_PATH" || "$DIST_PATH" == /* || "$DIST_PATH" == *..* || ! -d "$DIST_PATH" ]]; then
-            echo "::error::dist-path must be an existing safe relative directory"
+          if [[ -z "$DIST_PATH" || "$DIST_PATH" == /* || "$DIST_PATH" == *..* ]]; then
+            echo "::error::Invalid distribution path: $DIST_PATH"
             exit 1
           fi
+          if [[ ! -d "$DIST_PATH" ]] || [[ -z "$(find "$DIST_PATH" -type f -print -quit)" ]]; then
+            echo "distribution-state=missing" >> "$GITHUB_OUTPUT"
+            echo "::error title=Missing distribution::No rebuilt files found in $DIST_PATH"
+            exit 1
+          fi
+          echo "distribution-state=present" >> "$GITHUB_OUTPUT"
           if [[ "$COMMIT_DIST" != "true" ]]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "CI-only distribution: build output exists; Git comparison skipped."
@@ -294,6 +324,8 @@ jobs:
           COMMIT_DIST: ${{ matrix.commitDist }}
           SHA: ${{ steps.head.outputs.sha }}
           RESOLVED_PATH: ${{ steps.resolve.outputs.dist-path }}
+          REBUILD: ${{ steps.rebuild.outcome }}
+          DIST_STATE: ${{ steps.compare.outputs.distribution-state || 'not checked' }}
         run: |
           {
             echo "## Distribution verification"
@@ -301,6 +333,8 @@ jobs:
             echo "| Check | Result |"
             echo "| --- | --- |"
             echo "| Distribution path | $RESOLVED_PATH |"
+            echo "| Build | $REBUILD |"
+            echo "| Rebuilt files | $DIST_STATE |"
             echo "| Repair mode | $REPAIR |"
             echo "| Commit distribution | $COMMIT_DIST |"
             echo "| Distribution changed | $CHANGED |"
