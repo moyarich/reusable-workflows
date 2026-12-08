@@ -12,10 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const action = fileURLToPath(
-  new URL(
-    "../../../../../actions/cli/index.mjs",
-    import.meta.url,
-  ),
+  new URL("../../../../../actions/cli/index.mjs", import.meta.url),
 );
 const scenario = process.argv[2];
 const scenarios = [
