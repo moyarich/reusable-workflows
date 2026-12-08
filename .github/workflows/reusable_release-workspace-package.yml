@@ -600,19 +600,37 @@ jobs:
           EXTRACT_DIR="$RUNNER_TEMP/npm-release-package"
 
           RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-          if jq -e '(.draft != true) or (.body // "" | contains("<!-- release-publication:v1 "))' <<< "$RELEASE" >/dev/null; then
+          # Draft releases can have a GitHub-generated untagged-* tag_name.
+          MATCH="$(jq -c '[.]' <<< "$RELEASE" | node .github/release/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
+          if [ -z "$MATCH" ] || [ "$(jq -r '.id' <<< "$MATCH")" != "$RELEASE_ID" ]; then
+            echo "::error::Canonical release identity changed before asset upload."
+            exit 1
+          fi
+          if jq -e '(.draft != true) or (.immutable == true) or (.body // "" | contains("<!-- release-publication:v1 "))' <<< "$RELEASE" >/dev/null; then
             echo "Completed release assets left unchanged."
             exit 0
           fi
+          UPLOAD_URL="$(jq -er '.upload_url | split("{")[0]' <<< "$RELEASE")"
+          if [ "$UPLOAD_URL" != "https://uploads.github.com/repos/$GH_REPO/releases/$RELEASE_ID/assets" ]; then
+            echo "::error::Unexpected canonical release asset upload URL."
+            exit 1
+          fi
+          upload_asset() {
+            local file="$1" content_type="$2" name encoded
+            name="$(basename "$file")"
+            encoded="$(jq -nr --arg name "$name" '$name | @uri')"
+            gh api --method POST -H "Content-Type: $content_type" --input "$file" "$UPLOAD_URL?name=$encoded" |
+              jq -e --arg name "$name" '.name == $name and .state == "uploaded"' >/dev/null
+          }
           if ! jq -e --arg name "$(basename "$TARBALL")" 'any(.assets[]; .name == $name)' <<< "$RELEASE" >/dev/null; then
-            gh release upload "$RELEASE_TAG" "$TARBALL" --repo "$GH_REPO"
+            upload_asset "$TARBALL" application/gzip
           fi
           if ! jq -e --arg name "$ZIP_NAME" 'any(.assets[]; .name == $name)' <<< "$RELEASE" >/dev/null; then
             rm -rf "$EXTRACT_DIR"
             mkdir -p "$EXTRACT_DIR"
             tar -xzf "$TARBALL" -C "$EXTRACT_DIR"
             (cd "$EXTRACT_DIR/package" && zip -qr "$ZIP_PATH" .)
-            gh release upload "$RELEASE_TAG" "$ZIP_PATH" --repo "$GH_REPO"
+            upload_asset "$ZIP_PATH" application/zip
           fi
 
           {
