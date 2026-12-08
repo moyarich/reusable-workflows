@@ -101,7 +101,6 @@ export function assembleActions(root) {
       .sort();
     if (!contributors.length) throw Error("No action artifact contributors");
     for (const dir of contributors) collect(join(dir, "dist/actions"), next);
-    collect(join(root, "packages/workspace-tools/dist/actions"), next);
     collect(
       join(root, "packages/workspace-tools/dist/schemas"),
       join(next, "schemas"),
@@ -120,9 +119,7 @@ export function assembleActions(root) {
       "release/release-package-selection.mjs",
       "release/recover-vsix.mjs",
       "check-dist/action.yml",
-      "check-dist/index.mjs",
       "resolve-workspaces/action.yml",
-      "resolve-workspaces/index.mjs",
       "schemas/check-dist-config.schema.json",
       "schemas/copy-config.schema.json",
     ]) {

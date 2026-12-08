@@ -1,6 +1,15 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import {
+  runCheckDistAction,
+  runCopyAction,
+  runReleaseDraftSyncAction,
+  runValidateReleaseIdentityAction,
+  runVerifyWorkflowRunsAction,
+  runWorkflowDispatchAction,
+} from "../index.js";
+import { resolveWorkspaces } from "../workspace/resolve-workspaces/index.js";
 import { createValidateSchemaCommand } from "../validate-schema/validate-schema-command.js";
 
 import { createWorkspaceSourceCommand } from "../setup-workspace-tools/workspace-source-command.js";
@@ -30,6 +39,39 @@ export function createRootCliCommand(): Command {
   program.addCommand(createSyncWorkflowChoicesCommand());
   program.addCommand(createSyncReleaseChoicesCommand());
   program.addCommand(createSyncReleaseSummaryCommand());
+  program.command("check-dist").action(() => runCheckDistAction());
+  program
+    .command("copy-files-to-another-repository")
+    .action(() => runCopyAction());
+  program
+    .command("release-draft-sync")
+    .action(() => runReleaseDraftSyncAction());
+  program
+    .command("validate-release-identity")
+    .action(() => runValidateReleaseIdentityAction());
+  program
+    .command("verify-workflow-runs")
+    .action(() => runVerifyWorkflowRunsAction());
+  program
+    .command("workflow-dispatch")
+    .action(() => runWorkflowDispatchAction());
+  program
+    .command("resolve-workspaces")
+    .option("--cwd <path>")
+    .option("--package <selector>", "Workspace selector", "all")
+    .option("--range <range>", "Dependency range", "caret")
+    .option("--output <file>", "Report file", "resolve-workspaces.json")
+    .option("--write", "Update manifests")
+    .action(async (options) => {
+      const report = await resolveWorkspaces({
+        cwd: options.cwd,
+        packageSelector: options.package,
+        range: options.range,
+        output: options.output,
+        write: options.write,
+      });
+      console.log(JSON.stringify(report, null, 2));
+    });
   return program;
 }
 

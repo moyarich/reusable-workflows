@@ -35,4 +35,4 @@ runs:
         DIST_PATH_OVERRIDE: ${{ inputs.dist-path }}
         BUILD_COMMAND_OVERRIDE: ${{ inputs.build-command }}
         CONFIG_FILE: ${{ inputs.config-path }}
-      run: node "$GITHUB_ACTION_PATH/index.mjs"
+      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" check-dist
