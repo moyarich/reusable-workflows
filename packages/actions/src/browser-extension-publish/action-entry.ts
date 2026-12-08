@@ -20,7 +20,9 @@ const { values } = parseArgs({
     "extension-id": { type: "string" },
   },
 });
-function required(name: "build-directory" | "archive" | "publisher-id" | "extension-id"): string {
+function required(
+  name: "build-directory" | "archive" | "publisher-id" | "extension-id",
+): string {
   const value = values[name];
   if (value === undefined) throw new Error(`${name} is required`);
   return value;
@@ -31,14 +33,20 @@ switch (operation) {
     const registry = values.registry;
     if (registry !== "chrome" && registry !== "firefox" && registry !== "all")
       throw new Error("registry must be chrome, firefox, or all");
-    const result = validate(required("build-directory"), registry, values["firefox-addon-id"]);
+    const result = validate(
+      required("build-directory"),
+      registry,
+      values["firefox-addon-id"],
+    );
     if (process.env.GITHUB_OUTPUT)
       appendFileSync(process.env.GITHUB_OUTPUT, `version=${result.version}\n`);
     console.log(JSON.stringify({ name: result.name, version: result.version }));
     break;
   }
   case "package":
-    console.log(`Packaged ${packageExtension(required("build-directory"), values.output)}`);
+    console.log(
+      `Packaged ${packageExtension(required("build-directory"), values.output)}`,
+    );
     break;
   case "publish-chrome":
     await chromePublish(resolve(required("archive")), {
@@ -48,7 +56,10 @@ switch (operation) {
     console.log("Chrome Web Store publication submitted");
     break;
   case "publish-firefox":
-    await firefoxPublish(required("build-directory"), values["output-directory"]);
+    await firefoxPublish(
+      required("build-directory"),
+      values["output-directory"],
+    );
     console.log("Firefox Add-ons submission completed");
     break;
   default:

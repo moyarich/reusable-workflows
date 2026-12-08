@@ -32,9 +32,7 @@ export function parseWorkspaceToolsSource(
       value !== "latest" &&
       !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.test(value)
     )
-      throw new Error(
-        "Expected npm latest or an explicit npm version",
-      );
+      throw new Error("Expected npm latest or an explicit npm version");
     return { mode: "registry", value, source };
   }
   const match = /^checkout:upstream;(branch|tag|sha):(.+)$/.exec(source);
