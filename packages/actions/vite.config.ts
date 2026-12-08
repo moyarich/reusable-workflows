@@ -37,11 +37,6 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         {
-          src: "build-input/schemas/*.json",
-          dest: "schemas",
-          rename: { stripBase: true },
-        },
-        {
           src: "actions/**/*",
           dest: ".",
           rename: { stripBase: 1 },
