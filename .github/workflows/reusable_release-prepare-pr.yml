@@ -53,6 +53,9 @@ on:
     secrets:
       workflow-token:
         required: false
+      package-owner-token:
+        description: Optional owner credential with read access to all npm packages for first-release verification.
+        required: false
     outputs:
       pr-number:
         value: ${{ jobs.prepare.outputs.pr-number }}
@@ -105,7 +108,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_PACKAGE_TOKEN: ${{ github.token }}
+          GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
+          GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
           SELECTOR: ${{ inputs.package }}
           MODE: ${{ inputs.version-mode }}
@@ -187,7 +191,8 @@ jobs:
         id: pr
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
-          GH_PACKAGE_TOKEN: ${{ github.token }}
+          GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
+          GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
           BASE: ${{ inputs.target-branch }}
           CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
