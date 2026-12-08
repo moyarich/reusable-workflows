@@ -1,3 +1,3 @@
-import { runResolveWorkspacesAction } from "@moyarich/workspace-tools/workspace/resolve-workspaces/index";
+import { runResolveWorkspacesAction } from "@moyarich/workspace-tools";
 
 await runResolveWorkspacesAction();

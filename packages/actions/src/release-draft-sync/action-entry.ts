@@ -1,8 +1,8 @@
 /** Executable entrypoint for the release draft sync action. */
-import { runAction } from "@moyarich/workspace-tools/release-draft-sync/index";
+import { runReleaseDraftSyncAction } from "@moyarich/workspace-tools";
 
 try {
-  runAction();
+  runReleaseDraftSyncAction();
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`release-draft-sync: ${message}\n`);

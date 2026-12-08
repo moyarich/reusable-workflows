@@ -78,6 +78,22 @@
     ".": {
       "import": "./dist/index.js"
     },
+    "./cli": "./dist/bin/cli-entries.js",
+    "./release/bulk-publish-plan": "./dist/publish/bulk-publish-plan-cli.js",
+    "./release/check-npm-publication": "./dist/release-publication/npm-publication-check-cli.js",
+    "./release/draft-release-version": "./dist/release-identity/draft-release-version-cli.js",
+    "./release/extension-registry-policy": "./dist/release-publication/extension-registry-policy-cli.js",
+    "./release/finalize-staged-releases": "./dist/release-finalize/staged-release-cli.js",
+    "./release/find-canonical-release": "./dist/release-finalize/canonical-release-cli.js",
+    "./release/publication-content": "./dist/release-publication/publication-content-cli.js",
+    "./release/publication-guards": "./dist/release-publication/publication-guards-cli.js",
+    "./release/recover-vsix": "./dist/release-publication/recover-vsix.js",
+    "./release/registry-policy": "./dist/release-finalize/registry-policy-cli.js",
+    "./release/release-artifact": "./dist/release-publication/release-artifact-cli.js",
+    "./release/release-drafter-config": "./dist/prepare-release/release-drafter-config-cli.js",
+    "./release/release-package-selection": "./dist/prepare-release/release-package-selection-cli.js",
+    "./release/release-record": "./dist/release-publication/release-record-cli.js",
+    "./release/release-target": "./dist/prepare-release/release-target-cli.js",
     "./schemas/*": "./dist/schemas/*",
     "./*": {
       "import": "./dist/*.js"

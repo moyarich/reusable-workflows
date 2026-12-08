@@ -1,3 +1,3 @@
-import { runWorkflowDispatchAction } from "@moyarich/workspace-tools/workflow-dispatch/workflow-dispatch";
+import { runWorkflowDispatchAction } from "@moyarich/workspace-tools";
 
 await runWorkflowDispatchAction();

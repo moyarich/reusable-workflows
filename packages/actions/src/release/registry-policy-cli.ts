@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-finalize/registry-policy-cli";
+export * from "@moyarich/workspace-tools/release/registry-policy";

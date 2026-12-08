@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/prepare-release/release-drafter-config-cli";
+export * from "@moyarich/workspace-tools/release/release-drafter-config";

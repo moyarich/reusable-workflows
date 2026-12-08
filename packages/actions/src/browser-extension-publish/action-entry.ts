@@ -1,10 +1,12 @@
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { chromePublish } from "@moyarich/workspace-tools/browser-extension-publish/chrome-publish";
-import { firefoxPublish } from "@moyarich/workspace-tools/browser-extension-publish/firefox-publish";
-import { validate } from "@moyarich/workspace-tools/browser-extension-publish/manifest";
-import { packageExtension } from "@moyarich/workspace-tools/browser-extension-publish/package-extension";
+import {
+  chromePublish,
+  firefoxPublish,
+  validateBrowserManifest,
+  packageExtension,
+} from "@moyarich/workspace-tools";
 
 const [operation, ...args] = process.argv.slice(2);
 const { values } = parseArgs({
@@ -33,7 +35,7 @@ switch (operation) {
     const registry = values.registry;
     if (registry !== "chrome" && registry !== "firefox" && registry !== "all")
       throw new Error("registry must be chrome, firefox, or all");
-    const result = validate(
+    const result = validateBrowserManifest(
       required("build-directory"),
       registry,
       values["firefox-addon-id"],

@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { resolveSetupOutputs } from "@moyarich/workspace-tools/setup-workspace-tools/setup-workspace-tools";
+import { resolveSetupOutputs } from "@moyarich/workspace-tools";
 
 const { values } = parseArgs({
   options: {

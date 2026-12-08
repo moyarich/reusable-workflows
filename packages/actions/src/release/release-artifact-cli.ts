@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-publication/release-artifact-cli";
+export * from "@moyarich/workspace-tools/release/release-artifact";

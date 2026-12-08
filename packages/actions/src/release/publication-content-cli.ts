@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-publication/publication-content-cli";
+export * from "@moyarich/workspace-tools/release/publication-content";

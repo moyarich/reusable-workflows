@@ -1,3 +1,3 @@
-import { runSelection } from "@moyarich/workspace-tools/check-dist/select";
+import { runCheckDistAction } from "@moyarich/workspace-tools";
 
-runSelection();
+runCheckDistAction();

@@ -1,3 +1,3 @@
-import { runVerifyWorkflowRunsAction } from "@moyarich/workspace-tools/verify-workflow-runs/index";
+import { runVerifyWorkflowRunsAction } from "@moyarich/workspace-tools";
 
 await runVerifyWorkflowRunsAction();

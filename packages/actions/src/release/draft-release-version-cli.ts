@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-identity/draft-release-version-cli";
+export * from "@moyarich/workspace-tools/release/draft-release-version";

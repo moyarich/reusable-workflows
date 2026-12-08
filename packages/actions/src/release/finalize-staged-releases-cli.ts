@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-finalize/staged-release-cli";
+export * from "@moyarich/workspace-tools/release/finalize-staged-releases";

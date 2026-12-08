@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-finalize/canonical-release-cli";
+export * from "@moyarich/workspace-tools/release/find-canonical-release";

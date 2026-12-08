@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/release-publication/publication-guards-cli";
+export * from "@moyarich/workspace-tools/release/publication-guards";

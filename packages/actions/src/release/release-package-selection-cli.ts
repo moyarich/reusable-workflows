@@ -1,1 +1,1 @@
-export * from "@moyarich/workspace-tools/prepare-release/release-package-selection-cli";
+export * from "@moyarich/workspace-tools/release/release-package-selection";

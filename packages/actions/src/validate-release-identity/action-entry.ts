@@ -1,8 +1,8 @@
 /** Executable entrypoint for release identity validation action. */
-import { runAction } from "@moyarich/workspace-tools/validate-release-identity/index";
+import { runValidateReleaseIdentityAction } from "@moyarich/workspace-tools";
 
 try {
-  runAction();
+  runValidateReleaseIdentityAction();
 } catch (error) {
   console.error(
     "::error::" + (error instanceof Error ? error.message : String(error)),
