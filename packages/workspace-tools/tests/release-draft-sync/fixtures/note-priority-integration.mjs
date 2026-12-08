@@ -12,10 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const action = fileURLToPath(
-  new URL(
-    "../../../../../actions/release-draft-sync/index.mjs",
-    import.meta.url,
-  ),
+  new URL("../../../../../actions/cli/index.mjs", import.meta.url),
 );
 const scenario = process.argv[2];
 const scenarios = [
@@ -70,20 +67,20 @@ try {
   writeFileSync(generated, rank <= 2 ? native : boilerplate);
   const run = () => {
     writeFileSync(output, "");
-    execFileSync(process.execPath, [action], {
+    execFileSync(process.execPath, [action, "release-draft-sync"], {
       cwd: root,
       env: {
         ...process.env,
-        "INPUT_EXISTING-BODY-FILE": existing,
-        "INPUT_GENERATED-BODY-FILE": generated,
-        "INPUT_OUTPUT-FILE": result,
-        "INPUT_CHANGELOG-PATH": changelog,
+        INPUT_EXISTING_BODY_FILE: existing,
+        INPUT_GENERATED_BODY_FILE: generated,
+        INPUT_OUTPUT_FILE: result,
+        INPUT_CHANGELOG_PATH: changelog,
         INPUT_TAG: "example@0.1.0",
-        "INPUT_PACKAGE-NAME": "example",
+        INPUT_PACKAGE_NAME: "example",
         INPUT_VERSION: "0.1.0",
-        "INPUT_TARGET-KEY": "example",
-        "INPUT_SEED-SHA": seed,
-        "INPUT_TARGET-PATH": "packages/example",
+        INPUT_TARGET_KEY: "example",
+        INPUT_SEED_SHA: seed,
+        INPUT_TARGET_PATH: "packages/example",
         GITHUB_OUTPUT: output,
       },
     });
