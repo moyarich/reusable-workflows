@@ -129,33 +129,6 @@
     "./schemas/*": "./dist/schemas/*",
     "./*": {
       "import": "./dist/*.js"
-    },
-    "./commands/browser-extension-publish": {
-      "import": "./dist/runtime/browser-extension-publish-entry.js"
-    },
-    "./commands/check-dist": {
-      "import": "./dist/runtime/check-dist-entry.js"
-    },
-    "./commands/copy-files-to-another-repository": {
-      "import": "./dist/runtime/copy-files-to-another-repository-entry.js"
-    },
-    "./commands/release-draft-sync": {
-      "import": "./dist/runtime/release-draft-sync-entry.js"
-    },
-    "./commands/resolve-workspaces": {
-      "import": "./dist/runtime/resolve-workspaces-entry.js"
-    },
-    "./commands/setup-workspace-tools": {
-      "import": "./dist/runtime/setup-workspace-tools-entry.js"
-    },
-    "./commands/validate-release-identity": {
-      "import": "./dist/runtime/validate-release-identity-entry.js"
-    },
-    "./commands/verify-workflow-runs": {
-      "import": "./dist/runtime/verify-workflow-runs-entry.js"
-    },
-    "./commands/workflow-dispatch": {
-      "import": "./dist/runtime/workflow-dispatch-entry.js"
     }
   },
   "devDependencies": {

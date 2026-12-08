@@ -59,8 +59,8 @@ runs:
       shell: bash
       env:
         SOURCE: ${{ steps.source.outputs.source }}
-        SETUP_CLI: ${{ github.action_path }}/index.mjs
-      run: node "$SETUP_CLI" --workspace-tools-source "$SOURCE" --mode resolve
+        SETUP_CLI: ${{ github.action_path }}/../cli/index.mjs
+      run: node "$SETUP_CLI" setup-workspace-tools --workspace-tools-source "$SOURCE" --mode resolve
 
     - name: Setup Node.js for published package
       if: ${{ steps.typed.outputs.mode == 'registry' }}
@@ -142,11 +142,11 @@ runs:
       shell: bash
       env:
         SOURCE: ${{ steps.source.outputs.source }}
-        SETUP_CLI: ${{ github.action_path }}/index.mjs
+        SETUP_CLI: ${{ github.action_path }}/../cli/index.mjs
       run: |
         set -euo pipefail
         args=(--workspace-tools-source "$SOURCE" --mode bin-dir)
         if [[ "$SOURCE" == registry:npm:* ]]; then
           args+=(--release-bin "$(readlink -f "$(command -v workspace-release)")")
         fi
-        node "$SETUP_CLI" "${args[@]}"
+        node "$SETUP_CLI" setup-workspace-tools "${args[@]}"

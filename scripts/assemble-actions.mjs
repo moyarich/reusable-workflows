@@ -119,9 +119,7 @@ export function assembleActions(root) {
       "release/release-package-selection.mjs",
       "release/recover-vsix.mjs",
       "check-dist/action.yml",
-      "check-dist/index.mjs",
       "resolve-workspaces/action.yml",
-      "resolve-workspaces/index.mjs",
       "schemas/check-dist-config.schema.json",
       "schemas/copy-config.schema.json",
     ]) {
