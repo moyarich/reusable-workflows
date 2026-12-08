@@ -2,6 +2,7 @@ import { globSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
+import { packageBin } from "@moyarich/vite-plugin-package-bin";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
 const fromPackage = (path: string) =>
@@ -50,6 +51,11 @@ export default defineConfig({
     copyPublicDir: false,
   },
   plugins: [
+    packageBin({
+      outDir: "dist/actions",
+      emptyOutDir: true,
+      builds: [{ input: { "workflow-actions": "src/combined-cli.ts" } }],
+    }),
     viteStaticCopy({
       targets: [
         {
@@ -110,28 +116,6 @@ export default defineConfig({
           },
         },
       },
-    },
-    workflow: {
-      consumer: "server",
-      resolve: { noExternal: true },
-      build: {
-        outDir: fromPackage("dist/actions/cli"),
-        rolldownOptions: {
-          input: fromPackage("src/combined-cli.ts"),
-          output: {
-            entryFileNames: "index.mjs",
-            postBanner: "#!/usr/bin/env node",
-          },
-        },
-      },
-    },
-  },
-  builder: {
-    sharedConfigBuild: true,
-    async buildApp(builder) {
-      await builder.build(builder.environments.client);
-      await builder.build(builder.environments.release);
-      await builder.build(builder.environments.workflow);
     },
   },
 });

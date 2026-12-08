@@ -11,4 +11,4 @@ npm run check:actions
 
 The root build compiles Workspace Tools first, then builds this package's `dist/actions/` and assembles root `actions/`. Never edit generated root artifacts as authoritative sources.
 
-The single Vite configuration builds the action adapters, release entries, and combined workflow CLI in separate native environments. `vite-plugin-static-copy` copies package-owned manifests and runtime schemas into the shared distribution.
+The single Vite configuration builds action adapters and release entries in native Vite environments, and uses `packageBin()` for the manifest-declared combined workflow CLI. `vite-plugin-static-copy` copies package-owned manifests and runtime schemas into the shared distribution.

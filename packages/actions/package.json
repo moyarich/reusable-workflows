@@ -11,7 +11,11 @@
     "@moyarich/workspace-tools": "file:../workspace-tools"
   },
   "devDependencies": {
+    "@moyarich/vite-plugin-package-bin": "git+https://github.com/moyarich/vite-plugin-package-bin.git#62fadb30716852eb09333d43d3873c1d480cd4a1",
     "vite": "^8.3.4",
     "vite-plugin-static-copy": "^4.1.1"
+  },
+  "bin": {
+    "workflow-actions": "dist/actions/cli/index.mjs"
   }
 }
