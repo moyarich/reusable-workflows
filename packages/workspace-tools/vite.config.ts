@@ -1,15 +1,5 @@
 import { discoverEntries, packageBin } from "@moyarich/vite-plugin-package-bin";
 import { defineConfig } from "vite";
-import manifest from "./package.json" with { type: "json" };
-
-const entries = discoverEntries({
-  pattern: "src/**/*-cli.ts",
-  name: "*-cli",
-});
-const commands = Object.entries(entries).filter(([name]) =>
-  Object.hasOwn(manifest.bin, name),
-);
-
 export default defineConfig({
   plugins: [
     packageBin({
@@ -17,7 +7,10 @@ export default defineConfig({
       emptyOutDir: false,
       builds: [
         {
-          input: Object.fromEntries(commands),
+          input: discoverEntries({
+            pattern: "src/**/*-bin.ts",
+            name: "*-bin",
+          }),
           external: ["oxc-parser", /^@changesets\//],
         },
       ],

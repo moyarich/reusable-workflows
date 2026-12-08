@@ -1,11 +1,7 @@
 /** Commander-powered CLI command and feature implementation. @module */
-import { Command, InvalidArgumentError } from "commander";
+import { Command } from "commander";
 import { appendFileSync } from "node:fs";
-import {
-  parseWorkspaceToolsSource,
-  resolveBinDir,
-  validateBinDir,
-} from "./setup-workspace-tools.js";
+import { resolveSetupOutputs } from "./setup-workspace-tools.js";
 
 export function createSetupWorkspaceToolsCommand(): Command {
   return new Command()
@@ -32,21 +28,7 @@ export function createSetupWorkspaceToolsCommand(): Command {
       process.env.GITHUB_OUTPUT,
     )
     .action((opts) => {
-      const source = parseWorkspaceToolsSource(opts.workspaceToolsSource);
-      let entries: Record<string, string>;
-      if (opts.mode === "resolve")
-        entries = { mode: source.mode, value: source.value };
-      else if (opts.mode === "bin-dir") {
-        if (!opts.workspace || !opts.runnerTemp)
-          throw new Error("workspace and runner-temp are required");
-        const binDir = resolveBinDir(source.mode, {
-          workspace: opts.workspace,
-          runnerTemp: opts.runnerTemp,
-          releaseBin: opts.releaseBin,
-        });
-        validateBinDir(binDir);
-        entries = { "bin-dir": binDir, source: source.source };
-      } else throw new InvalidArgumentError("mode must be resolve or bin-dir");
+      const entries = resolveSetupOutputs(opts);
       if (opts.githubOutput)
         appendFileSync(
           opts.githubOutput,
