@@ -19,22 +19,15 @@ echo "$RESOLUTION" | jq -e '
   (.commit | type == "string" and length == 40)
 ' >/dev/null
 
-SOURCE_KIND="$(jq -r '.kind' <<< "$RESOLUTION")"
-RESOLVED_SOURCE_KIND="$(jq -r '.resolvedKind' <<< "$RESOLUTION")"
-SOURCE_VALUE="$(jq -r '.value' <<< "$RESOLUTION")"
 RELEASE_COMMIT="$(jq -r '.commit' <<< "$RESOLUTION")"
 
 PACKAGE="$(workspace-tools recovery-package "$PACKAGE_SELECTOR" --commit "$RELEASE_COMMIT")"
 PACKAGE_DIRECTORY="$(jq -er '.directory' <<< "$PACKAGE")"
 PACKAGE_NAME="$(jq -er '.name' <<< "$PACKAGE")"
 PACKAGE_VERSION="$(jq -er '.version' <<< "$PACKAGE")"
-CHANGELOG_PATH="$(jq -er '.changelogPath' <<< "$PACKAGE")"
-PACKAGE_REGISTRY="$(jq -er '.registry' <<< "$PACKAGE")"
 
 IDENTITY="$(workspace-tools recovery-identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
-TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
 RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"
-RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"
 
 REGISTRY_STATE="$(workspace-tools recovery-registry-state "$PACKAGE_NAME" "$PACKAGE_VERSION")"
 NPM_REGISTRY_STATE="$(jq -er '.npm' <<< "$REGISTRY_STATE")"
@@ -83,7 +76,6 @@ if [ "$ARTIFACT_EQUIVALENCE" = "mismatch" ]; then
   exit 1
 fi
 
-RELEASE_QUERY="$RELEASE_TAG"
 
 TAGS="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/tags?per_page=100" | jq -c '[.[][] | .name]')"
 RELEASES="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100")"
@@ -98,51 +90,18 @@ BACKUP_ARGS=()
 if [ "$ACTION_DRY_RUN" = "true" ]; then BACKUP_ARGS+=(--dry-run); fi
 if [ "$ACTION_SKIP_FINALIZED" = "true" ]; then BACKUP_ARGS+=(--skip-finalized); fi
 BACKUP="$(printf '%s' "${BACKUP_RELEASE:-null}" | workspace-tools recovery-release-backup "$RELEASE_TAG" restore "${BACKUP_ARGS[@]}")"
-BACKUP_RELEASE_ID="$(jq -r '.releaseId' <<< "$BACKUP")"
-BACKUP_BODY_BASE64="$(jq -r '.bodyBase64' <<< "$BACKUP")"
-BACKUP_UPDATED_AT="$(jq -r '.updatedAt' <<< "$BACKUP")"
+
 DISPOSITION="$(jq -er '.disposition' <<< "$BACKUP")"
 if [ "$DISPOSITION" = blocked ]; then
   echo "::error::$RELEASE_TAG is immutable; Restore cannot modify it."
   exit 1
 fi
-DRAFT_SEED_SHA="$(jq -r '.seedSha' <<< "$BACKUP")"
-SUGGESTED_SEED_SHA="$RELEASE_COMMIT"
-AUDIT_FINALIZED=false
+
 if [ "$DISPOSITION" = audit-only ]; then
-  AUDIT_FINALIZED=true
   echo "::notice::$RELEASE_TAG is immutable; audit/skip only."
 fi
 
-{
-  echo "name=$PACKAGE_NAME"
-  echo "package-version=$PACKAGE_VERSION"
-  echo "directory=$PACKAGE_DIRECTORY"
-  echo "tag=$RELEASE_TAG"
-  echo "release-name=$RELEASE_NAME"
-  echo "release-query=$RELEASE_QUERY"
-  echo "matched-release-tag=$MATCHED_RELEASE_TAG"
-  echo "changelog=$CHANGELOG_PATH"
-  echo "tag-prefix=$TAG_PREFIX"
-  echo "release-commit=$RELEASE_COMMIT"
-  echo "restore-source=$RESTORE_SOURCE"
-  echo "restore-source-kind=$SOURCE_KIND"
-  echo "resolved-source-kind=$RESOLVED_SOURCE_KIND"
-  echo "audit-finalized=$AUDIT_FINALIZED"
-  echo "backup-release-id=$BACKUP_RELEASE_ID"
-  echo "backup-body-base64=$BACKUP_BODY_BASE64"
-  echo "backup-updated-at=$BACKUP_UPDATED_AT"
-  echo "draft-seed-sha=$DRAFT_SEED_SHA"
-  echo "suggested-seed-sha=$SUGGESTED_SEED_SHA"
-  echo "configured-registry=$PACKAGE_REGISTRY"
-  echo "npm-registry-state=$NPM_REGISTRY_STATE"
-  echo "github-registry-state=$GITHUB_REGISTRY_STATE"
-  echo "artifact-equivalence=$ARTIFACT_EQUIVALENCE"
-  echo "matched-registry=$MATCHED_REGISTRY"
-  echo "equivalence-results=$EQUIVALENCE_RESULTS"
-} >> "$GITHUB_OUTPUT"
-
-jq -cn \
+RESULT="$(jq -cn \
   --argjson package "$PACKAGE" \
   --argjson identity "$IDENTITY" \
   --argjson source "$RESOLUTION" \
@@ -152,5 +111,6 @@ jq -cn \
   --arg status "$ARTIFACT_EQUIVALENCE" \
   --arg matchedRegistry "$MATCHED_REGISTRY" \
   --argjson attempts "$EQUIVALENCE_RESULTS" \
-  '{package: $package, identity: $identity, source: $source, backup: $backup, registry: $registry, matchedTag: $matchedTag, status: $status, matchedRegistry: $matchedRegistry, attempts: $attempts}' |
-  workspace-tools recovery-report restore >> "$GITHUB_STEP_SUMMARY"
+  '{package: $package, identity: $identity, source: $source, backup: $backup, registry: $registry, matchedTag: $matchedTag, status: $status, matchedRegistry: $matchedRegistry, attempts: $attempts}')"
+printf '%s' "$RESULT" | workspace-tools recovery-outputs restore >> "$GITHUB_OUTPUT"
+printf '%s' "$RESULT" | workspace-tools recovery-report restore >> "$GITHUB_STEP_SUMMARY"

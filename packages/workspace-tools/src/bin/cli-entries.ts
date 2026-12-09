@@ -2,6 +2,7 @@ import { createRecoveryReportCommand } from "../release-finalize/recovery-report
 /** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
+import { createRecoveryOutputsCommand } from "../release-finalize/recovery-outputs-cli.js";
 import { createRecoveryReleaseBackupCommand } from "../release-finalize/recovery-release-backup-cli.js";
 import { createRecoveryReleaseSelectionCommand } from "../release-finalize/recovery-release-selection-cli.js";
 import { createRecoveryRegistryStateCommand } from "../release-publication/recovery-registry-state-cli.js";
@@ -95,6 +96,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createFindCanonicalReleaseCommand());
   program.addCommand(createRecoveryReleaseSelectionCommand());
   program.addCommand(createRecoveryReleaseBackupCommand());
+  program.addCommand(createRecoveryOutputsCommand());
   program.addCommand(createRecoveryReportCommand());
   program.addCommand(createPublicationGuardsCommand());
   program.addCommand(createPublicationContentCommand());
