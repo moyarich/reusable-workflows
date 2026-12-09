@@ -29,7 +29,7 @@ if [ -z "$RELEASE_ID" ] || { [ -n "$EXISTING_ID" ] && [ "$RELEASE_ID" != "$EXIST
   exit 1
 fi
 RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-verified="$(jq -c '[.]' <<< "$RELEASE" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
+verified="$(jq -c '[.]' <<< "$RELEASE" | node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$RELEASE_TAG")"
 if ! jq -e --arg id "$RELEASE_ID" '.draft == true and (.id | tostring) == $id' <<< "$verified" >/dev/null; then
   echo "::error::Draft verification failed: release ID $RELEASE_ID, canonical tag $RELEASE_TAG, returned tag $(jq -r .tag_name <<< "$RELEASE")."
   exit 1

@@ -1,1 +1,1 @@
-node .github/reusable-workflows-runtime/actions/release/draft-release-version.mjs
+node "$GITHUB_ACTION_PATH/../release/draft-release-version.mjs"

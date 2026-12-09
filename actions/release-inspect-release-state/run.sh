@@ -4,7 +4,7 @@ TAG_COMMIT="$(git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG^{commit}" |
 TARGET_COMMIT="$(git rev-parse HEAD)"
 if [[ -n "$EXPECTED_BRANCH" ]]; then
   live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)"
-  node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs branch "$TARGET_COMMIT" "$live"
+  node "$GITHUB_ACTION_PATH/../release/publication-guards.mjs" branch "$TARGET_COMMIT" "$live"
 fi
 
 if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$TARGET_COMMIT" ]; then
@@ -19,7 +19,7 @@ fi
 
 RELEASE="$(
   gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-    node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
+    node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$RELEASE_TAG"
 )"
 
 if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<< "$RELEASE")" = "true" ]; }; then
@@ -27,7 +27,7 @@ if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<<
 fi
 
 if [[ -n "$EXPECTED_DRAFT_BODY" ]]; then
-  node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs draft <<< "$RELEASE"
+  node "$GITHUB_ACTION_PATH/../release/publication-guards.mjs" draft <<< "$RELEASE"
 fi
 
 {

@@ -1,5 +1,5 @@
 set -euo pipefail
-digest="$(node .github/artifact-runtime/actions/release/release-artifact.mjs verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
+digest="$(node "$GITHUB_ACTION_PATH/../release/release-artifact.mjs" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
 if [ "$DRY_RUN" != true ] && [ "$REUSE" != true ]; then
   release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
   jq -e --arg tag "$TAG" '.tag_name==$tag and .draft==true and (.immutable!=true) and ((.body // "")|contains("<!-- release-publication:v1 ")|not)' <<< "$release" >/dev/null

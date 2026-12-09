@@ -8,9 +8,9 @@ if [ "$TYPE" = vscode ]; then
 else
   name="$(jq -er .name "$manifest")"
 fi
-contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release/release-artifact.mjs"
+contract="$GITHUB_ACTION_PATH/../release/release-artifact.mjs"
 filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
-release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release/find-canonical-release.mjs "$TAG")"
+release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$TAG")"
 id="$(jq -er .id <<< "$release")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"
 file="$RUNNER_TEMP/canonical-extension/$filename"
