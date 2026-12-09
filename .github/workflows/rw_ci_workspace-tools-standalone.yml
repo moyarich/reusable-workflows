@@ -118,14 +118,13 @@ jobs:
             if (violations.length) throw new Error(violations.join(", "));
           `;
           for (const specifier of modules) {
-            const probe = spawnSync(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-addons", "--input-type=module", "-e", probeSource, specifier], {
+            const probe = spawnSync(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-addons", "--disable-warning=PERM0001", "--input-type=module", "-e", probeSource, specifier], {
               encoding: "utf8", timeout: 10000, env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" }
             });
             assert.ifError(probe.error);
             assert.equal(probe.status, 0, specifier + ": " + probe.stderr);
             assert.equal(probe.stdout, "", specifier + " emitted stdout during import");
-            const stderr = probe.stderr.replace(/^\\(node:\\d+\\) \\[PERM0001\\] SecurityWarning: The flag --allow-addons must be used with extreme caution\\. It could invalidate the permission model\\.\\r?\\n(?:\\(Use `node --trace-warnings \\.\\.\\.` to show where the warning was created\\)\\r?\\n)?/m, "");
-            assert.equal(stderr, "", specifier + " emitted stderr during import");
+            assert.equal(probe.stderr, "", specifier + " emitted stderr during import");
           }
           console.log("Verified silent native imports:", modules.length);
           NODE

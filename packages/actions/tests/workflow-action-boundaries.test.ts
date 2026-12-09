@@ -50,7 +50,7 @@ describe("workflow action boundaries", () => {
                 .join("\n")
             : content;
         if (
-          /(?:^|[\s(;])(?:workspace-tools|workspace-release|workspace-publish|workspace-prepare-release|workspace-release-identity|workspace-approved-release|workspace-package-lock|workspace-dependency-check|workspace-check-jsdoc|discover-packages|issue-dependency-tree|sim-version-resolver)(?=\s|$)/m.test(
+          /(?:^|[;&|]|\$\(|\bthen\s+|\bdo\s+)\s*(?:(?:[A-Z_][A-Z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s]+))\s+)*(?:workspace-tools|workspace-release|workspace-publish|workspace-prepare-release|workspace-release-identity|workspace-approved-release|workspace-package-lock|workspace-dependency-check|workspace-check-jsdoc|discover-packages|issue-dependency-tree|sim-version-resolver)(?=\s|$)/m.test(
             executable,
           )
         )
