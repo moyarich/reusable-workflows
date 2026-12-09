@@ -19,7 +19,8 @@ export function createPublicationGuardsCommand(): Command {
           process.env,
           statSync(file, { throwIfNoEntry: false })?.isFile() ?? false,
         );
-      } else if (command === "branch") verifyReleaseBranch(expected ?? "", actual ?? "");
+      } else if (command === "branch")
+        verifyReleaseBranch(expected ?? "", actual ?? "");
       else if (command === "draft") {
         const input = readFileSync(0, "utf8").trim();
         verifyReviewedDraft(
