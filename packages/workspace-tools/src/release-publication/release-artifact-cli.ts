@@ -53,7 +53,9 @@ export function createReleaseArtifactCommand(): Command {
     .argument("<digest>")
     .action((filename: string, digest: string) => {
       const release = JSON.parse(readFileSync(0, "utf8"));
-      console.log(JSON.stringify(planPublishedAssetBackfill(release, filename, digest)));
+      console.log(
+        JSON.stringify(planPublishedAssetBackfill(release, filename, digest)),
+      );
     });
   return command;
 }
