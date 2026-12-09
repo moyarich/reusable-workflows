@@ -96,6 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,12 +104,12 @@ jobs:
           token: ${{ secrets.workflow-token }}
           persist-credentials: true
 
-      - name: Checkout reusable workflow CLI package
+      - name: Checkout version-matched synchronization actions
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .workflow-cli
+          path: .github/reusable-workflows-runtime
           sparse-checkout: actions
           persist-credentials: false
 
@@ -117,9 +118,14 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Install Workspace Tools package
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Sync selected workflow choices
         id: choices
-        uses: ./.workflow-cli/actions/release-sync-package-choices-sync-selected-workflow-choices
+        uses: ./.github/reusable-workflows-runtime/actions/release-sync-package-choices-sync-selected-workflow-choices
         with:
           release-packages-json: ${{ needs.discover-release.outputs.packages }}
           publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
@@ -191,7 +197,7 @@ jobs:
 
       - name: Package synchronization summary
         if: ${{ always() }}
-        uses: ./.workflow-cli/actions/release-sync-package-choices-package-synchronization-summary
+        uses: ./.github/reusable-workflows-runtime/actions/release-sync-package-choices-package-synchronization-summary
         with:
           release-packages-json: ${{ needs.discover-release.outputs.packages }}
           publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
