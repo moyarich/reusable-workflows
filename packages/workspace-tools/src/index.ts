@@ -22,7 +22,6 @@ export * from "./release-draft-sync/index.js";
 export * from "./release-finalize/index.js";
 export * from "./release-identity/index.js";
 export * from "./release-publication/index.js";
-export * from "./setup-workspace-tools/index.js";
 export * from "./sim-version-resolver/index.js";
 export * from "./sync/index.js";
 export * from "./sync-yaml-values/index.js";

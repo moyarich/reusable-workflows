@@ -80,7 +80,6 @@ jobs:
           npm install --prefix "$staging/consumer" --no-audit --no-fund "$staging/$filename"
           (
             cd "$staging/consumer"
-            node --input-type=module -e 'import { resolveSetupOutputs } from "@moyarich/workspace-tools"; if (resolveSetupOutputs({ workspaceToolsSource: "checkout:current", mode: "resolve" }).mode !== "current") throw Error("Invalid setup API");'
             node --input-type=module -e 'import * as api from "@moyarich/workspace-tools"; for (const name of ["resolveWorkspaces", "discoverPackages", "prepareRelease", "publish", "release", "planApprovedRelease", "selectDistributionTargets", "validateSchema", "copyWorkflow", "findCanonicalRelease", "recoverVsix"]) if (typeof api[name] !== "function") throw Error("Missing public function: " + name);'
             ./node_modules/.bin/workspace-tools --help
           )
