@@ -117,6 +117,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Build Workspace Tools package
+        run: |
+          npm ci --workspace @moyarich/workspace-tools --include-workspace-root --include=optional
+          npm run build --workspace @moyarich/workspace-tools
+
       - name: Exercise bundled reconciliation with isolated Git history
         env:
           SOURCE: ${{ matrix.source }}

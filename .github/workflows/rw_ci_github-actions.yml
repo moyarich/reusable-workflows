@@ -1,4 +1,4 @@
-name: CI / GitHub Actions bundles
+name: CI / GitHub Actions distribution
 on:
   push:
     branches: [main]
@@ -89,15 +89,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f actions/cli/index.mjs
+          test ! -e actions/cli/index.mjs
           test -f actions/schemas/copy-config.schema.json
           test -f actions/schemas/check-dist-config.schema.json
           test ! -e actions/cli/copy-files-config.schema.json
           test ! -e actions/copy-files-to-another-repository/config.schema.json
           test ! -e actions/check-dist/check-dist-config.schema.json
-          node actions/cli/index.mjs --help
-          node actions/cli/index.mjs copy-workflow --help
-          node actions/cli/index.mjs resolve-workspaces --help
-          node actions/cli/index.mjs setup-workspace-tools --help
           test -f actions/check-dist/action.yml
           test -f actions/resolve-workspaces/action.yml

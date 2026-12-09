@@ -20,7 +20,7 @@ read_release_api() {
 
 read_canonical_release() {
   local status
-  if node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$@"; then
+  if node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$@"; then
     return 0
   else
     status=$?
