@@ -45,10 +45,7 @@
           "links": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "repository",
-              "tag"
-            ],
+            "required": ["repository", "tag"],
             "properties": {
               "repository": {
                 "type": "string",

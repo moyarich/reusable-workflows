@@ -17,12 +17,17 @@ export interface ReleasePreparationState {
 }
 
 /** Validate external preparation state before any registry lookup or file update. */
-export function parseReleasePreparationState(value: unknown): ReleasePreparationState {
+export function parseReleasePreparationState(
+  value: unknown,
+): ReleasePreparationState {
   const validation = validateSchema(schema, value, "release preparation state");
   if (!validation.valid) throw new Error(validation.error);
   const state = value as ReleasePreparationState;
   for (const [name, version] of Object.entries(state.publishedVersions ?? {})) {
-    if (version !== null && (!semver.valid(version) || semver.prerelease(version)))
+    if (
+      version !== null &&
+      (!semver.valid(version) || semver.prerelease(version))
+    )
       throw new Error("Invalid published version for " + name);
   }
   for (const [name, version] of Object.entries(state.approvedTargets ?? {})) {
@@ -33,6 +38,8 @@ export function parseReleasePreparationState(value: unknown): ReleasePreparation
 }
 
 /** Load a validated preparation state file. */
-export function loadReleasePreparationState(file: string): ReleasePreparationState {
+export function loadReleasePreparationState(
+  file: string,
+): ReleasePreparationState {
   return parseReleasePreparationState(JSON.parse(readFileSync(file, "utf8")));
 }

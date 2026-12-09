@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { loadReleasePreparationState, type ReleasePreparationState } from "./release-preparation-state.js";
+import {
+  loadReleasePreparationState,
+  type ReleasePreparationState,
+} from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
@@ -138,15 +141,17 @@ export async function runWorkspacePrepareRelease(
       : eligible;
     let publishedVersions;
     try {
-      publishedVersions = state.publishedVersions ?? discoverPublishedVersions(
-            root,
-            values.draftScope
-              ? [
-                  ...selected,
-                  ...planningPackages.filter((p) => !selected.includes(p)),
-                ]
-              : planningPackages,
-          );
+      publishedVersions =
+        state.publishedVersions ??
+        discoverPublishedVersions(
+          root,
+          values.draftScope
+            ? [
+                ...selected,
+                ...planningPackages.filter((p) => !selected.includes(p)),
+              ]
+            : planningPackages,
+        );
     } catch (error) {
       // A provisional draft is not evidence of publication. Only the selected
       // untagged target may use this path; preparation and writes remain strict.

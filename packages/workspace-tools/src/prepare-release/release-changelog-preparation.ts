@@ -66,7 +66,9 @@ export function prepareReleaseChangelogs(
     }
     for (const pkg of plan.packages) {
       if (!options.all && !Object.hasOwn(changelogs, pkg.name)) continue;
-      const entry = Object.hasOwn(changelogs, pkg.name) ? changelogs[pkg.name] : {};
+      const entry = Object.hasOwn(changelogs, pkg.name)
+        ? changelogs[pkg.name]
+        : {};
       if (
         !entry ||
         typeof entry !== "object" ||
