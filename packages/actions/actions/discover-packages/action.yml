@@ -5,11 +5,11 @@ inputs:
   workspace-tools-source:
     description: "registry:npm:latest, checkout:current, or checkout:upstream;branch:main"
     required: false
-    default: registry:npm:latest
+    default: ""
   workspace-tools-build-command:
     description: Build command for checkout sources.
     required: false
-    default: npm run build
+    default: npm run build --workspace @moyarich/workspace-tools
   packages-directory:
     description: Directory containing direct-child packages when workspace discovery is disabled.
     required: false
@@ -33,6 +33,13 @@ inputs:
     required: false
     default: "false"
 
+  write-summary:
+    description: Render the package discovery report in the job summary.
+    default: "false"
+  bin-dir:
+    description: Directory of an already installed Workspace Tools package.
+    required: false
+    default: ""
 outputs:
   packages:
     value: ${{ steps.discover.outputs.packages }}
@@ -48,6 +55,7 @@ runs:
   steps:
     - name: Resolve workspace tools
       id: workspace-tools
+      if: ${{ inputs.bin-dir == '' }}
       uses: moyarich/reusable-workflows/actions/setup-workspace-tools@main
       with:
         workspace-tools-source: ${{ inputs.workspace-tools-source }}
@@ -55,22 +63,13 @@ runs:
     - id: discover
       shell: bash
       env:
-        WORKSPACE_TOOLS_BIN: ${{ steps.workspace-tools.outputs.bin-dir }}
-      run: |
-        set -euo pipefail
-        args=( "--directory=${{ inputs.packages-directory }}" --json )
-        [ "${{ inputs.use-workspaces }}" = "true" ] && args+=(--workspaces)
-        [ "${{ inputs.include-root-package }}" = "true" ] && args+=(--include-root-package)
-        [ "${{ inputs.include-private }}" = "true" ] && args+=(--include-private)
-        [ "${{ inputs.require-publish-config }}" = "true" ] && args+=(--require-publish-config)
-        [ "${{ inputs.require-test-script }}" = "true" ] && args+=(--require-test-script)
-        [ "${{ inputs.require-build-script }}" = "true" ] && args+=(--require-build-script)
-        packages="$(node "$WORKSPACE_TOOLS_BIN/discover-packages.mjs" "${args[@]}")"
-        matrix="$(jq -c '{include:.included}' <<<"$packages")"
-        count="$(jq '.included | length' <<<"$packages")"
-        {
-          echo "packages=$packages"
-          echo "matrix=$matrix"
-          echo "count=$count"
-          if [ "$count" -gt 0 ]; then echo "has-packages=true"; else echo "has-packages=false"; fi
-        } >> "$GITHUB_OUTPUT"
+        BIN_DIR: ${{ inputs.bin-dir || steps.workspace-tools.outputs.bin-dir }}
+        SCAN_DIRECTORY: ${{ inputs.packages-directory }}
+        DISCOVERY_MODE: ${{ inputs.use-workspaces }}
+        INCLUDE_ROOT: ${{ inputs.include-root-package }}
+        INCLUDE_PRIVATE: ${{ inputs.include-private }}
+        REQUIRE_CONFIG: ${{ inputs.require-publish-config }}
+        REQUIRE_TEST: ${{ inputs.require-test-script }}
+        REQUIRE_BUILD: ${{ inputs.require-build-script }}
+        WRITE_SUMMARY: ${{ inputs.write-summary }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

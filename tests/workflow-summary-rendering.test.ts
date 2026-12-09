@@ -12,7 +12,7 @@ function render(
   env: Record<string, string>,
 ) {
   const actions: Record<string, string> = {
-    reusable_discover_packages: "discover-packages-discover-packages",
+    reusable_discover_packages: "discover-packages",
     reusable_release_select_packages: "release-select-packages-select-affected-packages",
   };
   const action = actions[workflow.replaceAll("-", "_")];

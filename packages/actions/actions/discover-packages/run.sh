@@ -1,17 +1,17 @@
 set -euo pipefail
 args=( "--directory=$SCAN_DIRECTORY" --json )
-[ "$ACTION_CONTEXT_1" = "true" ] && args+=(--workspaces)
-[ "$ACTION_CONTEXT_2" = "true" ] && args+=(--include-root-package)
-[ "$ACTION_CONTEXT_3" = "true" ] && args+=(--include-private)
-[ "$ACTION_CONTEXT_4" = "true" ] && args+=(--require-publish-config)
-[ "$ACTION_CONTEXT_5" = "true" ] && args+=(--require-test-script)
-[ "$ACTION_CONTEXT_6" = "true" ] && args+=(--require-build-script)
+[ "$DISCOVERY_MODE" = "true" ] && args+=(--workspaces)
+[ "$INCLUDE_ROOT" = "true" ] && args+=(--include-root-package)
+[ "$INCLUDE_PRIVATE" = "true" ] && args+=(--include-private)
+[ "$REQUIRE_CONFIG" = "true" ] && args+=(--require-publish-config)
+[ "$REQUIRE_TEST" = "true" ] && args+=(--require-test-script)
+[ "$REQUIRE_BUILD" = "true" ] && args+=(--require-build-script)
 
 report="$(node "$BIN_DIR/discover-packages.mjs" "${args[@]}")"
 packages="$(jq -c '.included' <<<"$report")"
 matrix="$(jq -cn --argjson packages "$packages" '{include:$packages}')"
 count="$(jq '.included | length' <<<"$report")"
-if [ "$ACTION_CONTEXT_7" = "true" ]; then
+if [ "$WRITE_SUMMARY" = "true" ]; then
 REPORT_JSON="$report" python3 - <<'PY'
 import html
 import json
