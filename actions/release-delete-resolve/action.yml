@@ -1,0 +1,43 @@
+name: Resolve release and tag
+description: Resolve release and tag for release recovery.
+inputs:
+  tag-query:
+    description: tag query.
+    required: true
+  exact-only:
+    description: exact only.
+    required: true
+outputs:
+  tag:
+    description: tag.
+    value: ${{ steps.operation.outputs.tag }}
+  tag-exists:
+    description: tag exists.
+    value: ${{ steps.operation.outputs.tag-exists }}
+  release-exists:
+    description: release exists.
+    value: ${{ steps.operation.outputs.release-exists }}
+  release-id:
+    description: release id.
+    value: ${{ steps.operation.outputs.release-id }}
+  release-assets:
+    description: release assets.
+    value: ${{ steps.operation.outputs.release-assets }}
+  release-draft:
+    description: release draft.
+    value: ${{ steps.operation.outputs.release-draft }}
+  sha:
+    description: sha.
+    value: ${{ steps.operation.outputs.sha }}
+  match-count:
+    description: match count.
+    value: ${{ steps.operation.outputs.match-count }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TAG_QUERY: ${{ inputs.tag-query }}
+        EXACT_ONLY: ${{ inputs.exact-only }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

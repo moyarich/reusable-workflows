@@ -1,0 +1,14 @@
+name: Validate release deletion inputs
+description: Validate release deletion inputs for release recovery.
+inputs:
+  tag-query:
+    description: tag query.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TAG_QUERY: ${{ inputs.tag-query }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

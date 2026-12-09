@@ -1,0 +1,26 @@
+name: Validate and move release tag
+description: Validate and move release tag for release recovery.
+inputs:
+  tag:
+    description: tag.
+    required: true
+  commit:
+    description: commit.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+  require-branch-head:
+    description: require branch head.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.tag }}
+        RELEASE_COMMIT: ${{ inputs.commit }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        REQUIRE_BRANCH_HEAD: ${{ inputs.require-branch-head }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

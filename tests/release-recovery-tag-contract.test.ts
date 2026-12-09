@@ -70,12 +70,8 @@ describe("release cleanup verification contract", () => {
   );
 
   it("requires confirmed absence before deletion and after cleanup", () => {
-    const resolve = source
-      .split("- name: Resolve release and tag")[1]!
-      .split("- name: Delete release and tag")[0]!;
-    const verify = source
-      .split("- name: Verify cleanup")[1]!
-      .split("- name: Summary")[0]!;
+    const resolve = readFileSync(new URL("../packages/actions/actions/release-delete-resolve/run.sh", import.meta.url), "utf8");
+    const verify = readFileSync(new URL("../packages/actions/actions/release-delete-verify/run.sh", import.meta.url), "utf8");
     for (const step of [resolve, verify]) {
       expect(step).toContain("HTTP 404");
       expect(step).toContain('2>"$REF_ERROR"');
@@ -124,7 +120,7 @@ describe("live recovery mutation protection", () => {
   it("uses the shared guard before deletion and prevents fuzzy restore deletion", () => {
     const deletion = readFileSync(
       new URL(
-        "../.github/workflows/reusable_release-delete-tag.yml",
+        "../packages/actions/actions/release-delete-execute/run.sh",
         import.meta.url,
       ),
       "utf8",
@@ -147,7 +143,7 @@ describe("live recovery mutation protection", () => {
   it("uses draft-only protection and a ref lease before moving tags", () => {
     const move = readFileSync(
       new URL(
-        "../.github/workflows/reusable_release-tag-move.yml",
+        "../packages/actions/actions/release-move-tag/run.sh",
         import.meta.url,
       ),
       "utf8",

@@ -1,0 +1,62 @@
+name: Render release cleanup summary
+description: Render release cleanup summary for release recovery.
+inputs:
+  tag-query:
+    description: tag query.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+  tag:
+    description: tag.
+    required: true
+  match-count:
+    description: match count.
+    required: true
+  tag-exists:
+    description: tag exists.
+    required: true
+  sha:
+    description: sha.
+    required: true
+  release-exists:
+    description: release exists.
+    required: true
+  release-id:
+    description: release id.
+    required: true
+  release-assets:
+    description: release assets.
+    required: true
+  release-draft:
+    description: release draft.
+    required: true
+  delete-result:
+    description: delete result.
+    required: true
+  verify-result:
+    description: verify result.
+    required: true
+  job-result:
+    description: job result.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TAG_QUERY: ${{ inputs.tag-query }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        SUMMARY_TAG: ${{ inputs.tag }}
+        SUMMARY_MATCH_COUNT: ${{ inputs.match-count }}
+        SUMMARY_TAG_EXISTS: ${{ inputs.tag-exists }}
+        SUMMARY_SHA: ${{ inputs.sha }}
+        SUMMARY_RELEASE_EXISTS: ${{ inputs.release-exists }}
+        SUMMARY_RELEASE_ID: ${{ inputs.release-id }}
+        SUMMARY_RELEASE_ASSETS: ${{ inputs.release-assets }}
+        SUMMARY_RELEASE_DRAFT: ${{ inputs.release-draft }}
+        DELETE_RESULT: ${{ inputs.delete-result }}
+        VERIFY_RESULT: ${{ inputs.verify-result }}
+        JOB_RESULT: ${{ inputs.job-result }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

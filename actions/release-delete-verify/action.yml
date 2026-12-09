@@ -1,0 +1,18 @@
+name: Verify release and tag cleanup
+description: Verify release and tag cleanup for release recovery.
+inputs:
+  resolved-tag:
+    description: resolved tag.
+    required: true
+outputs:
+  deleted:
+    description: deleted.
+    value: ${{ steps.operation.outputs.deleted }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        RESOLVED_TAG: ${{ inputs.resolved-tag }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
