@@ -14,7 +14,7 @@ inputs:
 outputs:
   bin-dir:
     description: Directory containing workspace-tools executables.
-    value: ${{ steps.resolve.outputs.bin-dir }}
+    value: ${{ steps.package.outputs.bin-dir }}
   package-dir:
     description: Installed package directory.
     value: ${{ steps.package.outputs.directory }}
@@ -169,6 +169,12 @@ runs:
         fi
         archive="$(npm pack "$package" --ignore-scripts --pack-destination "$prefix" --json | jq -er '.[0].filename')"
         npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$prefix/$archive"
+        cat > "$prefix/resolve.mjs" <<'NODE'
+        import { fileURLToPath } from "node:url";
+        console.log(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + process.argv[2])));
+        NODE
+        echo "WORKSPACE_TOOLS_RESOLVE=$prefix/resolve.mjs" >> "$GITHUB_ENV"
         echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
         echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
+        echo "bin-dir=$prefix/node_modules/@moyarich/workspace-tools/dist/bin" >> "$GITHUB_OUTPUT"
         echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
