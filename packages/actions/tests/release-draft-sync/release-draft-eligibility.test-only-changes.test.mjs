@@ -1,16 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  mkdtempSync,
-  mkdirSync,
-  writeFileSync,
-  rmSync,
-} from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const cli = new URL("../../../workspace-tools/dist/bin/workspace-tools.mjs", import.meta.url);
+const cli = new URL(
+  "../../../workspace-tools/dist/bin/workspace-tools.mjs",
+  import.meta.url,
+);
 
 describe("automatic package draft eligibility", () => {
   it("ignores test and version-only changes but detects consumer-facing changes since the published tag", () => {
