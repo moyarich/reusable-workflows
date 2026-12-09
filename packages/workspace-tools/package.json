@@ -78,9 +78,6 @@
     ".": {
       "import": "./dist/index.js"
     },
-    "./cli": {
-      "import": "./dist/bin/cli-entries.js"
-    },
     "./schemas/*": "./dist/schemas/*",
     "./*": {
       "import": "./dist/*.js"

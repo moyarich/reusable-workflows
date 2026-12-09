@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
-  import.meta.resolve("@moyarich/workspace-tools/cli"),
+  new URL("./bin/workspace-tools.mjs", import.meta.resolve("@moyarich/workspace-tools")),
 );
 
 function resolve(mode, manifest, previous, bump = "patch") {
