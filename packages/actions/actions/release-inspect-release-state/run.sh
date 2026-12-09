@@ -19,7 +19,7 @@ fi
 
 RELEASE="$(
   gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$RELEASE_TAG"
+    workspace-tools find-canonical-release "$RELEASE_TAG"
 )"
 
 if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<< "$RELEASE")" = "true" ]; }; then

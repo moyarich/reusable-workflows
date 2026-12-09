@@ -10,7 +10,7 @@ else
 fi
 contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
-release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$TAG")"
+release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | workspace-tools find-canonical-release "$TAG")"
 id="$(jq -er .id <<< "$release")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"
 file="$RUNNER_TEMP/canonical-extension/$filename"

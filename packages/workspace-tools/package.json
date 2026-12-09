@@ -96,9 +96,6 @@
     "./release/finalize-staged-releases": {
       "import": "./dist/release-finalize/staged-release-cli.js"
     },
-    "./release/find-canonical-release": {
-      "import": "./dist/release-finalize/canonical-release-cli.js"
-    },
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },

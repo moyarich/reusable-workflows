@@ -1,18 +1,17 @@
+import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { findCanonicalRelease } from "./find-canonical-release.ts";
-export {
-  findCanonicalRelease,
-  selectCanonicalRelease,
-} from "./find-canonical-release.ts";
+import { findCanonicalRelease } from "./find-canonical-release.js";
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const release = findCanonicalRelease(
-    JSON.parse(readFileSync(0, "utf8")),
-    process.argv[2],
-  );
-  if (release) console.log(JSON.stringify(release));
+/** Create the canonical release lookup command. */
+export function createFindCanonicalReleaseCommand(): Command {
+  return new Command("find-canonical-release")
+    .description("Find the canonical release in JSON records read from stdin")
+    .argument("<tag>", "Canonical release tag")
+    .action((tag: string) => {
+      const release = findCanonicalRelease(
+        JSON.parse(readFileSync(0, "utf8")),
+        tag,
+      );
+      if (release) console.log(JSON.stringify(release));
+    });
 }

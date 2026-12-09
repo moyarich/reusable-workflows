@@ -5,7 +5,7 @@ if [ -z "$RESOLVED_VERSION" ] && [ -z "$RELEASE_TAG_INPUT" ]; then
 fi
 EXPECTED_TAG="$NATIVE_TAG"
 RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-CANONICAL="$(node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$EXPECTED_TAG" <<< "$RELEASES")"
+CANONICAL="$(workspace-tools find-canonical-release "$EXPECTED_TAG" <<< "$RELEASES")"
 EXISTING="$(jq -c 'select(.draft == true)' <<< "$CANONICAL")"
 # An old opaque draft without canonical metadata cannot safely be adopted.
 # Block competing records with the same release name instead of creating a duplicate.

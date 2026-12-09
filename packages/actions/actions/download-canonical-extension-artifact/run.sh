@@ -12,7 +12,7 @@ git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION"
 fi
 contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$TAG")"
+release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | workspace-tools find-canonical-release "$TAG")"
 asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
 digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"

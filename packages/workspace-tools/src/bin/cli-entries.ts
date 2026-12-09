@@ -1,6 +1,7 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createFindCanonicalReleaseCommand } from "../release-finalize/canonical-release-cli.js";
 import { createReleaseRecordCommand } from "../release-publication/release-record-cli.js";
 import { createPublicationContentCommand } from "../release-publication/publication-content-cli.js";
 import { createPublicationGuardsCommand } from "../release-publication/publication-guards-cli.js";
@@ -28,6 +29,7 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createFindCanonicalReleaseCommand());
   program.addCommand(createPublicationGuardsCommand());
   program.addCommand(createPublicationContentCommand());
   program.addCommand(createReleaseRecordCommand());

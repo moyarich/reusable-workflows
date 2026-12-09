@@ -20,11 +20,11 @@ read_release_api() {
 
 read_canonical_release() {
   local status
-  if node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$@"; then
+  if workspace-tools find-canonical-release "$@"; then
     return 0
   else
     status=$?
-    echo "::error::Canonical release lookup failed (node exit $status)." >&2
+    echo "::error::Canonical release lookup failed (workspace-tools exit $status)." >&2
     return "$status"
   fi
 }
