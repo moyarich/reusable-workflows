@@ -18,9 +18,14 @@ test("constructs independent root commands without parsing process arguments", a
   const second = createRootCliCommand();
   expect(first.name()).toBe("workspace-tools");
   expect(first).not.toBe(second);
-  expect(first.commands.map((command) => command.name())).toContain(
-    "release-artifact",
-  );
+  const names = first.commands.map(command => command.name());
+  expect(names).toContain("release-artifact");
+  expect(new Set(names).size).toBe(names.length);
+  expect(second.commands.map(command => command.name())).toEqual(names);
+  for (const [index, command] of first.commands.entries()) {
+    expect(command).not.toBe(second.commands[index]);
+    expect(command.args).toEqual([]);
+  }
 });
 
 test("standalone command factories create independent unparsed commands", async () => {

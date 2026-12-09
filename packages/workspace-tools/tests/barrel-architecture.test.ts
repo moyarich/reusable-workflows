@@ -314,3 +314,42 @@ test("package executables delegate exclusively to an imported command factory", 
   expect(names.sort()).toEqual(Object.keys(pkg.bin).sort());
   expect(violations).toEqual([]);
 });
+
+
+test("root CLI contains only command factory composition", () => {
+  const path = join(root, "bin/cli-entries.ts");
+  const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+  const imported = new Set<string>();
+  const declarations = source.statements.filter(statement => !ts.isImportDeclaration(statement));
+  expect(declarations).toHaveLength(1);
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    expect(bindings && ts.isNamedImports(bindings)).toBe(true);
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        expect(element.propertyName).toBeUndefined();
+        expect(element.name.text).toMatch(/^(Command|create\w+Command)$/);
+        imported.add(element.name.text);
+      }
+    }
+  }
+  const declaration = declarations[0];
+  if (!ts.isFunctionDeclaration(declaration) || !declaration.body)
+    throw new Error("Expected a single root command factory");
+  expect(declaration.name?.text).toBe("createRootCliCommand");
+  const [initialization, ...remaining] = declaration.body.statements;
+  expect(initialization.getText(source)).toMatch(/^const program = new Command\(\)\s*\.name\("workspace-tools"\)\s*\.description\("[^"]+"\);$/);
+  const final = remaining.pop();
+  expect(final?.getText(source)).toBe("return program;");
+  const registered = new Set<string>();
+  for (const statement of remaining) {
+    const match = /^program\.addCommand\((create\w+Command)\(\)\);$/.exec(statement.getText(source));
+    expect(match, statement.getText(source)).not.toBeNull();
+    if (!match) continue;
+    expect(imported.has(match[1])).toBe(true);
+    expect(registered.has(match[1])).toBe(false);
+    registered.add(match[1]);
+  }
+  expect([...registered].sort()).toEqual([...imported].filter(name => name !== "Command").sort());
+});
