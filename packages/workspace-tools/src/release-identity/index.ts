@@ -11,3 +11,4 @@ export * from "./draft-release-version-cli.js";
 export * from "./package-release-identity-cli.js";
 export * from "./persistent-draft-cli.js";
 export * from "./recovery-identity-cli.js";
+export * from "./workspace-approved-release-cli.js";
