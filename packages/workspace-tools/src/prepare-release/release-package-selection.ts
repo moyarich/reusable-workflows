@@ -72,16 +72,21 @@ export function expandIncompatibleReleaseDependents<T>(
   selected: readonly T[],
   manifest: (candidate: T) => WorkspaceManifest,
   resolveVersions: (selection: T[]) => ReadonlyMap<string, string>,
-  nameOf: (candidate: T) => string = candidate => manifest(candidate).name,
+  nameOf: (candidate: T) => string = (candidate) => manifest(candidate).name,
 ): { packages: T[]; versions: ReadonlyMap<string, string> } {
-  const included = new Map(selected.map(candidate => [nameOf(candidate), candidate]));
+  const included = new Map(
+    selected.map((candidate) => [nameOf(candidate), candidate]),
+  );
   while (true) {
     const packages = [...included.values()];
     const versions = resolveVersions(packages);
     let added = false;
     for (const candidate of eligible) {
       const name = nameOf(candidate);
-      if (!included.has(name) && hasIncompatibleWorkspaceDependency(manifest(candidate), versions)) {
+      if (
+        !included.has(name) &&
+        hasIncompatibleWorkspaceDependency(manifest(candidate), versions)
+      ) {
         included.set(name, candidate);
         added = true;
       }
@@ -156,9 +161,9 @@ export function selectChangedDraftPackages<T extends DraftCandidate>(
   if (bump === "major" || bump === "minor" || bump === "patch") {
     const expanded = expandIncompatibleReleaseDependents(
       packages,
-      packages.filter(pkg => selected.has(pkg.name)),
+      packages.filter((pkg) => selected.has(pkg.name)),
       manifest,
-      candidates => {
+      (candidates) => {
         const versions = new Map<string, string>();
         for (const pkg of candidates) {
           const version = semver.coerce(manifest(pkg).version);
@@ -167,7 +172,7 @@ export function selectChangedDraftPackages<T extends DraftCandidate>(
         }
         return versions;
       },
-      pkg => pkg.name,
+      (pkg) => pkg.name,
     );
     for (const pkg of expanded.packages) selected.add(pkg.name);
   }

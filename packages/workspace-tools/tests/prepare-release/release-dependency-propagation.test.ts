@@ -3,16 +3,48 @@ import { expandIncompatibleReleaseDependents } from "../../src/prepare-release/r
 import type { WorkspaceManifest } from "../../src/workspace/workspace.js";
 
 test("expands incompatible transitive dependencies and terminates on cycles", () => {
-  const core: WorkspaceManifest = { name: "core", version: "1.0.0", dependencies: { consumer: "^1.0.0" } };
-  const addon: WorkspaceManifest = { name: "addon", version: "1.0.0", peerDependencies: { core: "^1.0.0" } };
-  const consumer: WorkspaceManifest = { name: "consumer", version: "1.0.0", dependencies: { addon: "^1.0.0" } };
-  const compatible: WorkspaceManifest = { name: "compatible", version: "1.0.0", dependencies: { core: "*" } };
-  const result = expandIncompatibleReleaseDependents([consumer, addon, core, compatible], [core], pkg => pkg, packages => new Map(packages.map(pkg => [pkg.name, "2.0.0"])));
-  expect(result.packages.map(pkg => pkg.name)).toEqual(["core", "addon", "consumer"]);
+  const core: WorkspaceManifest = {
+    name: "core",
+    version: "1.0.0",
+    dependencies: { consumer: "^1.0.0" },
+  };
+  const addon: WorkspaceManifest = {
+    name: "addon",
+    version: "1.0.0",
+    peerDependencies: { core: "^1.0.0" },
+  };
+  const consumer: WorkspaceManifest = {
+    name: "consumer",
+    version: "1.0.0",
+    dependencies: { addon: "^1.0.0" },
+  };
+  const compatible: WorkspaceManifest = {
+    name: "compatible",
+    version: "1.0.0",
+    dependencies: { core: "*" },
+  };
+  const result = expandIncompatibleReleaseDependents(
+    [consumer, addon, core, compatible],
+    [core],
+    (pkg) => pkg,
+    (packages) => new Map(packages.map((pkg) => [pkg.name, "2.0.0"])),
+  );
+  expect(result.packages.map((pkg) => pkg.name)).toEqual([
+    "core",
+    "addon",
+    "consumer",
+  ]);
   expect(result.versions.size).toBe(3);
 });
 
 test("empty selection remains empty", () => {
   const pkg: WorkspaceManifest = { name: "core", version: "1.0.0" };
-  expect(expandIncompatibleReleaseDependents([pkg], [], candidate => candidate, () => new Map()).packages).toEqual([]);
+  expect(
+    expandIncompatibleReleaseDependents(
+      [pkg],
+      [],
+      (candidate) => candidate,
+      () => new Map(),
+    ).packages,
+  ).toEqual([]);
 });

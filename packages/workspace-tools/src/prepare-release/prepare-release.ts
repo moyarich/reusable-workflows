@@ -36,17 +36,22 @@ export function planNativeRelease(
 
   const resolveSelection = (packages: typeof eligible) =>
     resolveReleaseVersions(
-      packages.map(p => ({ name: p.manifest.name, directory: p.directory, version: p.manifest.version })),
+      packages.map((p) => ({
+        name: p.manifest.name,
+        directory: p.directory,
+        version: p.manifest.version,
+      })),
       options,
     );
   const expanded = expandIncompatibleReleaseDependents(
     eligible,
     selected,
-    pkg => pkg.manifest,
-    packages => new Map(resolveSelection(packages).map(p => [p.name, p.version])),
+    (pkg) => pkg.manifest,
+    (packages) =>
+      new Map(resolveSelection(packages).map((p) => [p.name, p.version])),
   );
   const resolved = resolveSelection(expanded.packages);
-  const versions = new Map(resolved.map(p => [p.name, p.version]));
+  const versions = new Map(resolved.map((p) => [p.name, p.version]));
   const updates: ReleaseFileUpdate[] = [];
   for (const pkg of eligible) {
     // Private applications consume local workspace packages; preparing a
