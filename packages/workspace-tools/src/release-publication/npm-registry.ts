@@ -43,17 +43,15 @@ export function queryNpmField(
     writeFileSync(npmrc, config.join("\n") + "\n", { mode: 0o600 });
     const args = [
       "view",
-      field === "versions" ? identity.name : identity.name + "@" + identity.version,
+      field === "versions"
+        ? identity.name
+        : identity.name + "@" + identity.version,
       field,
       "--registry",
       registry.url,
       "--json",
     ];
-    args.push(
-        "--prefer-online",
-        "--fetch-retries=1",
-        "--fetch-timeout=20000",
-      );
+    args.push("--prefer-online", "--fetch-retries=1", "--fetch-timeout=20000");
     const output = execFileSync("npm", args, {
       cwd: directory,
       env,
@@ -61,7 +59,13 @@ export function queryNpmField(
     });
     const response = JSON.parse(output.toString());
     if (field === "version") {
-      if (response === identity.version || (Array.isArray(response) && response.length === 1 && response[0] === identity.version)) return true;
+      if (
+        response === identity.version ||
+        (Array.isArray(response) &&
+          response.length === 1 &&
+          response[0] === identity.version)
+      )
+        return true;
       throw new Error("Unexpected exact version response");
     }
     return Array.isArray(response) && !response.length ? null : response;

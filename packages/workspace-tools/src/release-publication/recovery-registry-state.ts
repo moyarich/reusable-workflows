@@ -31,8 +31,16 @@ export function inspectRecoveryRegistryState(
       // Private GitHub Packages can conceal authorization failures behind 404.
       if (url === "https://npm.pkg.github.com") {
         const inventory = query(identity, { url, token }, "versions");
-        const versions = typeof inventory === "string" ? [inventory] : inventory;
-        if (!Array.isArray(versions) || !versions.length || versions.some(version => typeof version !== "string" || !semver.valid(version))) return "unknown";
+        const versions =
+          typeof inventory === "string" ? [inventory] : inventory;
+        if (
+          !Array.isArray(versions) ||
+          !versions.length ||
+          versions.some(
+            (version) => typeof version !== "string" || !semver.valid(version),
+          )
+        )
+          return "unknown";
         return versions.includes(identity.version) ? "unknown" : "missing";
       }
       return "missing";
@@ -48,13 +56,22 @@ export function inspectRecoveryRegistryState(
 }
 
 /** Decide registry-based recovery eligibility without performing a mutation. */
-export function evaluateRecoveryRegistryEligibility(state: RecoveryRegistryState): {
+export function evaluateRecoveryRegistryEligibility(
+  state: RecoveryRegistryState,
+): {
   verified: boolean;
   resetAllowed: boolean;
   restoreAllowed: boolean;
   requiresArtifactEquivalence: boolean;
 } {
-  const verified = [state.npm, state.github].every(status => status === "published" || status === "missing");
+  const verified = [state.npm, state.github].every(
+    (status) => status === "published" || status === "missing",
+  );
   const published = state.npm === "published" || state.github === "published";
-  return { verified, resetAllowed: verified && !published, restoreAllowed: verified, requiresArtifactEquivalence: published };
+  return {
+    verified,
+    resetAllowed: verified && !published,
+    restoreAllowed: verified,
+    requiresArtifactEquivalence: published,
+  };
 }

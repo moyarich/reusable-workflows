@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
-import { inspectRecoveryRegistryState, evaluateRecoveryRegistryEligibility } from "../../src/release-publication/recovery-registry-state.js";
+import {
+  inspectRecoveryRegistryState,
+  evaluateRecoveryRegistryEligibility,
+} from "../../src/release-publication/recovery-registry-state.js";
 
 test("inspects both registries and forwards credentials only to GitHub", () => {
   const result = inspectRecoveryRegistryState(
     { name: "@test/core", version: "1.0.0" },
     "test-token",
     (_identity, registry, field) => {
-
       if (registry.url === "https://registry.npmjs.org") {
         expect(registry.token).toBeUndefined();
         return true;
@@ -35,10 +37,30 @@ test("registry query failures remain unknown, never missing", () => {
 });
 
 test("concealed GitHub registry misses cannot authorize recovery", () => {
-  const state = inspectRecoveryRegistryState({name:"@test/core",version:"1.0.0"}, "token", () => null);
+  const state = inspectRecoveryRegistryState(
+    { name: "@test/core", version: "1.0.0" },
+    "token",
+    () => null,
+  );
   expect(state.github).toBe("unknown");
-  expect(evaluateRecoveryRegistryEligibility(state)).toEqual({verified:false,resetAllowed:false,restoreAllowed:false,requiresArtifactEquivalence:false});
+  expect(evaluateRecoveryRegistryEligibility(state)).toEqual({
+    verified: false,
+    resetAllowed: false,
+    restoreAllowed: false,
+    requiresArtifactEquivalence: false,
+  });
 });
 test("published versions block reset and require restore equivalence", () => {
-  expect(evaluateRecoveryRegistryEligibility({npm:"published",github:"missing",publishedRegistries:["https://registry.npmjs.org"]})).toEqual({verified:true,resetAllowed:false,restoreAllowed:true,requiresArtifactEquivalence:true});
+  expect(
+    evaluateRecoveryRegistryEligibility({
+      npm: "published",
+      github: "missing",
+      publishedRegistries: ["https://registry.npmjs.org"],
+    }),
+  ).toEqual({
+    verified: true,
+    resetAllowed: false,
+    restoreAllowed: true,
+    requiresArtifactEquivalence: true,
+  });
 });
