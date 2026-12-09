@@ -11,17 +11,36 @@ test("renders registry policy and blocked previews", () => {
   expect(renderRecoveryRegistryReport(registry, true)).toContain(
     "| npmjs.org | **published** | block |",
   );
-  expect(renderRecoveryRegistryReport(registry, false)).not.toContain("Reset action");
+  expect(renderRecoveryRegistryReport(registry, false)).not.toContain(
+    "Reset action",
+  );
   expect(renderResetBlockedReport()).toContain("Reset is prohibited");
-  expect(renderRestoreMismatchReport([{ error: "mismatch" }])).toContain('"error": "mismatch"');
+  expect(renderRestoreMismatchReport([{ error: "mismatch" }])).toContain(
+    '"error": "mismatch"',
+  );
 });
 
 test("renders restore identity, audit status and equivalence", () => {
   const report = renderRestoreRecoveryReport({
-    package: { name: "pkg", version: "1.0.0", registry: "https://registry.npmjs.org" },
+    package: {
+      name: "pkg",
+      version: "1.0.0",
+      registry: "https://registry.npmjs.org",
+    },
     identity: { tag: "pkg@1.0.0" },
-    source: { kind: "commit", resolvedKind: "commit", value: "a|b\n<test>", commit: "a".repeat(40) },
-    backup: { releaseId: "1", bodyBase64: "", updatedAt: "", seedSha: "", disposition: "audit-only" },
+    source: {
+      kind: "commit",
+      resolvedKind: "commit",
+      value: "a|b\n<test>",
+      commit: "a".repeat(40),
+    },
+    backup: {
+      releaseId: "1",
+      bodyBase64: "",
+      updatedAt: "",
+      seedSha: "",
+      disposition: "audit-only",
+    },
     registry: { npm: "published", github: "absent" },
     matchedTag: "",
     status: "matched",
