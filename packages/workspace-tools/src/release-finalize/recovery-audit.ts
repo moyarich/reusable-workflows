@@ -1,5 +1,8 @@
 import type { ReleaseCandidate } from "./find-canonical-release.js";
-import { queryGitHubReleases, type GitHubReleaseListResult } from "./github-releases.js";
+import {
+  queryGitHubReleases,
+  type GitHubReleaseListResult,
+} from "./github-releases.js";
 import { lookupGitHubTagRef, type GitHubTagRef } from "./github-tag-ref.js";
 
 export type RecoveryAuditOperation = "reset" | "restore";
@@ -54,7 +57,12 @@ export function observeRecoveryAudit(
 ): RecoveryAuditObservation {
   if (!tag)
     return {
-      snapshot: { tag: null, tag_state: "unknown", release_state: "unknown", release: null },
+      snapshot: {
+        tag: null,
+        tag_state: "unknown",
+        release_state: "unknown",
+        release: null,
+      },
       warnings: ["Recovery target was not resolved"],
     };
   const warnings: string[] = [];
@@ -62,14 +70,22 @@ export function observeRecoveryAudit(
   try {
     inventory = dependencies.releases(repository);
   } catch {
-    inventory = { state: "unknown", reason: "Unable to fetch recovery audit releases" };
+    inventory = {
+      state: "unknown",
+      reason: "Unable to fetch recovery audit releases",
+    };
   }
   let release: RecoveryAuditRelease | null = null;
   let releaseState: RecoveryAuditState = "unknown";
   if (inventory.state === "unknown") warnings.push(inventory.reason);
   else {
-    const matches = inventory.releases.filter((record) => record.tag_name === tag);
-    if (matches.length > 1) warnings.push("Several release records share the tag; audit state is ambiguous");
+    const matches = inventory.releases.filter(
+      (record) => record.tag_name === tag,
+    );
+    if (matches.length > 1)
+      warnings.push(
+        "Several release records share the tag; audit state is ambiguous",
+      );
     else {
       release = matches[0] ?? null;
       releaseState = release ? "present" : "absent";
@@ -99,20 +115,26 @@ export function createRecoveryBeforeSnapshot(
   observation: RecoveryAuditObservation,
 ): RecoveryBeforeSnapshot {
   const { snapshot, warnings } = observation;
-  if (!snapshot.tag || snapshot.tag_state === "unknown" || snapshot.release_state === "unknown")
+  if (
+    !snapshot.tag ||
+    snapshot.tag_state === "unknown" ||
+    snapshot.release_state === "unknown"
+  )
     throw Error("Before-state cannot be verified: " + warnings.join("; "));
   const release = snapshot.release;
   return {
     tag: snapshot.tag,
     tag_state: snapshot.tag_state,
     tag_sha: snapshot.tag_sha ?? "",
-    release: release ? {
-      id: release.id,
-      name: release.name ?? null,
-      draft: release.draft,
-      immutable: release.immutable ?? null,
-      prerelease: release.prerelease ?? null,
-      updated_at: release.updated_at ?? null,
-    } : null,
+    release: release
+      ? {
+          id: release.id,
+          name: release.name ?? null,
+          draft: release.draft,
+          immutable: release.immutable ?? null,
+          prerelease: release.prerelease ?? null,
+          updated_at: release.updated_at ?? null,
+        }
+      : null,
   };
 }
