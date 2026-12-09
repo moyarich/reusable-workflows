@@ -7,7 +7,7 @@ args=( "--directory=$SCAN_DIRECTORY" --json )
 [ "$REQUIRE_TEST" = "true" ] && args+=(--require-test-script)
 [ "$REQUIRE_BUILD" = "true" ] && args+=(--require-build-script)
 
-report="$(node "$BIN_DIR/discover-packages.mjs" "${args[@]}")"
+report="$(discover-packages "${args[@]}")"
 packages="$(jq -c '.included' <<<"$report")"
 matrix="$(jq -cn --argjson packages "$packages" '{include:$packages}')"
 count="$(jq '.included | length' <<<"$report")"

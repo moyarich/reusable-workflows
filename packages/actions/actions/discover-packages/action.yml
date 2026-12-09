@@ -1,15 +1,7 @@
 name: Discover Packages
-description: Discover repository packages and emit normalized package and matrix metadata.
+description: Discover repository packages using an installed Workspace Tools package. Run setup-workspace-tools first.
 
 inputs:
-  workspace-tools-source:
-    description: "registry:npm:latest, checkout:current, or checkout:upstream;branch:main"
-    required: false
-    default: ""
-  workspace-tools-build-command:
-    description: Build command for checkout sources.
-    required: false
-    default: npm run build --workspace @moyarich/workspace-tools
   packages-directory:
     description: Directory containing direct-child packages when workspace discovery is disabled.
     required: false
@@ -36,10 +28,6 @@ inputs:
   write-summary:
     description: Render the package discovery report in the job summary.
     default: "false"
-  bin-dir:
-    description: Directory of an already installed Workspace Tools package.
-    required: false
-    default: ""
 outputs:
   packages:
     value: ${{ steps.discover.outputs.packages }}
@@ -53,17 +41,9 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Resolve workspace tools
-      id: workspace-tools
-      if: ${{ inputs.bin-dir == '' }}
-      uses: moyarich/reusable-workflows/actions/setup-workspace-tools@main
-      with:
-        workspace-tools-source: ${{ inputs.workspace-tools-source }}
-        build-command: ${{ inputs.workspace-tools-build-command }}
     - id: discover
       shell: bash
       env:
-        BIN_DIR: ${{ inputs.bin-dir || steps.workspace-tools.outputs.bin-dir }}
         SCAN_DIRECTORY: ${{ inputs.packages-directory }}
         DISCOVERY_MODE: ${{ inputs.use-workspaces }}
         INCLUDE_ROOT: ${{ inputs.include-root-package }}

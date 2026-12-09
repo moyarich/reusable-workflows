@@ -158,7 +158,6 @@ jobs:
         name: Discover packages
         uses: ./.github/reusable-workflows-runtime/actions/discover-packages
         with:
-          bin-dir: ${{ steps.workspace-tools.outputs.bin-dir }}
           packages-directory: ${{ inputs.packages-directory }}
           use-workspaces: ${{ inputs.use-workspaces }}
           include-root-package: ${{ inputs.include-root-package }}
