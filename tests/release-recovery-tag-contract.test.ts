@@ -144,9 +144,6 @@ describe("live recovery mutation protection", () => {
       ),
       "utf8",
     );
-    expect(move).toContain(
-      'workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft',
-    );
-    expect(move).toContain("git push --force-with-lease=");
+    expect(move).toContain("workspace-tools release-tag-move");
   });
 });
