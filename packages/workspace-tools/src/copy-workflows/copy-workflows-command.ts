@@ -24,10 +24,3 @@ export function createCopyWorkflowCommand(): Command {
     .option("--workflow <name>", "workflow name or all", "")
     .action(copyWorkflow);
 }
-
-/** Invoke the CLI explicitly. */
-export async function runCopyWorkflowCli(
-  argv: string[] = process.argv,
-): Promise<void> {
-  await createCopyWorkflowCommand().parseAsync(argv);
-}

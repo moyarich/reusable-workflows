@@ -115,10 +115,3 @@ export function createBrowserCommand(): Command {
     .name("browser")
     .description("Browser extension publishing utilities");
 }
-
-/** Invoke the browser extension CLI explicitly. */
-export async function runBrowserExtensionCli(
-  argv: string[] = process.argv,
-): Promise<void> {
-  await createBrowserExtensionProgram().parseAsync(argv);
-}
