@@ -74,7 +74,9 @@ function fixture(
       execFileSync(
         process.execPath,
         [
-          fileURLToPath(new URL("../../dist/bin/workspace-tools.mjs", import.meta.url)),
+          fileURLToPath(
+            new URL("../../dist/bin/workspace-tools.mjs", import.meta.url),
+          ),
           script,
         ],
         { cwd: root, env: { ...env, ...overrides }, stdio: "pipe" },
