@@ -34,7 +34,7 @@ import { createFindCanonicalReleaseCommand } from "../release-finalize/canonical
 import { createReleaseRecordCommand } from "../release-publication/release-record-cli.js";
 import { createPublicationContentCommand } from "../release-publication/publication-content-cli.js";
 import { createPublicationGuardsCommand } from "../release-publication/publication-guards-cli.js";
-import { runSelection as runCheckDistAction } from "../check-dist/select.js";
+import { runCheckDistAction } from "../check-dist/select.js";
 import { runCopyAction } from "../copy-files-to-another-repository/copy-files.js";
 import { runReleaseDraftSyncAction } from "../release-draft-sync/release-draft-sync.js";
 import { runValidateReleaseIdentityAction } from "../validate-release-identity/validate-release-identity.js";

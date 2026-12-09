@@ -1,5 +1,5 @@
 /** Pure parsing and verification for workflow dispatch. */
-export type WorkflowRun = {
+export type DispatchWorkflowRun = {
   id: number;
   event: string;
   path: string;
@@ -52,7 +52,7 @@ export function normalizeWorkflowInputs(
 }
 
 export function assertRun(
-  run: WorkflowRun,
+  run: DispatchWorkflowRun,
   {
     id,
     sha,

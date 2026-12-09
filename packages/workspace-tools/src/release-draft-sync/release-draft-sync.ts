@@ -1,6 +1,6 @@
 import { formatReleaseCommits } from "./commit-rules.js";
 import {
-  changelogSection,
+  draftChangelogSection,
   hasMeaningfulGeneratedBody,
 } from "./release-note-rules.js";
 import { reconcileReleaseBody } from "./release-body-rules.js";
@@ -59,7 +59,7 @@ function runReleaseDraftSyncAction(): void {
     : "";
   const curatedNotes =
     version && existsSync(changelogPath)
-      ? changelogSection(readFileSync(changelogPath, "utf8"), version)
+      ? draftChangelogSection(readFileSync(changelogPath, "utf8"), version)
       : "";
   const commitNotes =
     !curatedNotes &&

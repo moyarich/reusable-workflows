@@ -1,4 +1,4 @@
-import type { WorkflowRun } from "./dispatch-rules.js";
+import type { DispatchWorkflowRun } from "./dispatch-rules.js";
 import {
   assertRun,
   normalizeWorkflowInputs,
@@ -79,12 +79,12 @@ export async function dispatchAndWait({
   const deadline = Date.now() + timeoutSeconds * 1000;
   let failures = 0;
   while (true) {
-    let run: WorkflowRun | undefined;
+    let run: DispatchWorkflowRun | undefined;
     try {
       const response = await request(`${base}/actions/runs/${id}`, { headers });
       if (!response.ok) throw new Error(`Run lookup HTTP ${response.status}`);
       failures = 0;
-      run = (await response.json()) as WorkflowRun;
+      run = (await response.json()) as DispatchWorkflowRun;
     } catch (error) {
       if (++failures >= 3) throw error;
     }

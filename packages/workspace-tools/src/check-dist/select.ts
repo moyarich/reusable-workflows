@@ -48,7 +48,7 @@ function discoverLocalPackages(): Package[] {
 }
 
 /** Read CI inputs and emit GitHub outputs; called only by the CLI entrypoint. */
-export function runSelection(env: NodeJS.ProcessEnv = process.env): void {
+export function runCheckDistAction(env: NodeJS.ProcessEnv = process.env): void {
   const report = env.DISCOVERED
     ? (JSON.parse(env.DISCOVERED) as { included: Package[] })
     : { included: discoverLocalPackages() };

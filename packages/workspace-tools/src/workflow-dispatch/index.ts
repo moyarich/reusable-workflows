@@ -1,1 +1,2 @@
-export { runWorkflowDispatchAction } from "./workflow-dispatch.js";
+export * from "./dispatch-rules.js";
+export * from "./workflow-dispatch.js";
