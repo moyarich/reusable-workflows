@@ -15,6 +15,9 @@ outputs:
   bin-dir:
     description: Directory containing workspace-tools executables.
     value: ${{ steps.resolve.outputs.bin-dir }}
+  package-dir:
+    description: Installed package directory.
+    value: ${{ steps.package.outputs.directory }}
   source:
     description: Resolved tooling source.
     value: ${{ steps.resolve.outputs.source }}
@@ -150,3 +153,22 @@ runs:
           args+=(--release-bin "$(readlink -f "$(command -v workspace-release)")")
         fi
         node "$SETUP_CLI" setup-workspace-tools "${args[@]}"
+
+    - name: Install Workspace Tools package for consumers
+      id: package
+      shell: bash
+      env:
+        BIN_DIR: ${{ steps.resolve.outputs.bin-dir }}
+      run: |
+        set -euo pipefail
+        package="$(realpath "$BIN_DIR/../..")"
+        prefix="$RUNNER_TEMP/workspace-tools-consumer"
+        mkdir -p "$prefix"
+        if [ ! -f "$prefix/package.json" ]; then
+          printf '{"private":true,"type":"module"}\n' > "$prefix/package.json"
+        fi
+        archive="$(npm pack "$package" --ignore-scripts --pack-destination "$prefix" --json | jq -er '.[0].filename')"
+        npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$prefix/$archive"
+        echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
+        echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
+        echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
