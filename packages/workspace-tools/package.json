@@ -81,9 +81,6 @@
     "./cli": {
       "import": "./dist/bin/cli-entries.js"
     },
-    "./release/bulk-publish-plan": {
-      "import": "./dist/publish/bulk-publish-plan-cli.js"
-    },
     "./release/check-npm-publication": {
       "import": "./dist/release-publication/npm-publication-check-cli.js"
     },

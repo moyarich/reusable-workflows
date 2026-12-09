@@ -1,2 +1,2 @@
 set -euo pipefail
-node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/bulk-publish-plan)"
+workspace-tools bulk-publish-plan
