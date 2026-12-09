@@ -1,4 +1,7 @@
-import { releaseMutationDisposition, type ReleaseMutationDisposition } from "./immutable-release-policy.js";
+import {
+  releaseMutationDisposition,
+  type ReleaseMutationDisposition,
+} from "./immutable-release-policy.js";
 import { validateReleaseMarker } from "../release-identity/release-marker.js";
 
 export interface RecoveryReleaseBackupRecord {

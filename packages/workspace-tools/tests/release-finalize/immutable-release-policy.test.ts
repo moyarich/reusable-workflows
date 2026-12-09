@@ -9,8 +9,12 @@ test("immutable releases are never eligible for mutation", () => {
   expect(releaseMutationDisposition({})).toBe("eligible");
   expect(releaseMutationDisposition({ immutable: false })).toBe("eligible");
   expect(releaseMutationDisposition({ immutable: true })).toBe("blocked");
-  expect(releaseMutationDisposition({ immutable: true }, true)).toBe("audit-only");
+  expect(releaseMutationDisposition({ immutable: true }, true)).toBe(
+    "audit-only",
+  );
   expect(() => assertMutableRelease({ immutable: true })).toThrow("immutable");
   expect(() => assertMutableRelease({ immutable: false })).not.toThrow();
-  expect(() => releaseMutationDisposition({ immutable: "false" } as never)).toThrow();
+  expect(() =>
+    releaseMutationDisposition({ immutable: "false" } as never),
+  ).toThrow();
 });

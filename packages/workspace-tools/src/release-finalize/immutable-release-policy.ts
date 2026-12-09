@@ -9,7 +9,10 @@ export function releaseMutationDisposition(
   release: ImmutableReleaseState | null,
   allowAuditOnly = false,
 ): ReleaseMutationDisposition {
-  if (release?.immutable !== undefined && typeof release.immutable !== "boolean")
+  if (
+    release?.immutable !== undefined &&
+    typeof release.immutable !== "boolean"
+  )
     throw Error("Invalid release immutability state");
   if (!release?.immutable) return "eligible";
   return allowAuditOnly ? "audit-only" : "blocked";
