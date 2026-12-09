@@ -80,6 +80,29 @@ jobs:
           assert.equal(createRootCliCommand().name(), "workspace-tools");
           assert(createRootCliCommand().commands.some(command => command.name() === "release-artifact"));
           NODE
+          # Import every compiled module through the real package exports in a clean process.
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readdirSync } from "node:fs";
+          import { dirname, join, relative } from "node:path";
+          import { fileURLToPath } from "node:url";
+          import { spawnSync } from "node:child_process";
+          const name = "@moyarich/workspace-tools";
+          const dist = dirname(fileURLToPath(import.meta.resolve(name)));
+          const modules = [name, ...readdirSync(dist, { recursive: true, withFileTypes: true })
+            .filter(entry => entry.isFile() && entry.name.endsWith(".js"))
+            .map(entry => name + "/" + relative(dist, join(entry.parentPath, entry.name)).replace(/\\.js$/, ""))];
+          for (const specifier of modules) {
+            const probe = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(process.argv[1]);", specifier], {
+              encoding: "utf8", timeout: 10000, env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" }
+            });
+            assert.ifError(probe.error);
+            assert.equal(probe.status, 0, specifier + ": " + probe.stderr);
+            assert.equal(probe.stdout, "", specifier + " emitted stdout during import");
+            assert.equal(probe.stderr, "", specifier + " emitted stderr during import");
+          }
+          console.log("Verified silent native imports:", modules.length);
+          NODE
           # Exercise the installed native parser through both public API and CLI.
           cat > jsdoc-smoke.ts <<'TS'
           /** Documented function. */

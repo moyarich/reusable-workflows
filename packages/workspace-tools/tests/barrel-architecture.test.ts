@@ -176,6 +176,14 @@ test("runtime module dependencies are acyclic", () => {
     if (!source.fileName.startsWith(root) || source.isDeclarationFile) continue;
     const edges = new Set<string>();
     graph.set(source.fileName, edges);
+    function dynamicImports(node: ts.Node) {
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword && node.arguments.length && ts.isStringLiteralLike(node.arguments[0])) {
+        const resolved = ts.resolveModuleName(node.arguments[0].text, source.fileName, program.getCompilerOptions(), ts.sys).resolvedModule;
+        if (resolved?.resolvedFileName.startsWith(root) && !resolved.resolvedFileName.endsWith(".d.ts")) edges.add(resolved.resolvedFileName);
+      }
+      ts.forEachChild(node, dynamicImports);
+    }
+    dynamicImports(source);
     for (const statement of source.statements) {
       if (
         !ts.isImportDeclaration(statement) &&
