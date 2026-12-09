@@ -1,0 +1,12 @@
+name: preview shared release plan
+description: preview shared release plan using Workspace Tools.
+outputs:
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -344,13 +344,7 @@ jobs:
         if: steps.automatic-planner.outputs.enabled == 'true'
         env:
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          RELEASES_FILE="$RUNNER_TEMP/persistent-draft-releases.json"
-          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
-          export RELEASES_FILE
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "release-identity/persistent-draft-cli")"
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-preserve-existing-automatic-draft-identity
 
       - name: Select shared release planning
         id: planner
@@ -388,46 +382,7 @@ jobs:
           BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
           STATE: ${{ inputs.changesets-state }}
           NODE_AUTH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          plan="$(mktemp -d "$RUNNER_TEMP/draft-plan.XXXXXX")"
-          trap 'rm -rf "$plan"' EXIT
-          # Authenticate only to GitHub Packages; never send the GitHub token to npmjs.
-          umask 077
-          export npm_config_userconfig="$plan/npmrc"
-          printf '%s\n' '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > "$npm_config_userconfig"
-          selector="${PACKAGE_NAME:-${TARGET_PATH:-.}}"
-          if [[ "$TARGET_PATH" == "." && "$PACKAGE_NAME" == root ]]; then
-            selector=.
-          fi
-          args=()
-          if [[ -z "$STATE" ]]; then
-            args+=(--draft-scope)
-          fi
-          if [[ -n "$STATE" ]]; then
-            printf '%s\n' "$STATE" > "$plan/state.json"
-            args+=(--changesets-state "$plan/state.json")
-          fi
-          workspace-prepare-release \
-            --package "$selector" --version-mode "$MODE" \
-            --version-bump "$BUMP" --initial-version "$INITIAL_VERSION" \
-            --manifest "$plan/manifest.json" "${args[@]}"
-          PLAN_FILE="$plan/manifest.json" node --input-type=module <<'NODE'
-          import { readFileSync, appendFileSync } from 'node:fs';
-          const e = process.env;
-          const { packages } = JSON.parse(readFileSync(e.PLAN_FILE, 'utf8'));
-          const matches = packages.filter(p =>
-            (!e.PACKAGE_NAME || p.name === e.PACKAGE_NAME || (e.PACKAGE_NAME === "root" && e.TARGET_PATH === ".")) &&
-            (!e.TARGET_PATH || p.directory === e.TARGET_PATH) &&
-            (e.PACKAGE_NAME || e.TARGET_PATH || p.directory === '.')
-          );
-          if (matches.length !== 1 || !/^\d+\.\d+\.\d+$/.test(matches[0].version))
-            throw Error('Shared release plan must contain exactly one stable target identity');
-          appendFileSync(e.GITHUB_OUTPUT, 'version=' + matches[0].version + '\n');
-          NODE
-          git diff --exit-code
-          git diff --cached --exit-code
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-preview-shared-release-plan
 
       - name: Resolve requested release version
         id: resolve-version
@@ -442,26 +397,13 @@ jobs:
           PREFIX: ${{ inputs.tag-prefix }}
           DIRECTORY: ${{ inputs.package-directory }}
           INITIAL: ${{ inputs.initial-version }}
-        shell: bash
-        run: |
-          node .github/reusable-workflows-runtime/actions/release/draft-release-version.mjs
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-resolve-requested-release-version
 
       - name: Generate Release Drafter config
         id: config
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          GENERATED=".github/release-drafter-generated.yml"
-
-          RUNTIME=.github/reusable-workflows-runtime
-          node "$RUNTIME/actions/release/release-drafter-config.mjs" \
-            "$RUNTIME/.github/release-drafter-template.yml" "$GENERATED"
-
-          echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
         env:
-          INPUT_VERSION: ${{ steps.resolve-version.outputs.version || inputs.version }}
-          GENERATED: .github/release-drafter-generated.yml
+          ACTION_CONTEXT_1: ${{ steps.resolve-version.outputs.version || inputs.version }}
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-generate-release-drafter-config
 
       - name: Resolve version and discover release changes
         id: native
@@ -479,89 +421,12 @@ jobs:
       # Package identity alone must never select a draft from another version.
       - name: Match existing draft by exact tag
         id: match
-        shell: bash
         env:
           RESOLVED_VERSION: ${{ steps.native.outputs.resolved_version }}
           TARGET_KEY: ${{ steps.history.outputs.target-key }}
           NATIVE_TAG: ${{ steps.native.outputs.tag_name }}
           NATIVE_NAME: ${{ steps.native.outputs.name }}
-        run: |
-          set -euo pipefail
-          if [ -z "$RESOLVED_VERSION" ] && [ -z "$RELEASE_TAG_INPUT" ]; then
-            echo "::error::Cannot match an existing draft without a resolved version or explicit tag."
-            exit 1
-          fi
-          EXPECTED_TAG="$NATIVE_TAG"
-          RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-          CANONICAL="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
-          EXISTING="$(jq -c 'select(.draft == true)' <<< "$CANONICAL")"
-          # An old opaque draft without canonical metadata cannot safely be adopted.
-          # Block competing records with the same release name instead of creating a duplicate.
-          legacy="$(jq -c --arg name "$NATIVE_NAME" --arg id "$(jq -r '.id // empty' <<< "$EXISTING")" '[.[][] | select(.draft and (.tag_name | startswith("untagged-")) and .name == $name and (.id | tostring) != $id)]' <<< "$RELEASES")"
-          if [ "$(jq length <<< "$legacy")" != "0" ]; then
-            echo "::error::Unresolved competing draft(s) for $EXPECTED_TAG: $(jq -r 'map(.id | tostring) | join(", ")' <<< "$legacy"). Reconcile draft identity metadata before retrying."
-            exit 1
-          fi
-
-          EXISTING_BODY_FILE="$RUNNER_TEMP/existing-release-body.md"
-          : > "$EXISTING_BODY_FILE"
-
-          EXISTING_ID=""
-          EXISTING_URL=""
-          EXISTING_TAG=""
-          EXISTING_UPDATED_AT=""
-          SEED_SHA=""
-
-          if [ -n "$EXISTING" ]; then
-            EXISTING_ID="$(jq -r '.id' <<< "$EXISTING")"
-            EXISTING_URL="$(jq -r '.html_url' <<< "$EXISTING")"
-            EXISTING_TAG="$(jq -r '.tag_name' <<< "$EXISTING")"
-            EXISTING_UPDATED_AT="$(jq -r '.updated_at // .created_at // ""' <<< "$EXISTING")"
-            jq -r '.body // ""' <<< "$EXISTING" > "$EXISTING_BODY_FILE"
-
-            SEED_SHA="$(
-              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p; s/^seed-sha=\(.*\)$/\1/p'                 "$EXISTING_BODY_FILE" |
-                head -n 1
-            )"
-
-            # Existing unmarked drafts are authoritative. Establish a migration
-            # baseline from the draft's last update so historical PRs are not
-            # replayed, while PRs merged after that draft state can append.
-            if [ -z "$SEED_SHA" ]; then
-              if [ -n "$EXISTING_UPDATED_AT" ]; then
-                SEED_SHA="$(git rev-list -1 --before="$EXISTING_UPDATED_AT" HEAD)"
-              fi
-
-              if [ -z "$SEED_SHA" ]; then
-                SEED_SHA="$(git rev-parse HEAD^ 2>/dev/null || git rev-parse HEAD)"
-              fi
-            fi
-          elif [ -n "$SEED_BODY_BASE64" ]; then
-            printf '%s' "$SEED_BODY_BASE64" | base64 --decode > "$EXISTING_BODY_FILE"
-
-            SEED_SHA="$(
-              sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p; s/^seed-sha=\(.*\)$/\1/p' "$EXISTING_BODY_FILE" |
-                head -n 1
-            )"
-
-            if [ -z "$SEED_SHA" ] && [ -n "$SEED_UPDATED_AT" ]; then
-              SEED_SHA="$(git rev-list -1 --before="$SEED_UPDATED_AT" HEAD)"
-            fi
-
-            if [ -z "$SEED_SHA" ]; then
-              SEED_SHA="$(git rev-parse HEAD^ 2>/dev/null || git rev-parse HEAD)"
-            fi
-          fi
-
-
-          {
-            echo "expected-tag=$EXPECTED_TAG"
-            echo "existing-id=$EXISTING_ID"
-            echo "existing-url=$EXISTING_URL"
-            echo "existing-tag=$EXISTING_TAG"
-            echo "existing-body-file=$EXISTING_BODY_FILE"
-            echo "seed-sha=$SEED_SHA"
-          } >> "$GITHUB_OUTPUT"
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-match-existing-draft-by-exact-tag
 
       - name: Discover changes since preserved draft baseline
         id: drafter
@@ -736,125 +601,7 @@ jobs:
           AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
           PREVIOUS_TAG: ${{ steps.persistent.outputs.baseline-tag || steps.history.outputs.previous-tag }}
           NATIVE_BODY: ${{ steps.native.outputs.body }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # A path-scoped PR can touch only tests or release bookkeeping.
-          # Compare the actual package tree against its last published tag.
-          # Keep explicit release requests, first releases, root targets, and
-          # custom include-path scopes unchanged.
-          if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -n "$TARGET_PATH" ] && [ "$TARGET_PATH" != "." ] && [ "$INCLUDE_PATHS" = "[]" ] && [ -z "$SEED_BODY_BASE64" ]; then
-            HAS_PACKAGE_CHANGES="$(node --input-type=module <<'NODE'
-          import { execFileSync } from "node:child_process";
-          const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
-          const dir = process.env.TARGET_PATH.replace(/\/$/, "");
-          const tag = process.env.PREVIOUS_TAG;
-          const files = git("diff", "--no-renames", "--name-only", "-z", tag, "HEAD", "--", dir)
-            .split("\0").filter(Boolean);
-          const changed = files.some((file) => {
-            const local = file.slice(dir.length + 1);
-            if (local === "package.json") {
-              const before = JSON.parse(git("show", tag + ":" + file));
-              const after = JSON.parse(git("show", "HEAD:" + file));
-              const normalize = (value) => {
-                if (Array.isArray(value)) return value.map(normalize);
-                if (value && typeof value === "object") return Object.fromEntries(
-                  Object.keys(value).sort().map(key => [key, normalize(value[key])]));
-                return value;
-              };
-              for (const key of ["version", "devDependencies"]) {
-                delete before[key];
-                delete after[key];
-              }
-              // npm treats an omitted private flag as false. Making the
-              // default explicit does not change the published package.
-              if (before.private === false) delete before.private;
-              if (after.private === false) delete after.private;
-              return JSON.stringify(normalize(before)) !== JSON.stringify(normalize(after));
-            }
-            if (/^(?:CHANGELOG\.md|package-lock\.json)$/i.test(local)) return false;
-            if (/(?:^|\/)(?:tests?|__tests__|__mocks__|__snapshots__)(?:\/|$)/.test(local)) return false;
-            if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(local)) return false;
-            return true;
-          });
-          process.stdout.write(String(changed));
-          NODE
-            )"
-            if [ "$HAS_PACKAGE_CHANGES" = "false" ]; then
-              echo "No release-relevant package changes since $PREVIOUS_TAG."
-              echo "eligible=false" >> "$GITHUB_OUTPUT"
-              echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-
-          # The shared template marks each included merged PR. Do not create
-          # empty follow-up drafts for packages without eligible changes.
-          if [ "$AUTO_DRAFT" = "true" ] && [ -n "$PREVIOUS_TAG" ] && [ -z "$EXISTING_ID" ] && ! grep -Eq '<!-- release-draft-sync:pr=[0-9]+ -->' <<< "$NATIVE_BODY"; then
-            echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "url=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Native v7.11.0 picks the first draft matching tag-prefix, not
-          # the requested tag. Narrow its write configuration to the complete
-          # tag and fail closed if another draft could match that prefix.
-          # Keep the published-release baseline from the discovery pass.
-          RELEASES_FILE="$RUNNER_TEMP/native-write-releases.json"
-          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
-          export RELEASES_FILE
-          node --input-type=module <<'NODE'
-          import { selectCanonicalRelease } from "./.github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs";
-          const { writeReleaseMarker } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-marker"], { encoding: "utf8" }).trim());
-          import { readPublication } from "./.github/reusable-workflows-runtime/actions/release/finalize-staged-releases.mjs";
-          import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
-          import { execFileSync } from "node:child_process";
-          const e = process.env;
-          const releases = JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat();
-          const tag = e.RELEASE_TAG;
-          if (!tag || !e.RELEASE_VERSION || !e.RELEASE_NAME) throw Error("Missing release identity");
-          const selection = selectCanonicalRelease(releases, tag);
-          if (selection.action === "skipped") {
-            appendFileSync(e.GITHUB_OUTPUT, "eligible=false\nreason=already published\n");
-            process.exit(0);
-          }
-          const existing = selection.release;
-          if (existing && readPublication(existing.body)?.tag === tag) {
-            appendFileSync(e.GITHUB_OUTPUT, "eligible=false\nreason=already staged\n");
-            process.exit(0);
-          }
-          if (String(existing?.id ?? "") !== e.EXISTING_ID)
-            throw Error("Draft identity changed during reconciliation; rerun");
-          if (existing && (existing.body ?? "").trimEnd() !== readFileSync(e.EXISTING_BODY_FILE, "utf8").trimEnd())
-            throw Error("Draft notes changed during reconciliation; rerun");
-          const body = writeReleaseMarker(readFileSync(e.BODY_FILE, "utf8"), {
-            package: e.PACKAGE_NAME || e.TARGET_KEY,
-            version: e.RELEASE_VERSION,
-            tag,
-            target: e.TARGET_KEY,
-            "seed-sha": e.SEED_SHA,
-          });
-          writeFileSync(e.BODY_FILE, body + "\n");
-          // The native renderer expands version variables in its second pass.
-          // Fail closed on literal reserved tokens rather than altering curated notes.
-          const reserved = /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;
-          if (reserved.test(body)) throw Error("Curated notes contain a literal Release Drafter version token");
-          let nonce = "MOYA_LITERAL_DOLLAR";
-          while (body.includes(nonce)) nonce += "_";
-          const config = {
-            "tag-prefix": tag,
-            "tag-template": tag,
-            "name-template": e.RELEASE_NAME,
-            template: body.replace(/\$(?=[A-Z_])/g, nonce),
-            replacers: [{ search: nonce, replace: "$$" }],
-            prerelease: existing?.prerelease ?? false,
-            latest: false
-          };
-          writeFileSync(".github/release-drafter-write.json", JSON.stringify(config));
-          const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-          appendFileSync(e.GITHUB_OUTPUT, "eligible=true\nhead=" + head + "\n");
-          NODE
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-check-release-eligibility-and-prepare-native-write
 
       - name: Preview exact-tag native write
         id: write-preview
@@ -1002,52 +749,7 @@ jobs:
           BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
           RELEASE_URL: ${{ steps.write-native.outputs.html_url }}
           DRY_RUN: ${{ inputs.dry-run }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ "$SUPERSEDED" == true ]]; then
-            echo "action=skipped" >> "$GITHUB_OUTPUT"
-            echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          DELIMITER="RELEASE_BODY_$(date +%s%N)"
-          {
-            echo "body<<$DELIMITER"
-            cat "$BODY_FILE"
-            echo "$DELIMITER"
-          } >> "$GITHUB_OUTPUT"
-          if [ "$ELIGIBLE" != "true" ]; then
-            echo "action=skipped" >> "$GITHUB_OUTPUT"
-            echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$ACTUAL_TAG" != "$RELEASE_TAG" ] || [ "$(cat "$BODY_FILE")" != "$(printf '%s' "$ACTUAL_BODY")" ]; then
-            echo "::error::Native Release Drafter returned unexpected tag or body."
-            exit 1
-          fi
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "action=previewed" >> "$GITHUB_OUTPUT"
-            echo "url=$EXISTING_URL" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -z "$RELEASE_ID" ] || { [ -n "$EXISTING_ID" ] && [ "$RELEASE_ID" != "$EXISTING_ID" ]; }; then
-            echo "::error::Native Release Drafter did not update the expected release ID."
-            exit 1
-          fi
-          RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
-          verified="$(jq -c '[.]' <<< "$RELEASE" | node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG")"
-          if ! jq -e --arg id "$RELEASE_ID" '.draft == true and (.id | tostring) == $id' <<< "$verified" >/dev/null; then
-            echo "::error::Draft verification failed: release ID $RELEASE_ID, canonical tag $RELEASE_TAG, returned tag $(jq -r .tag_name <<< "$RELEASE")."
-            exit 1
-          fi
-          if [ "$(jq -r '.body // ""' <<< "$RELEASE")" != "$(cat "$BODY_FILE")" ]; then
-            echo "::error::Stored release notes differ from the reconciled body."
-            exit 1
-          fi
-          ACTION=created
-          if [ -n "$EXISTING_ID" ]; then ACTION=updated; fi
-          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
-          echo "url=$RELEASE_URL" >> "$GITHUB_OUTPUT"
+        uses: ./.github/reusable-workflows-runtime/actions/release-drafter-verify-release-result
 
       - name: Release details
         if: always()

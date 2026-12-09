@@ -1,0 +1,21 @@
+name: publish one configured registry
+description: publish one configured registry using Workspace Tools.
+outputs:
+  evidence:
+    description: evidence
+    value: ${{ steps.operation.outputs.evidence }}
+  reason:
+    description: reason
+    value: ${{ steps.operation.outputs.reason }}
+  registry:
+    description: registry
+    value: ${{ steps.operation.outputs.registry }}
+  status:
+    description: status
+    value: ${{ steps.operation.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

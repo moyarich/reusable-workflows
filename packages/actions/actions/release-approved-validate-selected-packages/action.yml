@@ -1,0 +1,12 @@
+name: validate selected packages
+description: validate selected packages using Workspace Tools.
+outputs:
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

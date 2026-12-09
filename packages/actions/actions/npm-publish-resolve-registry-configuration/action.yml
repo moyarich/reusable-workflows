@@ -1,0 +1,15 @@
+name: resolve registry configuration
+description: resolve registry configuration using Workspace Tools.
+outputs:
+  required-targets-json:
+    description: required-targets-json
+    value: ${{ steps.operation.outputs.required-targets-json }}
+  targets-json:
+    description: targets-json
+    value: ${{ steps.operation.outputs.targets-json }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

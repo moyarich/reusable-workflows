@@ -1,0 +1,54 @@
+name: resolve package identity
+description: resolve package identity using Workspace Tools.
+outputs:
+  backup-body-base64:
+    description: backup-body-base64
+    value: ${{ steps.operation.outputs.backup-body-base64 }}
+  backup-release-id:
+    description: backup-release-id
+    value: ${{ steps.operation.outputs.backup-release-id }}
+  backup-updated-at:
+    description: backup-updated-at
+    value: ${{ steps.operation.outputs.backup-updated-at }}
+  blocked:
+    description: blocked
+    value: ${{ steps.operation.outputs.blocked }}
+  changelog:
+    description: changelog
+    value: ${{ steps.operation.outputs.changelog }}
+  directory:
+    description: directory
+    value: ${{ steps.operation.outputs.directory }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  package-version:
+    description: package-version
+    value: ${{ steps.operation.outputs.package-version }}
+  previous-tag-commit:
+    description: previous-tag-commit
+    value: ${{ steps.operation.outputs.previous-tag-commit }}
+  registry:
+    description: registry
+    value: ${{ steps.operation.outputs.registry }}
+  release-name:
+    description: release-name
+    value: ${{ steps.operation.outputs.release-name }}
+  release-query:
+    description: release-query
+    value: ${{ steps.operation.outputs.release-query }}
+  reset-commit:
+    description: reset-commit
+    value: ${{ steps.operation.outputs.reset-commit }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+  tag-prefix:
+    description: tag-prefix
+    value: ${{ steps.operation.outputs.tag-prefix }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

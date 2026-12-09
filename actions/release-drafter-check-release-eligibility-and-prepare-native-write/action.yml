@@ -1,0 +1,21 @@
+name: check release eligibility and prepare native write
+description: check release eligibility and prepare native write using Workspace Tools.
+outputs:
+  eligible:
+    description: eligible
+    value: ${{ steps.operation.outputs.eligible }}
+  head:
+    description: head
+    value: ${{ steps.operation.outputs.head }}
+  reason:
+    description: reason
+    value: ${{ steps.operation.outputs.reason }}
+  url:
+    description: url
+    value: ${{ steps.operation.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

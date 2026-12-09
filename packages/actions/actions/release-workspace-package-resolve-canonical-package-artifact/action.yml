@@ -1,0 +1,21 @@
+name: resolve canonical package artifact
+description: resolve canonical package artifact using Workspace Tools.
+outputs:
+  filename:
+    description: filename
+    value: ${{ steps.operation.outputs.filename }}
+  path:
+    description: path
+    value: ${{ steps.operation.outputs.path }}
+  sha1:
+    description: sha1
+    value: ${{ steps.operation.outputs.sha1 }}
+  source:
+    description: source
+    value: ${{ steps.operation.outputs.source }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

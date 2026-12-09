@@ -1,0 +1,12 @@
+name: resolve requested release version
+description: resolve requested release version using Workspace Tools.
+outputs:
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

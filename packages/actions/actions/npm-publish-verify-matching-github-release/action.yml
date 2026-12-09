@@ -1,0 +1,30 @@
+name: verify matching github release
+description: verify matching github release using Workspace Tools.
+outputs:
+  draft:
+    description: draft
+    value: ${{ steps.operation.outputs.draft }}
+  id:
+    description: id
+    value: ${{ steps.operation.outputs.id }}
+  immutable:
+    description: immutable
+    value: ${{ steps.operation.outputs.immutable }}
+  reason:
+    description: reason
+    value: ${{ steps.operation.outputs.reason }}
+  state:
+    description: state
+    value: ${{ steps.operation.outputs.state }}
+  url:
+    description: url
+    value: ${{ steps.operation.outputs.url }}
+  valid:
+    description: valid
+    value: ${{ steps.operation.outputs.valid }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

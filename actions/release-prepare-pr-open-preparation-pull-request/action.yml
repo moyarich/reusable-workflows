@@ -1,0 +1,12 @@
+name: open preparation pull request
+description: open preparation pull request using Workspace Tools.
+outputs:
+  number:
+    description: number
+    value: ${{ steps.operation.outputs.number }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

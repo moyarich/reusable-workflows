@@ -1,0 +1,18 @@
+name: verify release result
+description: verify release result using Workspace Tools.
+outputs:
+  action:
+    description: action
+    value: ${{ steps.operation.outputs.action }}
+  body:
+    description: body
+    value: ${{ steps.operation.outputs.body }}
+  url:
+    description: url
+    value: ${{ steps.operation.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -1,0 +1,12 @@
+name: route
+description: route using Workspace Tools.
+outputs:
+  sha:
+    description: sha
+    value: ${{ steps.operation.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

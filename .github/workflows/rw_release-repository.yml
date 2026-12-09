@@ -45,24 +45,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_SHA: ${{ inputs.checkout-sha }}
-        run: |
-          set -euo pipefail
-          cli="$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            sha="$(node "$cli" sha "$REQUESTED_SHA")"
-            echo "sha=$sha" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          for delay in 0 2 5 10; do
-            sleep "$delay"
-            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" > "$RUNNER_TEMP/repository-pulls.json"
-            pr="$(node "$cli" route "$RUNNER_TEMP/repository-pulls.json" "$GITHUB_REPOSITORY" "$GITHUB_SHA")"
-            if [[ -n "$pr" ]]; then
-              echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-              echo "Approved repository preparation: #$pr" >> "$GITHUB_STEP_SUMMARY"
-              break
-            fi
-          done
+        uses: ./actions/release-repository-route
 
   verify:
     needs: route
@@ -93,21 +76,14 @@ jobs:
         env:
           EXPECTED_SHA: ${{ needs.route.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")" verify "$EXPECTED_SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+        uses: ./actions/release-repository-require-reviewed-main-revision
+
       - name: Resolve root release identity
         id: identity
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-plan-cli")" verify "$RUNNER_TEMP/repository-releases.json"
+        uses: ./actions/release-repository-resolve-root-release-identity
+
       - name: Verify generated Actions distribution
         run: npm run check:actions
       - name: Validate bundled entry points
@@ -154,11 +130,7 @@ jobs:
         env:
           SHA: ${{ needs.verify.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")" verify "$SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
-          test "$(git rev-parse HEAD)" = "$SHA"
+        uses: ./actions/release-repository-confirm-approved-revision-is-still-current
 
   draft:
     name: Reconcile reviewed root changelog

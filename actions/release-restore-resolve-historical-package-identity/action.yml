@@ -1,0 +1,87 @@
+name: resolve historical package identity
+description: resolve historical package identity using Workspace Tools.
+outputs:
+  artifact-equivalence:
+    description: artifact-equivalence
+    value: ${{ steps.operation.outputs.artifact-equivalence }}
+  audit-finalized:
+    description: audit-finalized
+    value: ${{ steps.operation.outputs.audit-finalized }}
+  backup-body-base64:
+    description: backup-body-base64
+    value: ${{ steps.operation.outputs.backup-body-base64 }}
+  backup-release-id:
+    description: backup-release-id
+    value: ${{ steps.operation.outputs.backup-release-id }}
+  backup-updated-at:
+    description: backup-updated-at
+    value: ${{ steps.operation.outputs.backup-updated-at }}
+  changelog:
+    description: changelog
+    value: ${{ steps.operation.outputs.changelog }}
+  configured-registry:
+    description: configured-registry
+    value: ${{ steps.operation.outputs.configured-registry }}
+  directory:
+    description: directory
+    value: ${{ steps.operation.outputs.directory }}
+  draft-seed-sha:
+    description: draft-seed-sha
+    value: ${{ steps.operation.outputs.draft-seed-sha }}
+  equivalence-results:
+    description: equivalence-results
+    value: ${{ steps.operation.outputs.equivalence-results }}
+  github-registry-state:
+    description: github-registry-state
+    value: ${{ steps.operation.outputs.github-registry-state }}
+  matched-registry:
+    description: matched-registry
+    value: ${{ steps.operation.outputs.matched-registry }}
+  matched-release-tag:
+    description: matched-release-tag
+    value: ${{ steps.operation.outputs.matched-release-tag }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  npm-registry-state:
+    description: npm-registry-state
+    value: ${{ steps.operation.outputs.npm-registry-state }}
+  package-version:
+    description: package-version
+    value: ${{ steps.operation.outputs.package-version }}
+  registry:
+    description: registry
+    value: ${{ steps.operation.outputs.registry }}
+  release-commit:
+    description: release-commit
+    value: ${{ steps.operation.outputs.release-commit }}
+  release-name:
+    description: release-name
+    value: ${{ steps.operation.outputs.release-name }}
+  release-query:
+    description: release-query
+    value: ${{ steps.operation.outputs.release-query }}
+  resolved-source-kind:
+    description: resolved-source-kind
+    value: ${{ steps.operation.outputs.resolved-source-kind }}
+  restore-source:
+    description: restore-source
+    value: ${{ steps.operation.outputs.restore-source }}
+  restore-source-kind:
+    description: restore-source-kind
+    value: ${{ steps.operation.outputs.restore-source-kind }}
+  suggested-seed-sha:
+    description: suggested-seed-sha
+    value: ${{ steps.operation.outputs.suggested-seed-sha }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+  tag-prefix:
+    description: tag-prefix
+    value: ${{ steps.operation.outputs.tag-prefix }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

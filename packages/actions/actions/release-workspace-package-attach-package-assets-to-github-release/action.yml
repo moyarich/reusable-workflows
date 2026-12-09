@@ -1,0 +1,18 @@
+name: attach package assets to github release
+description: attach package assets to github release using Workspace Tools.
+outputs:
+  status:
+    description: status
+    value: ${{ steps.operation.outputs.status }}
+  tarball:
+    description: tarball
+    value: ${{ steps.operation.outputs.tarball }}
+  zip:
+    description: zip
+    value: ${{ steps.operation.outputs.zip }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
