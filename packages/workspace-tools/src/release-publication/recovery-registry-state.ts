@@ -41,7 +41,9 @@ export function inspectRecoveryRegistryState(
             (version) => typeof version !== "string" || !semver.valid(version),
           )
         )
-          return inventory === null && verifyPackageAbsence(identity.name) ? "missing" : "unknown";
+          return inventory === null && verifyPackageAbsence(identity.name)
+            ? "missing"
+            : "unknown";
         return versions.includes(identity.version) ? "unknown" : "missing";
       }
       return "missing";

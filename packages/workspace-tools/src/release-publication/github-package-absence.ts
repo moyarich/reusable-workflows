@@ -61,7 +61,9 @@ export function verifyGitHubPackageAbsence(
           page.every(
             (entry) =>
               typeof entry?.name === "string" &&
-              ![name.toLowerCase(), packageName.toLowerCase()].includes(entry.name.toLowerCase()),
+              ![name.toLowerCase(), packageName.toLowerCase()].includes(
+                entry.name.toLowerCase(),
+              ),
           ),
       )
     );
@@ -76,4 +78,3 @@ export function verifyGitHubPackageAbsence(
     return false;
   }
 }
-

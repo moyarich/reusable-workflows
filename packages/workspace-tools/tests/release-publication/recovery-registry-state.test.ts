@@ -65,8 +65,13 @@ test("published versions block reset and require restore equivalence", () => {
   });
 });
 
- test("verified owner inventory establishes absence of a completely unpublished package", () => {
-  const state = inspectRecoveryRegistryState({name:"@test/core",version:"1.0.0"}, "token", () => null, name => name === "@test/core");
+test("verified owner inventory establishes absence of a completely unpublished package", () => {
+  const state = inspectRecoveryRegistryState(
+    { name: "@test/core", version: "1.0.0" },
+    "token",
+    () => null,
+    (name) => name === "@test/core",
+  );
   expect(state.github).toBe("missing");
   expect(evaluateRecoveryRegistryEligibility(state).resetAllowed).toBe(true);
 });

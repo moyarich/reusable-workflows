@@ -1,4 +1,7 @@
-import { verifyGitHubPackageAbsence, type RegistryCommand } from "../release-publication/github-package-absence.js";
+import {
+  verifyGitHubPackageAbsence,
+  type RegistryCommand,
+} from "../release-publication/github-package-absence.js";
 import { execFileSync } from "node:child_process";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
@@ -72,7 +75,17 @@ export function discoverPublishedVersions(
           // Unstructured failures are not eligible for a provisional draft.
         }
       }
-      if (notFound && pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") === "https://npm.pkg.github.com" && verifyGitHubPackageAbsence(root, name, process.env.GH_PACKAGE_OWNER_TOKEN, run)) {
+      if (
+        notFound &&
+        pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") ===
+          "https://npm.pkg.github.com" &&
+        verifyGitHubPackageAbsence(
+          root,
+          name,
+          process.env.GH_PACKAGE_OWNER_TOKEN,
+          run,
+        )
+      ) {
         published[name] = null;
         continue;
       }

@@ -15,7 +15,12 @@ export function createRecoveryRegistryStateCommand(): Command {
         { name, version },
         process.env.GH_TOKEN,
         undefined,
-        name => verifyGitHubPackageAbsence(process.cwd(), name, process.env.GH_PACKAGE_OWNER_TOKEN),
+        (name) =>
+          verifyGitHubPackageAbsence(
+            process.cwd(),
+            name,
+            process.env.GH_PACKAGE_OWNER_TOKEN,
+          ),
       );
       console.log(
         JSON.stringify({
