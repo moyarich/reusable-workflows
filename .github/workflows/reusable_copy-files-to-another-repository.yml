@@ -87,7 +87,6 @@ jobs:
         uses: ./actions/copy-files-to-another-repository-validate-copier-config-and-plan-destinations
         with:
           requested-repository: ${{ inputs.repository }}
-          workflow-cli: actions/cli/index.mjs
 
       - name: Summarize copy plan
         if: always()

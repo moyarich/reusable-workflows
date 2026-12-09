@@ -11,9 +11,6 @@ inputs:
   requested-repository:
     description: requested repository.
     required: true
-  workflow-cli:
-    description: workflow cli.
-    required: true
 runs:
   using: composite
   steps:
@@ -21,5 +18,4 @@ runs:
       shell: bash
       env:
         REQUESTED_REPOSITORY: ${{ inputs.requested-repository }}
-        WORKFLOW_CLI: ${{ inputs.workflow-cli }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
