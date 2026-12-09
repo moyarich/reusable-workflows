@@ -231,7 +231,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             .github/reusable-configurations/package-registries.yml
-            actions/release
+            actions
           sparse-checkout-cone-mode: false
 
       - name: Resolve registry configuration
@@ -266,7 +266,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             actions
-            actions/release
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -370,7 +369,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release
+          sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Download canonical package artifact
         uses: actions/download-artifact@v8
@@ -480,8 +479,7 @@ jobs:
           repository: moyarich/reusable-workflows
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-          sparse-checkout: |
-            actions/release
+          sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v7
         with:

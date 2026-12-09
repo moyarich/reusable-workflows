@@ -170,7 +170,7 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release
+          sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Reset mutable release and remove its canonical tag
         env:

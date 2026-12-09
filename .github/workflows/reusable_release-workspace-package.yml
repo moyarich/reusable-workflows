@@ -121,7 +121,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             actions
-            actions/release
           sparse-checkout-cone-mode: false
       - name: Resolve Workspace Tools CLI
         id: workspace-tools
@@ -222,7 +221,6 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/release
           sparse-checkout: |
-            actions/release
             actions
           sparse-checkout-cone-mode: false
           persist-credentials: false
