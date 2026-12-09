@@ -2,12 +2,7 @@ set -euo pipefail
 files=()
 while IFS= read -r -d '' file; do files+=("$file"); done < <(find "$RUNNER_TEMP/registry-results" -name result.json -print0)
 [ "${#files[@]}" -gt 0 ] || { echo "::error::No registry results"; exit 1; }
-result="$(node --input-type=module -e '
-  import { readFileSync } from "node:fs";
-  const { aggregateRegistryResults } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-publication/registry-results"], { encoding: "utf8" }).trim());
-  const results = process.argv.slice(1).map((file) => JSON.parse(readFileSync(file, "utf8")));
-  console.log(JSON.stringify(aggregateRegistryResults(JSON.parse(process.env.EXPECTED), results)));
-' "${files[@]}")"
+result="$(workspace-tools registry-results "${files[@]}")"
 if [ "$MATRIX_RESULT" != success ] || [ "$(jq -r '.status' <<< "$result")" = failed ]; then
   echo "::error::One or more registry jobs failed or did not report"
   exit 1

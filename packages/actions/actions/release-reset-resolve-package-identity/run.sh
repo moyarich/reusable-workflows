@@ -44,11 +44,7 @@ if [ "$PACKAGE_DIRECTORY" = "." ]; then
 else
   CHANGELOG_PATH="$PACKAGE_DIRECTORY/CHANGELOG.md"
 fi
-IDENTITY="$(node --input-type=module -e '
-  const { resolveRecoveryIdentity } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/recovery-identity"], { encoding: "utf8" }).trim());
-  const [packageName, packageDirectory, version, customTagPrefix, matchMode, exactTag] = process.argv.slice(1);
-  console.log(JSON.stringify(resolveRecoveryIdentity({ packageName, packageDirectory, version, customTagPrefix, matchMode, exactTag })));
-' "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
+IDENTITY="$(workspace-tools recovery-identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
 TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
 RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"
 RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"

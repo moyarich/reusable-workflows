@@ -1,6 +1,9 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createWorkflowReleasePinCommand } from "../copy-workflows/workflow-release-pin-cli.js";
+import { createRegistryResultsCommand } from "../release-publication/registry-results-cli.js";
+import { createRecoveryIdentityCommand } from "../release-identity/recovery-identity-cli.js";
 import { createPackageReviewSelectionCommand } from "../prepare-release/package-review-selection-cli.js";
 import { createPackageReviewBodyCommand } from "../prepare-release/package-review-body-cli.js";
 import { createRepositoryPreparationPrCommand } from "../prepare-release/repository-preparation-pr-cli.js";
@@ -54,6 +57,9 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createWorkflowReleasePinCommand());
+  program.addCommand(createRegistryResultsCommand());
+  program.addCommand(createRecoveryIdentityCommand());
   program.addCommand(createPackageReviewSelectionCommand());
   program.addCommand(createPackageReviewBodyCommand());
   program.addCommand(createRepositoryPreparationPrCommand());

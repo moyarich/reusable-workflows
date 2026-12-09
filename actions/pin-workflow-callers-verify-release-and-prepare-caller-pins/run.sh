@@ -1,5 +1,5 @@
 set -euo pipefail
-node "$(node "$WORKSPACE_TOOLS_RESOLVE" "copy-workflows/workflow-release-pin-cli")" "$RELEASE_TAG" .github/workflows write | tee "$RUNNER_TEMP/workflow-pin.json"
+workspace-tools workflow-release-pin "$RELEASE_TAG" .github/workflows write | tee "$RUNNER_TEMP/workflow-pin.json"
 git diff --check
 {
   echo '## Canonical workflow pin preview'
