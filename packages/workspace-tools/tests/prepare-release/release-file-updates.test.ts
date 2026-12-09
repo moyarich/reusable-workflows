@@ -45,8 +45,14 @@ test("rejects stale and duplicate updates before mutation", () => {
     const file = join(root, "package.json");
     writeFileSync(file, "current");
     const update = { file, content: "updated", original: "current" };
-    expect(() => applyReleaseFileUpdates(root, [{ ...update, original: "old" }])).toThrow("Stale release update");
-    expect(() => applyReleaseFileUpdates(root, [update, update])).toThrow("Duplicate release update");
+    expect(() =>
+      applyReleaseFileUpdates(root, [{ ...update, original: "old" }]),
+    ).toThrow("Stale release update");
+    expect(() => applyReleaseFileUpdates(root, [update, update])).toThrow(
+      "Duplicate release update",
+    );
     expect(readFileSync(file, "utf8")).toBe("current");
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

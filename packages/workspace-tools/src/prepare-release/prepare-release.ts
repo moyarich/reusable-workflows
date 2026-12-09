@@ -110,7 +110,10 @@ export function planNativeRelease(
   if (!selected.length && selector !== "all")
     throw new Error("No publishable package matches " + selector);
   if (!selected.length)
-    return { manifest: { schemaVersion: 1, packages: [], changedFiles: [] }, updates: [] };
+    return {
+      manifest: { schemaVersion: 1, packages: [], changedFiles: [] },
+      updates: [],
+    };
 
   const releaseSet = new Map(selected.map((pkg) => [pkg.manifest.name, pkg]));
   // Expand the release set until every incompatible workspace dependent is included.
@@ -137,7 +140,11 @@ export function planNativeRelease(
     if (!added) break;
   }
   const versions = new Map(resolved.map((p) => [p.name, p.version]));
-  const updates: Array<{ file: string; content: string; original: string | null }> = [];
+  const updates: Array<{
+    file: string;
+    content: string;
+    original: string | null;
+  }> = [];
   for (const pkg of eligible) {
     // Private applications consume local workspace packages; preparing a
     // release must not pin their dependency declarations to published versions.
@@ -179,7 +186,11 @@ export function planNativeRelease(
       }
     }
     if (changed)
-      updates.push({ file, content: JSON.stringify(manifest, null, 2) + "\n", original });
+      updates.push({
+        file,
+        content: JSON.stringify(manifest, null, 2) + "\n",
+        original,
+      });
   }
   const manifest = {
     schemaVersion: 1,
@@ -190,5 +201,8 @@ export function planNativeRelease(
       version: p.version,
     })),
   };
-  return { manifest: { ...manifest, changedFiles: updates.map((u) => u.file) }, updates };
+  return {
+    manifest: { ...manifest, changedFiles: updates.map((u) => u.file) },
+    updates,
+  };
 }

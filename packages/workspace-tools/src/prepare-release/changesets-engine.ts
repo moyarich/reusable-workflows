@@ -332,7 +332,8 @@ export async function planChangesetsRelease(
       );
       const content = readFileSync(resolve(dir, "package.json"), "utf8");
       const original = originalsByFile.get(pkg.file)!;
-      if (content !== original) updates.push({ file: pkg.file, content, original });
+      if (content !== original)
+        updates.push({ file: pkg.file, content, original });
     }
     // Report ahead-of-published packages not selected for release. The CLI
     // requires explicit reconciliation before writing; preview stays read-only.
