@@ -9,7 +9,6 @@ import { firefoxPublish } from "./firefox-publish.js";
 import { validateBrowserManifest, type Store } from "./manifest.js";
 import { packageExtension } from "./package-extension.js";
 
-
 const STORES = ["chrome", "firefox", "all"] as const satisfies readonly Store[];
 
 interface ValidateOptions {
