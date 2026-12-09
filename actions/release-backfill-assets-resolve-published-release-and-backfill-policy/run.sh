@@ -16,11 +16,11 @@ if [ "$TYPE" = vscode ]; then
 else
   name="$(jq -er .name "$manifest")"
 fi
-contract="$GITHUB_ACTION_PATH/../release/release-artifact.mjs"
+contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
 release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -ce --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | select(length == 1) | .[0]')"
 id="$(jq -er .id <<< "$release")"
-plan="$(node --input-type=module -e 'const {planPublishedAssetBackfill} = await import(process.env.GITHUB_ACTION_PATH + "/../release/release-artifact.mjs"); console.log(JSON.stringify(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3])));' "$release" "$filename" "sha256:$EXPECTED_SHA")"
+plan="$(node --input-type=module -e 'const {planPublishedAssetBackfill} = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release/release-artifact"], { encoding: "utf8" }).trim()); console.log(JSON.stringify(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3])));' "$release" "$filename" "sha256:$EXPECTED_SHA")"
 if [ "$(jq -r .action <<< "$plan")" = attach ] && [ "$RECOVERY_SOURCE" = actions ]; then
   [[ "$ORIGINAL_RUN" =~ ^[0-9]+$ ]] || { echo "::error::Invalid original run ID"; exit 1; }
   run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ORIGINAL_RUN")"

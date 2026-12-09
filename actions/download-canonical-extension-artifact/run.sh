@@ -1,6 +1,6 @@
 set -euo pipefail
 if [ "$TYPE" = vscode ]; then
-target="$(node "$GITHUB_ACTION_PATH/../release/release-target.mjs" "$DIRECTORY" "$TYPE" "${TAG_PREFIX:-v}" "$REQUESTED_TAG")"
+target="$(node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-target)" "$DIRECTORY" "$TYPE" "${TAG_PREFIX:-v}" "$REQUESTED_TAG")"
 NAME="$(jq -er .name <<< "$target")"
 TAG="$(jq -er .tag <<< "$target")"
 test "$(jq -er .version <<< "$target")" = "$VERSION"
@@ -10,9 +10,9 @@ manifest="${DIRECTORY%/}/package.json"
 manifest="${manifest#./}"
 git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION" '(.publisher+"."+ .name)==$name and .version==$version' >/dev/null
 fi
-contract="$GITHUB_ACTION_PATH/../release/release-artifact.mjs"
+contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$TAG")"
+release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$TAG")"
 asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
 digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"
