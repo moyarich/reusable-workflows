@@ -268,11 +268,7 @@ jobs:
 
           BACKUP_RELEASE="$(
             gh api --paginate --slurp "repos/${{ github.repository }}/releases?per_page=100" |
-              jq -c --arg tag "$RELEASE_TAG" '
-                [.[][] | select(.tag_name == $tag)]
-                | sort_by(.updated_at // .created_at)
-                | last // empty
-              '
+              node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
           )"
 
           BACKUP_RELEASE_ID=""
