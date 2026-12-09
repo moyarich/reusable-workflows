@@ -1,6 +1,7 @@
 /** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
+import { createRecoveryReleaseBackupCommand } from "../release-finalize/recovery-release-backup-cli.js";
 import { createRecoveryReleaseSelectionCommand } from "../release-finalize/recovery-release-selection-cli.js";
 import { createRecoveryRegistryStateCommand } from "../release-publication/recovery-registry-state-cli.js";
 import { createRecoveryPackageCommand } from "../release-identity/recovery-package-cli.js";
@@ -92,6 +93,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createRegistryPolicyCommand());
   program.addCommand(createFindCanonicalReleaseCommand());
   program.addCommand(createRecoveryReleaseSelectionCommand());
+  program.addCommand(createRecoveryReleaseBackupCommand());
   program.addCommand(createPublicationGuardsCommand());
   program.addCommand(createPublicationContentCommand());
   program.addCommand(createReleaseRecordCommand());

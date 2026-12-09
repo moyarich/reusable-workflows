@@ -104,32 +104,24 @@ SELECTION="$(
 MATCHED_RELEASE_TAG="$(jq -r '.matchedTag' <<< "$SELECTION")"
 BACKUP_RELEASE="$(jq -c '.release // empty' <<< "$SELECTION")"
 
-AUDIT_FINALIZED=false
-BACKUP_RELEASE_ID=""
-BACKUP_BODY_BASE64=""
-BACKUP_UPDATED_AT=""
-DRAFT_SEED_SHA=""
+BACKUP_ARGS=()
+if [ "$ACTION_DRY_RUN" = "true" ]; then BACKUP_ARGS+=(--dry-run); fi
+if [ "$ACTION_SKIP_FINALIZED" = "true" ]; then BACKUP_ARGS+=(--skip-finalized); fi
+BACKUP="$(printf '%s' "${BACKUP_RELEASE:-null}" | workspace-tools recovery-release-backup "$RELEASE_TAG" restore "${BACKUP_ARGS[@]}")"
+BACKUP_RELEASE_ID="$(jq -r '.releaseId' <<< "$BACKUP")"
+BACKUP_BODY_BASE64="$(jq -r '.bodyBase64' <<< "$BACKUP")"
+BACKUP_UPDATED_AT="$(jq -r '.updatedAt' <<< "$BACKUP")"
+DISPOSITION="$(jq -er '.disposition' <<< "$BACKUP")"
+if [ "$DISPOSITION" = blocked ]; then
+  echo "::error::$RELEASE_TAG is immutable; Restore cannot modify it."
+  exit 1
+fi
+DRAFT_SEED_SHA="$(jq -r '.seedSha' <<< "$BACKUP")"
 SUGGESTED_SEED_SHA="$RELEASE_COMMIT"
-
-if [ -n "$BACKUP_RELEASE" ]; then
-  BACKUP_RELEASE_ID="$(jq -r '.id' <<< "$BACKUP_RELEASE")"
-  BACKUP_UPDATED_AT="$(jq -r '.updated_at // .created_at // ""' <<< "$BACKUP_RELEASE")"
-  BACKUP_BODY="$(jq -r '.body // ""' <<< "$BACKUP_RELEASE")"
-  BACKUP_BODY_BASE64="$(printf '%s' "$BACKUP_BODY" | base64 -w 0)"
-  DRAFT_SEED_SHA="$(
-    sed -n 's/.*release-draft-sync:seed-sha=\([^ ]*\).*/\1/p' <<< "$BACKUP_BODY" |
-      head -n 1
-  )"
-
-  if [ "$(jq -r '.immutable // false' <<< "$BACKUP_RELEASE")" = "true" ]; then
-    if [ "$ACTION_DRY_RUN" = "true" ] || [ "$ACTION_SKIP_FINALIZED" = "true" ]; then
-      AUDIT_FINALIZED=true
-      echo "::notice::$RELEASE_TAG is immutable; audit/skip only, no release assets or tags will be changed."
-    else
-      echo "::error::$RELEASE_TAG is immutable. Restore cannot delete or move its release assets or tag."
-      exit 1
-    fi
-  fi
+AUDIT_FINALIZED=false
+if [ "$DISPOSITION" = audit-only ]; then
+  AUDIT_FINALIZED=true
+  echo "::notice::$RELEASE_TAG is immutable; audit/skip only."
 fi
 
 {

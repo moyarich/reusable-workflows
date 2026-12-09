@@ -5,3 +5,5 @@ export * from "./registry-policy-cli.js";
 export * from "./staged-release-cli.js";
 export * from "./recovery-release-selection.js";
 export * from "./recovery-release-selection-cli.js";
+export * from "./recovery-release-backup.js";
+export * from "./recovery-release-backup-cli.js";

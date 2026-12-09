@@ -59,19 +59,16 @@ BACKUP_RELEASE="$(
     workspace-tools find-canonical-release "$RELEASE_TAG"
 )"
 
-BACKUP_RELEASE_ID=""
-BACKUP_BODY_BASE64=""
-BACKUP_UPDATED_AT=""
-
-if [ -n "$BACKUP_RELEASE" ]; then
-  BACKUP_RELEASE_ID="$(jq -r '.id' <<< "$BACKUP_RELEASE")"
-  BACKUP_UPDATED_AT="$(jq -r '.updated_at // .created_at // ""' <<< "$BACKUP_RELEASE")"
-  BACKUP_BODY_BASE64="$(jq -r '.body // ""' <<< "$BACKUP_RELEASE" | base64 -w 0)"
-
-  if [ "$(jq -r '.immutable // false' <<< "$BACKUP_RELEASE")" = "true" ]; then
-    echo "::error::$RELEASE_TAG is immutable; Reset cannot unpublish it."
-    exit 1
-  fi
+BACKUP_ARGS=()
+if [ "$ACTION_DRY_RUN" = "true" ]; then BACKUP_ARGS+=(--dry-run); fi
+BACKUP="$(printf '%s' "${BACKUP_RELEASE:-null}" | workspace-tools recovery-release-backup "$RELEASE_TAG" reset "${BACKUP_ARGS[@]}")"
+BACKUP_RELEASE_ID="$(jq -r '.releaseId' <<< "$BACKUP")"
+BACKUP_BODY_BASE64="$(jq -r '.bodyBase64' <<< "$BACKUP")"
+BACKUP_UPDATED_AT="$(jq -r '.updatedAt' <<< "$BACKUP")"
+DISPOSITION="$(jq -er '.disposition' <<< "$BACKUP")"
+if [ "$DISPOSITION" = blocked ]; then
+  echo "::error::$RELEASE_TAG is immutable; Reset cannot modify it."
+  exit 1
 fi
 
 if [ "$MATCH_MODE" = exact ]; then
