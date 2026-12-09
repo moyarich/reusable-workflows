@@ -259,25 +259,53 @@ test("runtime module dependencies are acyclic", () => {
   expect(cycles).toEqual([]);
 }, 30000);
 
-
 test("package executables delegate exclusively to an imported command factory", () => {
   const violations: string[] = [];
   const names: string[] = [];
   for (const directory of directories(root)) {
-    for (const name of readdirSync(directory).filter(name => name.endsWith("-bin.ts"))) {
+    for (const name of readdirSync(directory).filter((name) =>
+      name.endsWith("-bin.ts"),
+    )) {
       names.push(name.slice(0, -7));
       const path = join(directory, name);
-      const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+      const source = ts.createSourceFile(
+        path,
+        readFileSync(path, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
       const [importNode, invocation, ...extra] = source.statements;
-      const bindings = importNode && ts.isImportDeclaration(importNode) ? importNode.importClause?.namedBindings : undefined;
-      const factory = bindings && ts.isNamedImports(bindings) && bindings.elements.length === 1 && !bindings.elements[0].propertyName ? bindings.elements[0].name.text : undefined;
-      const expression = invocation && ts.isExpressionStatement(invocation) && ts.isAwaitExpression(invocation.expression) ? invocation.expression.expression : undefined;
-      if (!factory || !/^create\w+Command$/.test(factory) || !expression || !ts.isCallExpression(expression) ||
-          expression.arguments.length !== 0 || !ts.isPropertyAccessExpression(expression.expression) ||
-          expression.expression.name.text !== "parseAsync" || !ts.isCallExpression(expression.expression.expression) ||
-          expression.expression.expression.arguments.length !== 0 ||
-          !ts.isIdentifier(expression.expression.expression.expression) ||
-          expression.expression.expression.expression.text !== factory || extra.length) {
+      const bindings =
+        importNode && ts.isImportDeclaration(importNode)
+          ? importNode.importClause?.namedBindings
+          : undefined;
+      const factory =
+        bindings &&
+        ts.isNamedImports(bindings) &&
+        bindings.elements.length === 1 &&
+        !bindings.elements[0].propertyName
+          ? bindings.elements[0].name.text
+          : undefined;
+      const expression =
+        invocation &&
+        ts.isExpressionStatement(invocation) &&
+        ts.isAwaitExpression(invocation.expression)
+          ? invocation.expression.expression
+          : undefined;
+      if (
+        !factory ||
+        !/^create\w+Command$/.test(factory) ||
+        !expression ||
+        !ts.isCallExpression(expression) ||
+        expression.arguments.length !== 0 ||
+        !ts.isPropertyAccessExpression(expression.expression) ||
+        expression.expression.name.text !== "parseAsync" ||
+        !ts.isCallExpression(expression.expression.expression) ||
+        expression.expression.expression.arguments.length !== 0 ||
+        !ts.isIdentifier(expression.expression.expression.expression) ||
+        expression.expression.expression.expression.text !== factory ||
+        extra.length
+      ) {
         violations.push(relative(root, path));
       }
     }
