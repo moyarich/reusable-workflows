@@ -1,4 +1,4 @@
-import { isStableReleaseVersionMode, isStableReleaseVersionBump, defaultReleaseVersionBump, defaultInitialReleaseVersion, type StableReleaseVersionMode, type StableReleaseVersionBump } from "../release-identity/release-versions.js";
+import { stableReleaseVersionBumps, isStableReleaseVersionMode, isStableReleaseVersionBump, defaultReleaseVersionBump, defaultInitialReleaseVersion, type StableReleaseVersionMode, type StableReleaseVersionBump } from "../release-identity/release-versions.js";
 import {
   mkdtempSync,
   mkdirSync,
@@ -185,7 +185,7 @@ export async function planChangesetsRelease(
           semver.lt(target!, minimum!))
       )
         throw new Error("Invalid or conflicting target: " + name);
-      const type = bumpTypes.find(
+      const type = stableReleaseVersionBumps.find(
         (bump) => semver.inc(baseline!, bump) === target,
       );
       if (!type)
