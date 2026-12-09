@@ -65,13 +65,19 @@ describe("npm publish dry-run release identity validation", () => {
   });
 
   it("only packs from the canonical release tag and never substitutes the current commit", () => {
-    const artifact = action("resolve-canonical-package-artifact");
+    const artifact = readFileSync(
+      new URL("../../actions/resolve-canonical-npm-artifact/run.sh", import.meta.url),
+      "utf8",
+    );
     expect(artifact).toContain('if [ -z "$RELEASE_COMMIT" ]; then');
     expect(artifact).toContain("exit 1");
     expect(artifact).not.toContain('RELEASE_COMMIT="$GITHUB_SHA"');
     expect(artifact).not.toContain("checkout-preview");
     expect(artifact).toContain("Run Release / Package Assets first");
-    expect(artifact).not.toContain("npm pack ");
-    expect(artifact).not.toContain("git worktree add");
+    expect(workflow).toContain("allow-build: false");
+    const guard = artifact.indexOf('if [ "$ALLOW_BUILD" != "true" ]; then');
+    expect(guard).toBeGreaterThan(-1);
+    expect(artifact.slice(guard, artifact.indexOf("git worktree add"))).toContain("exit 1");
+    expect(guard).toBeLessThan(artifact.indexOf("npm pack "));
   });
 });

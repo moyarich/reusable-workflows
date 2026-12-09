@@ -84,31 +84,31 @@ describe("repository release workflow contract", () => {
     }
     for (const name of ["Inspect release state", "Ensure GitHub Release"]) {
       const guard = step(name);
-      expect(guard.env.EXPECTED_BRANCH).toBe("${{ inputs.expected-branch }}");
-      expect(guard.env.EXPECTED_DRAFT_BODY).toBe(
+      expect(guard.with["expected-branch"]).toBe("${{ inputs.expected-branch }}");
+      expect(guard.with["expected-draft-body"]).toBe(
         "${{ inputs.expected-draft-body }}",
       );
       if (name === "Inspect release state") {
         expect(action("inspect-release-state")).toContain(
-          "publication-guards.mjs draft",
+          "publication-guards)\" draft",
         );
         expect(action("inspect-release-state")).toContain(
-          "publication-guards.mjs branch",
+          "publication-guards)\" branch",
         );
       } else {
-        expect(action("ensure-github-release")).toContain("release-record.mjs");
+        expect(action("ensure-github-release")).toContain("release/release-record");
       }
     }
   });
 
   it("uses the version-matched shared input guard before resolving release content", () => {
     expect(action("validate-release-identity")).toContain(
-      "publication-guards.mjs inputs",
+      "publication-guards)\" inputs",
     );
     expect(
       steps.indexOf(step("Checkout version-matched reusable workflow actions")),
     ).toBeLessThan(steps.indexOf(step("Validate release identity")));
-    expect(step("Validate release identity").env.UPDATE_MAJOR_TAG).toBe(
+    expect(step("Validate release identity").with["update-major-tag"]).toBe(
       "${{ inputs.update-major-tag }}",
     );
   });

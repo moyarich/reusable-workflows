@@ -60,14 +60,15 @@ describe("npm registry publishing is safe to retry", () => {
 
   it("fails closed before registry requests when a downloaded artifact belongs to another package", () => {
     expect(step).toContain(
-      "EXPECTED_PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}",
+      "expected-package-name: ${{ needs.publish-package.outputs.package-name }}",
     );
     expect(step).toContain(
-      "EXPECTED_PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}",
+      "expected-package-version: ${{ needs.publish-package.outputs.package-version }}",
     );
     expect(step).toContain('pkg_name="$EXPECTED_PACKAGE_NAME"');
     expect(step).toContain('pkg_version="$EXPECTED_PACKAGE_VERSION"');
-    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+    expect(step).toContain("release/check-npm-publication");
+    expect(step.indexOf("release/check-npm-publication")).toBeLessThan(
       step.indexOf("args=(stage publish"),
     );
   });
@@ -78,7 +79,7 @@ describe("npm registry publishing is safe to retry", () => {
     expect(step).toContain("::warning title=Already published:");
     expect(step).toContain('echo "status=skipped" >> "$GITHUB_OUTPUT"');
     expect(step).toContain("skipping registry publication");
-    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+    expect(step.indexOf("release/check-npm-publication")).toBeLessThan(
       step.indexOf('args=(publish "${files[0]}"'),
     );
   });
