@@ -60,40 +60,7 @@ trap cleanup EXIT
   else
     # Build transitive local workspace dependencies before checking the selected
     # package. This runs against the canonical release worktree, not the caller checkout.
-    PACKAGE_NAME="$PACKAGE_NAME" node --input-type=module <<'NODE' > "$RUNNER_TEMP/release-workspace-dependencies"
-    import fs from 'node:fs';
-    import path from 'node:path';
-    import { pathToFileURL } from 'node:url';
-    const { dependencyClosure, dependencyLevels } = await import(pathToFileURL((await import('node:child_process')).execFileSync('node', [process.env.WORKSPACE_TOOLS_RESOLVE, 'workspace/dependency-graph'], { encoding: 'utf8' }).trim()).href);
-    const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
-    const workspaces = new Map();
-    for (const [directory, entry] of Object.entries(lock.packages ?? {})) {
-      if (!directory || directory.startsWith('node_modules/') || !entry.name) continue;
-      const manifestPath = path.join(directory, 'package.json');
-      if (!fs.existsSync(manifestPath)) continue;
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      if (manifest.name === entry.name) workspaces.set(entry.name, manifest);
-    }
-    const selected = process.env.PACKAGE_NAME;
-    if (!workspaces.has(selected)) {
-      console.error(`Selected workspace not found in lockfile: ${selected}`);
-      process.exit(1);
-    }
-    const edges = new Map([...workspaces].map(([name, manifest]) => [name, Object.keys({
-      ...manifest.dependencies,
-      ...manifest.devDependencies,
-      ...manifest.optionalDependencies,
-      ...manifest.peerDependencies,
-    }).sort()]));
-    const closure = dependencyClosure([selected], (name) => edges.get(name));
-    const levels = dependencyLevels(
-      new Map([...closure].map((name) => [name, edges.get(name)])),
-      (name) => `Workspace dependency cycle involving ${name}`,
-    );
-    for (const name of levels.keys()) {
-      if (name !== selected) process.stdout.write(name + '\n');
-    }
-NODE
+    workspace-tools workspace-build-dependencies "$PACKAGE_NAME" > "$RUNNER_TEMP/release-workspace-dependencies"
     while IFS= read -r dependency; do
       echo "::group::Build workspace dependency $dependency"
       npm run build --workspace "$dependency" --if-present

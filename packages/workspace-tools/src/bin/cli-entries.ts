@@ -1,6 +1,7 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createWorkspaceBuildDependenciesCommand } from "../workspace/workspace-build-dependencies-cli.js";
 import {
   createHasDraftPackageChangesCommand,
   createPrepareNativeDraftWriteCommand,
@@ -45,6 +46,7 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createWorkspaceBuildDependenciesCommand());
   program.addCommand(createHasDraftPackageChangesCommand());
   program.addCommand(createPrepareNativeDraftWriteCommand());
   program.addCommand(createSelectExistingPackageDraftsCommand());
