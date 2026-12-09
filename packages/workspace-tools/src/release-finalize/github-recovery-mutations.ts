@@ -26,12 +26,20 @@ export function createGitHubRecoveryMutations(
     },
     createDraft(fields: GitHubRecoveryDraftFields): void {
       request([
-        "api", "--method", "POST", root + "/releases",
-        "-f", "tag_name=" + fields.tag_name,
-        "-f", "name=" + fields.name,
-        "-f", "body=" + fields.body,
-        "-F", "prerelease=" + String(fields.prerelease),
-        "-F", "draft=true",
+        "api",
+        "--method",
+        "POST",
+        root + "/releases",
+        "-f",
+        "tag_name=" + fields.tag_name,
+        "-f",
+        "name=" + fields.name,
+        "-f",
+        "body=" + fields.body,
+        "-F",
+        "prerelease=" + String(fields.prerelease),
+        "-F",
+        "draft=true",
       ]);
     },
     deleteTag(tag: string): void {

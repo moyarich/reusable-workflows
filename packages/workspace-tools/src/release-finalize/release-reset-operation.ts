@@ -1,8 +1,17 @@
-import { findCanonicalRelease, type ReleaseCandidate } from "./find-canonical-release.js";
+import {
+  findCanonicalRelease,
+  type ReleaseCandidate,
+} from "./find-canonical-release.js";
 import { verifyRecoveryMutation } from "./recovery-mutation-guard.js";
 import { requireKnownGitHubTagRef } from "./github-tag-ref.js";
-import { createReleaseDeleteOperationApi, type ReleaseDeleteOperationApi } from "./release-delete-operation.js";
-import { createGitHubRecoveryMutations, type GitHubRecoveryDraftFields } from "./github-recovery-mutations.js";
+import {
+  createReleaseDeleteOperationApi,
+  type ReleaseDeleteOperationApi,
+} from "./release-delete-operation.js";
+import {
+  createGitHubRecoveryMutations,
+  type GitHubRecoveryDraftFields,
+} from "./github-recovery-mutations.js";
 
 export interface ReleaseResetApi extends ReleaseDeleteOperationApi {
   createDraft: (fields: GitHubRecoveryDraftFields) => void;
@@ -29,16 +38,27 @@ export function executeReleaseReset(
   dryRun: boolean,
 ): "preview" | "reset" {
   const releases = api.releases();
-  const release: ReleaseResetRecord | null = verifyRecoveryMutation(releases, tag, {
-    expectedId: releaseId,
-  });
+  const release: ReleaseResetRecord | null = verifyRecoveryMutation(
+    releases,
+    tag,
+    {
+      expectedId: releaseId,
+    },
+  );
   if (dryRun) return "preview";
   const initialRef = requireKnownGitHubTagRef(api.ref(tag));
   if (release && !release.draft) {
-    if (findCanonicalRelease(releases.filter((record) => record.draft), tag))
+    if (
+      findCanonicalRelease(
+        releases.filter((record) => record.draft),
+        tag,
+      )
+    )
       throw Error("A matching draft already exists");
-    if (typeof release.prerelease !== "boolean" ||
-        (release.name != null && typeof release.name !== "string"))
+    if (
+      typeof release.prerelease !== "boolean" ||
+      (release.name != null && typeof release.name !== "string")
+    )
       throw Error("Invalid original release metadata");
     api.deleteRelease(releaseId);
     verifyRecoveryMutation(api.releases(), tag, { expectedId: "" });
