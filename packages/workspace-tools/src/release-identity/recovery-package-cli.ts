@@ -7,6 +7,10 @@ export function createRecoveryPackageCommand(): Command {
     .argument("<selector>")
     .option("--commit <sha>", "Read the manifest at a historical commit")
     .action((selector: string, options: { commit?: string }) => {
-      console.log(JSON.stringify(resolveRecoveryPackage(process.cwd(), selector, options.commit)));
+      console.log(
+        JSON.stringify(
+          resolveRecoveryPackage(process.cwd(), selector, options.commit),
+        ),
+      );
     });
 }
