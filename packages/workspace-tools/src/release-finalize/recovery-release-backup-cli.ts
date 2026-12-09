@@ -9,8 +9,24 @@ export function createRecoveryReleaseBackupCommand(): Command {
     .addArgument(new Argument("<operation>").choices(["reset", "restore"]))
     .option("--dry-run")
     .option("--skip-finalized")
-    .action((tag: string, operation: "reset" | "restore", options: {dryRun?: boolean; skipFinalized?: boolean}) => {
-      const release = JSON.parse(readFileSync(0, "utf8"));
-      console.log(JSON.stringify(prepareRecoveryReleaseBackup(release, tag, operation, options.dryRun === true, options.skipFinalized === true)));
-    });
+    .action(
+      (
+        tag: string,
+        operation: "reset" | "restore",
+        options: { dryRun?: boolean; skipFinalized?: boolean },
+      ) => {
+        const release = JSON.parse(readFileSync(0, "utf8"));
+        console.log(
+          JSON.stringify(
+            prepareRecoveryReleaseBackup(
+              release,
+              tag,
+              operation,
+              options.dryRun === true,
+              options.skipFinalized === true,
+            ),
+          ),
+        );
+      },
+    );
 }
