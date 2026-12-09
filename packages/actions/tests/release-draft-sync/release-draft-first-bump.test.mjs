@@ -8,22 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(
-  execFileSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      "console.log(import.meta.resolve(process.argv[1]))",
-      "@moyarich/workspace-tools/release/draft-release-version",
-    ],
-    { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
-  ).trim(),
-);
+const runtime = fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/cli"));
 
 describe("release-draft version selection", () => {
   it.each([
@@ -45,7 +34,7 @@ describe("release-draft version selection", () => {
           }),
         );
         const output = join(root, "output");
-        const run = spawnSync(process.execPath, [runtime], {
+        const run = spawnSync(process.execPath, [runtime, "draft-release-version"], {
           cwd: root,
           encoding: "utf8",
           env: {

@@ -6,18 +6,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(
-  execFileSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      "console.log(import.meta.resolve(process.argv[1]))",
-      "@moyarich/workspace-tools/release/release-package-selection",
-    ],
-    { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
-  ).trim(),
-);
+const runtime = fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/cli"));
 
 describe("changed-only release-draft selection", () => {
   it("selects changed and untagged packages, excluding manifest-only changes", () => {
@@ -60,7 +49,7 @@ describe("changed-only release-draft selection", () => {
           directory: "packages/" + name,
         }),
       );
-      const run = spawnSync(process.execPath, [runtime], {
+      const run = spawnSync(process.execPath, [runtime, "release-package-selection"], {
         cwd: root,
         encoding: "utf8",
         env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
@@ -80,7 +69,7 @@ describe("changed-only release-draft selection", () => {
       );
       git("add", ".");
       git("commit", "-m", "update dependency");
-      const dependencyRun = spawnSync(process.execPath, [runtime], {
+      const dependencyRun = spawnSync(process.execPath, [runtime, "release-package-selection"], {
         cwd: root,
         encoding: "utf8",
         env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
@@ -130,7 +119,7 @@ describe("changed-only release-draft selection", () => {
         name: "@example/" + name,
         directory: "packages/" + name,
       }));
-      const cascadeRun = spawnSync(process.execPath, [runtime], {
+      const cascadeRun = spawnSync(process.execPath, [runtime, "release-package-selection"], {
         cwd: root,
         encoding: "utf8",
         env: {

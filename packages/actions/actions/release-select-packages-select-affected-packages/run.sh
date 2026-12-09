@@ -5,7 +5,7 @@ if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
   if [ "$INPUT_PACKAGE" = "all" ]; then
     if [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
       SELECTED="$(
-        PACKAGES_JSON="$PACKAGES_JSON" node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-package-selection)"
+        PACKAGES_JSON="$PACKAGES_JSON" workspace-tools release-package-selection
       )"
     else
       SELECTED="$PACKAGES_JSON"

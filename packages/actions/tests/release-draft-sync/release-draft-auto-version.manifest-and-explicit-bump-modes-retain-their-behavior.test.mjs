@@ -2,22 +2,11 @@ import { test, assert } from "vitest";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(
-  execFileSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      "console.log(import.meta.resolve(process.argv[1]))",
-      "@moyarich/workspace-tools/release/draft-release-version",
-    ],
-    { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
-  ).trim(),
-);
+const runtime = fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/cli"));
 
 function resolve(mode, manifest, previous, bump = "patch") {
   const dir = mkdtempSync(join(tmpdir(), "release-draft-version-"));
@@ -27,7 +16,7 @@ function resolve(mode, manifest, previous, bump = "patch") {
       JSON.stringify({ version: manifest }),
     );
     const output = join(dir, "output");
-    const run = spawnSync(process.execPath, [runtime], {
+    const run = spawnSync(process.execPath, [runtime, "draft-release-version"], {
       encoding: "utf8",
       env: {
         ...process.env,

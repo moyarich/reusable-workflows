@@ -81,18 +81,6 @@
     "./cli": {
       "import": "./dist/bin/cli-entries.js"
     },
-    "./release/draft-release-version": {
-      "import": "./dist/release-identity/draft-release-version-cli.js"
-    },
-    "./release/release-drafter-config": {
-      "import": "./dist/prepare-release/release-drafter-config-cli.js"
-    },
-    "./release/release-package-selection": {
-      "import": "./dist/prepare-release/release-package-selection-cli.js"
-    },
-    "./release/release-target": {
-      "import": "./dist/prepare-release/release-target-cli.js"
-    },
     "./schemas/*": "./dist/schemas/*",
     "./*": {
       "import": "./dist/*.js"

@@ -1,1 +1,1 @@
-node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/draft-release-version)"
+workspace-tools draft-release-version

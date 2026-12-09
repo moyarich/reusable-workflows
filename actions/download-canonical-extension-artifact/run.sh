@@ -1,6 +1,6 @@
 set -euo pipefail
 if [ "$TYPE" = vscode ]; then
-target="$(node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-target)" "$DIRECTORY" "$TYPE" "${TAG_PREFIX:-v}" "$REQUESTED_TAG")"
+target="$(workspace-tools release-target "$DIRECTORY" "$TYPE" "${TAG_PREFIX:-v}" "$REQUESTED_TAG")"
 NAME="$(jq -er .name <<< "$target")"
 TAG="$(jq -er .tag <<< "$target")"
 test "$(jq -er .version <<< "$target")" = "$VERSION"
