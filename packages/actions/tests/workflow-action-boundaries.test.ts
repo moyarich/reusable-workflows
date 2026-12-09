@@ -84,7 +84,11 @@ describe("workflow action boundaries", () => {
         for (const name of readdirSync(directory)) {
           if (!/\.(?:yml|yaml|sh|mjs|js|cjs)$/.test(name)) continue;
           const content = readFileSync(new URL(name, directory), "utf8");
-          if (/WORKSPACE_TOOLS_RESOLVE|workspace-tools-consumer\/resolve\.mjs/.test(content))
+          if (
+            /WORKSPACE_TOOLS_RESOLVE|workspace-tools-consumer\/resolve\.mjs/.test(
+              content,
+            )
+          )
             violations.push(entry.name + "/" + name);
         }
       }
