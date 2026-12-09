@@ -1,2 +1,2 @@
 set -euo pipefail
-node "$GITHUB_ACTION_PATH/../release/bulk-publish-plan.mjs"
+node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/bulk-publish-plan)"

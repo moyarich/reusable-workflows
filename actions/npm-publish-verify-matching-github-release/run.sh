@@ -2,7 +2,7 @@ set -euo pipefail
 
 RELEASE="$(
   gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-    node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$RELEASE_TAG"
+    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$RELEASE_TAG"
 )"
 
 VALID=true

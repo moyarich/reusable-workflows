@@ -20,7 +20,7 @@ fi
 if [ "$IS_DRAFT" = "false" ]; then
   COMPETING="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
     jq -c '[.[][] | select(.draft)]' |
-    node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$RELEASE_TAG")"
+    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$RELEASE_TAG")"
   if [ -n "$COMPETING" ]; then
     echo "::error::A matching draft already exists; reset cannot safely recreate this release."
     exit 1

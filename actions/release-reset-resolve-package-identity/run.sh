@@ -130,7 +130,7 @@ echo "blocked=false" >> "$GITHUB_OUTPUT"
 
 BACKUP_RELEASE="$(
   gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100" |
-    node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$RELEASE_TAG"
+    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$RELEASE_TAG"
 )"
 
 BACKUP_RELEASE_ID=""
