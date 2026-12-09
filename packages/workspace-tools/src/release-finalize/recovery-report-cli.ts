@@ -1,5 +1,6 @@
 import { Argument, Command } from "commander";
 import { readFileSync } from "node:fs";
+import { renderReleaseDeleteReport, readReleaseDeleteReportEnv } from "./release-delete-report.js";
 import {
   renderRecoveryRegistryReport,
   renderResetBlockedReport,
@@ -16,11 +17,16 @@ export function createRecoveryReportCommand(): Command {
         "reset-blocked",
         "restore-mismatch",
         "restore",
+        "delete",
       ]),
     )
     .action((report: string) => {
       if (report === "reset-blocked") {
         process.stdout.write(renderResetBlockedReport());
+        return;
+      }
+      if (report === "delete") {
+        process.stdout.write(renderReleaseDeleteReport(readReleaseDeleteReportEnv(process.env)));
         return;
       }
       const input = JSON.parse(readFileSync(0, "utf8"));

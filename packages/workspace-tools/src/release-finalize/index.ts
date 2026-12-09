@@ -32,3 +32,4 @@ export * from "./release-reset-operation.js";
 export * from "./release-reset-operation-cli.js";
 export * from "./release-tag-move.js";
 export * from "./release-tag-move-cli.js";
+export * from "./release-delete-report.js";

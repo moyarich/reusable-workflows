@@ -78,6 +78,7 @@ jobs:
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Install Workspace Tools package
+        id: tools
         uses: ./.github/release/actions/setup-workspace-tools
         with:
           workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
@@ -113,7 +114,7 @@ jobs:
           resolved-tag: ${{ steps.resolve.outputs.tag }}
 
       - name: Summary
-        if: ${{ always() }}
+        if: ${{ always() && steps.tools.outcome == 'success' }}
         uses: ./.github/release/actions/release-delete-summary
         with:
           tag-query: ${{ inputs.tag }}
