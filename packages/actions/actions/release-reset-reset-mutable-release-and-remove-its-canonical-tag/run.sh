@@ -1,16 +1,10 @@
 set -euo pipefail
-RELEASE_REF="repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG"
+ENCODED_TAG="$(jq -rn --arg value "$RELEASE_TAG" '$value | @uri')"
+RELEASE_REF="repos/$GITHUB_REPOSITORY/git/refs/tags/$ENCODED_TAG"
 RELEASES_API="repos/$GITHUB_REPOSITORY/releases"
-if [ -n "$RELEASE_ID" ]; then
-  RELEASE="$(gh api "$RELEASES_API/$RELEASE_ID")"
-  if [ "$(jq -r '.immutable // false' <<< "$RELEASE")" = "true" ]; then
-    echo "::error::$RELEASE_TAG is immutable; Reset cannot delete its associated version tag."
-    exit 1
-  fi
-  IS_DRAFT="$(jq -r '.draft' <<< "$RELEASE")"
-else
-  IS_DRAFT=missing
-fi
+RELEASE="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
+  workspace-tools recovery-mutation-guard "$RELEASE_TAG" "$RELEASE_ID")"
+IS_DRAFT="$(jq -r 'if . == null then "missing" else .draft end' <<< "$RELEASE")"
 
 if [ "$DRY_RUN" = "true" ]; then
   echo "::notice::Preview: $RELEASE_TAG release state=$IS_DRAFT; ensure a draft and remove its version tag."
@@ -45,11 +39,26 @@ fi
 
 # Reset deliberately removes the package's version tag, unlike
 # Restore which moves that tag to a selected historical commit.
-if gh api "$RELEASE_REF" >/dev/null 2>&1; then
+# Recheck the release after recreation and immediately before tag deletion.
+gh api --paginate --slurp "$RELEASES_API?per_page=100" |
+  workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft >/dev/null
+REF_ERROR="$(mktemp)"
+trap 'rm -f "$REF_ERROR"' EXIT
+if gh api "$RELEASE_REF" >/dev/null 2>"$REF_ERROR"; then
   gh api --method DELETE "$RELEASE_REF"
+elif ! grep -Eq '\(HTTP 404\)
+echo "::notice::Reset complete: release is draft (when present), and $RELEASE_TAG is absent."
+ "$REF_ERROR"; then
+  echo "::error::Cannot verify version tag $RELEASE_TAG before Reset."
+  exit 1
 fi
-if gh api "$RELEASE_REF" >/dev/null 2>&1; then
+if gh api "$RELEASE_REF" >/dev/null 2>"$REF_ERROR"; then
   echo "::error::Version tag $RELEASE_TAG still exists after Reset."
+  exit 1
+elif ! grep -Eq '\(HTTP 404\)
+echo "::notice::Reset complete: release is draft (when present), and $RELEASE_TAG is absent."
+ "$REF_ERROR"; then
+  echo "::error::Cannot verify version tag $RELEASE_TAG after Reset."
   exit 1
 fi
 echo "::notice::Reset complete: release is draft (when present), and $RELEASE_TAG is absent."
