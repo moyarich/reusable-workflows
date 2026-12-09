@@ -39,7 +39,10 @@ test("expands incompatible transitive dependencies and terminates on cycles", ()
 });
 
 test("empty selection remains empty", () => {
-  const pkg: WorkspaceManifest & { name: string } = { name: "core", version: "1.0.0" };
+  const pkg: WorkspaceManifest & { name: string } = {
+    name: "core",
+    version: "1.0.0",
+  };
   expect(
     expandIncompatibleReleaseDependents(
       [pkg],
