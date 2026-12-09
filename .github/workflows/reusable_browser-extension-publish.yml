@@ -128,10 +128,6 @@ jobs:
           SELECTION: ${{ inputs.registry || 'all' }}
         uses: ./.github/browser-publisher/actions/browser-extension-publish-resolve-browser-registry-configuration
 
-      - name: Build typed publisher CLI
-        run: |
-          npm --prefix .github/browser-publisher ci --include=optional
-          npm --prefix .github/browser-publisher run build:cli
       - name: Validate extension workspace
         env:
           PACKAGE_DIR: ${{ inputs.package-directory || '.' }}
@@ -179,7 +175,12 @@ jobs:
         env:
           FIREFOX_ID: ${{ inputs.firefox-addon-id }}
           REGISTRY: ${{ steps.registries.outputs.selected }}
-        uses: ./.github/browser-publisher/actions/browser-extension-publish-validate-canonical-browser-manifest
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: validate
+          build-directory: ${{ runner.temp }}/canonical-firefox
+          registry: ${{ steps.registries.outputs.selected }}
+          firefox-addon-id: ${{ inputs.firefox-addon-id }}
 
       - name: Publish Chrome Web Store
         if: ${{ !inputs.dry-run && (steps.registries.outputs.chrome == 'true') }}
@@ -189,7 +190,11 @@ jobs:
           CHROME_CLIENT_ID: ${{ secrets.chrome-client-id }}
           CHROME_CLIENT_SECRET: ${{ secrets.chrome-client-secret }}
           CHROME_REFRESH_TOKEN: ${{ secrets.chrome-refresh-token }}
-        uses: ./.github/browser-publisher/actions/browser-extension-publish-publish-chrome-web-store
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: publish-chrome
+          publisher-id: ${{ inputs.chrome-publisher-id }}
+          extension-id: ${{ inputs.chrome-extension-id }}
 
       - name: Submit Firefox Add-ons listing
         if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
@@ -197,7 +202,11 @@ jobs:
           BUILD_DIR: ${{ runner.temp }}/canonical-firefox
           FIREFOX_API_KEY: ${{ secrets.firefox-api-key }}
           FIREFOX_API_SECRET: ${{ secrets.firefox-api-secret }}
-        uses: ./.github/browser-publisher/actions/browser-extension-publish-submit-firefox-add-ons-listing
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: publish-firefox
+          build-directory: ${{ runner.temp }}/canonical-firefox
+          output-directory: firefox-signed
 
       - name: Upload Firefox signed artifacts
         if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
@@ -240,7 +249,9 @@ jobs:
           CHROME_PUBLISHER: ${{ inputs.chrome-publisher-id }}
           CHROME_EXTENSION: ${{ inputs.chrome-extension-id }}
           FIREFOX_ADDON: ${{ inputs.firefox-addon-id }}
-        uses: ./actions/browser-extension-publish-record-required-browser-store-destinations
+        uses: ./actions/release
+        with:
+          operation: mark
 
   finalize:
     needs: [package, record-publication]

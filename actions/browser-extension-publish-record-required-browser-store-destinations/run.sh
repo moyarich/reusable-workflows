@@ -1,2 +1,0 @@
-export TARGETS="$(jq -c --arg publisher "$CHROME_PUBLISHER" --arg extension "$CHROME_EXTENSION" --arg addon "$FIREFOX_ADDON" 'map(if . == "chrome" then {alias:.,url:"https://chromewebstore.googleapis.com",query:{type:.,publisherId:$publisher,extensionId:$extension}} else {alias:.,url:"https://addons.mozilla.org",query:{type:.,addonId:$addon}} end)' <<< "$REQUIRED_TARGETS")"
-node actions/release/finalize-staged-releases.mjs mark

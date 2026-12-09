@@ -1,8 +1,0 @@
-name: submit firefox add ons listing
-description: submit firefox add ons listing using Workspace Tools.
-runs:
-  using: composite
-  steps:
-    - id: operation
-      shell: bash
-      run: bash "$GITHUB_ACTION_PATH/run.sh"

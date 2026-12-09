@@ -1,8 +1,0 @@
-name: validate canonical browser manifest
-description: validate canonical browser manifest using Workspace Tools.
-runs:
-  using: composite
-  steps:
-    - id: operation
-      shell: bash
-      run: bash "$GITHUB_ACTION_PATH/run.sh"

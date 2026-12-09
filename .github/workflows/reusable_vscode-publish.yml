@@ -404,7 +404,9 @@ jobs:
           ARTIFACT_TYPE: vscode
           ARTIFACT_VARIANT: ${{ inputs.artifact-variant }}
           REQUIRED_TARGETS: ${{ needs.extension.outputs.required-targets-json }}
-        uses: ./actions/vscode-publish-record-required-marketplace-destinations
+        uses: ./actions/release
+        with:
+          operation: mark
 
   finalize:
     needs: [extension, record-publication]

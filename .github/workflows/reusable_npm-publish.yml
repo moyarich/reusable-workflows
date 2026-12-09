@@ -494,7 +494,9 @@ jobs:
           RELEASE_COMMIT: ${{ needs.publish-package.outputs.release-commit }}
           PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
           PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
-        uses: ./actions/npm-publish-record-required-publication-destinations
+        uses: ./actions/release
+        with:
+          operation: mark
 
   finalize-github-release:
     name: "job: Verify required registries and finalize GitHub Release"
