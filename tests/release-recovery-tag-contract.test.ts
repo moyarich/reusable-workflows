@@ -39,13 +39,12 @@ describe("release recovery tag contract", () => {
         ),
         "utf8",
       );
-      expect(action).toContain("resolveRecoveryIdentity");
-      expect(action).toContain('"release-identity/recovery-identity"');
+      expect(action).toContain("workspace-tools recovery-identity");
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
       expect(source).toContain('node-version: "24"');
       expect(action).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
       expect(action).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
-      expect(action).toContain(".immutable // false");
+      expect(action).toContain("workspace-tools recovery-release-backup");
       expect(snapshot).toContain('TAG="$EXACT_TAG"');
       const bulk = readFileSync(
         new URL(
@@ -119,4 +118,19 @@ describe("recovery audit snapshots", () => {
       expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
     });
   }
+});
+
+describe("live recovery mutation protection", () => {
+  it("uses the shared guard before deletion and prevents fuzzy restore deletion", () => {
+    const deletion = readFileSync(new URL("../.github/workflows/reusable_release-delete-tag.yml", import.meta.url), "utf8");
+    const restore = readFileSync(new URL("../.github/workflows/reusable_release-restore.yml", import.meta.url), "utf8");
+    expect(deletion).toContain('workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID"');
+    expect(deletion).toContain('workspace-tools recovery-mutation-guard "$RESOLVED_TAG" ""');
+    expect(restore).toContain("exact-only: true");
+  });
+  it("uses draft-only protection and a ref lease before moving tags", () => {
+    const move = readFileSync(new URL("../.github/workflows/reusable_release-tag-move.yml", import.meta.url), "utf8");
+    expect(move).toContain('workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft');
+    expect(move).toContain("git push --force-with-lease=");
+  });
 });

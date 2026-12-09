@@ -196,6 +196,7 @@ jobs:
     uses: $/.github/workflows/reusable_release-delete-tag.yml
     with:
       tag: ${{ needs.resolve.outputs.matched-release-tag || needs.resolve.outputs.release-tag }}
+      exact-only: true
       dry-run: ${{ inputs.dry-run }}
 
   restore-tag:
