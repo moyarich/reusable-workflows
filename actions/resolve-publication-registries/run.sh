@@ -2,7 +2,7 @@ set -euo pipefail
 case "$ARTIFACT_TYPE" in
   npm)
     export CONFIG_FILE="$REGISTRIES_FILE"
-    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/registry-policy)" "$DEFAULTS_FILE"
+    workspace-tools registry-policy "$DEFAULTS_FILE"
     ;;
   browser|vscode)
     export REGISTRY_SELECTION="$SELECTION"

@@ -99,9 +99,6 @@
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },
-    "./release/registry-policy": {
-      "import": "./dist/release-finalize/registry-policy-cli.js"
-    },
     "./release/release-artifact": {
       "import": "./dist/release-publication/release-artifact-cli.js"
     },

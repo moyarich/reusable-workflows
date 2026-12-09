@@ -25,7 +25,7 @@ import {
   recordPendingPublication,
   type GitHubRelease,
 } from "./finalize-staged-releases.ts";
-import { loadRegistryPolicy } from "./registry-policy-cli.ts";
+import { loadRegistryPolicy } from "../release-publication/load-registry-policy.js";
 
 export { readPublication };
 

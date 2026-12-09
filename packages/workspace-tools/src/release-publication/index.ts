@@ -7,3 +7,4 @@ export { ensureReleaseRecord } from "./release-record.js";
 export * from "./publication-content.js";
 export * from "./publication-guards.js";
 export { recoverVsix, vsixUrl } from "./recover-vsix.js";
+export * from "./load-registry-policy.js";
