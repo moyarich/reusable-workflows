@@ -221,7 +221,13 @@ export async function runWorkspacePrepareRelease(
         changedFiles: [],
       };
     }
-    if ((values.versionMode !== "auto" && values.versionMode !== "bump") || (values.versionBump !== "patch" && values.versionBump !== "minor" && values.versionBump !== "major")) throw new Error("Changesets requires stable auto/bump modes");
+    if (
+      (values.versionMode !== "auto" && values.versionMode !== "bump") ||
+      (values.versionBump !== "patch" &&
+        values.versionBump !== "minor" &&
+        values.versionBump !== "major")
+    )
+      throw new Error("Changesets requires stable auto/bump modes");
     const allChangelogs =
       values.changelog || values.changelogFromGit || outputNotes;
     const plan = await planChangesetsRelease(root, planningPackages, selected, {
