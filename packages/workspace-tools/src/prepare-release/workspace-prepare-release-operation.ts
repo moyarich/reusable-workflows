@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
-import { gitReleaseNotes } from "./git-release-notes.ts";
+import { gitReleaseNotes, type GitReleaseBaseline } from "./git-release-notes.ts";
 import { githubReleaseNotes } from "./github-release-notes.ts";
 import {
   finalizeChangelog,
@@ -44,6 +44,7 @@ export interface WorkspacePrepareReleaseOptions {
 /** Execute release preparation with explicit options. */
 export async function runWorkspacePrepareRelease(
   values: WorkspacePrepareReleaseOptions,
+  root = process.cwd(),
 ) {
   // Exact versions, package-json mode and prereleases retain their established resolver.
   const supportsChangesets =
@@ -66,15 +67,16 @@ export async function runWorkspacePrepareRelease(
       outputNotes)
   )
     throw new Error("Draft scope requires a single read-only automatic plan");
+  const warnings: string[] = [];
   const generatedChangelogs: Array<
     { name: string; version: string } & ReturnType<typeof releaseChangelogEntry>
   > = [];
   let report: {
     packages: Array<{
       name: string;
-      publishedVersion: string;
+      publishedVersion: string | null;
       reason: string;
-      gitBaseline?: string;
+      gitBaseline?: GitReleaseBaseline;
     }>;
     pending: string[];
     excludedPending: string[];
@@ -91,7 +93,7 @@ export async function runWorkspacePrepareRelease(
   const result = supportsChangesets
     ? await prepareWithChangesets()
     : prepareRelease(
-        process.cwd(),
+        root,
         values.package,
         {
           mode: values.versionMode,
@@ -101,34 +103,11 @@ export async function runWorkspacePrepareRelease(
         },
         values.write === true,
       );
-  if (values.manifest)
-    writeFileSync(
-      resolve(values.manifest),
-      JSON.stringify(result, null, 2) + "\n",
-    );
-  if (values.report)
-    writeFileSync(
-      resolve(values.report),
-      JSON.stringify(report, null, 2) + "\n",
-    );
-  if (values.changelogOutput === "stdout") {
-    process.stdout.write(
-      generatedChangelogs
-        .map(({ name, markdown }) => "# " + name + "\n\n" + markdown.trimEnd())
-        .join("\n\n") + (generatedChangelogs.length ? "\n" : ""),
-    );
-  } else if (values.changelogOutput === "json") {
-    console.log(
-      JSON.stringify({ ...result, changelogs: generatedChangelogs }, null, 2),
-    );
-  } else {
-    console.log(JSON.stringify(result, null, 2));
-  }
+  return { manifest: result, report, changelogs: generatedChangelogs, warnings };
 
   async function prepareWithChangesets() {
-    const root = process.cwd();
     const state = values.changesetsState
-      ? JSON.parse(readFileSync(resolve(values.changesetsState), "utf8"))
+      ? JSON.parse(readFileSync(resolve(root, values.changesetsState), "utf8"))
       : {};
     if (!state || typeof state !== "object" || Array.isArray(state))
       throw new Error("Invalid release state");
@@ -203,7 +182,7 @@ export async function runWorkspacePrepareRelease(
       )
         throw error;
       const version = semver.gt(current, initial) ? current : initial;
-      console.error(
+      warnings.push(
         "::warning::Registry publication state is unverified for " +
           target.manifest.name +
           "; proposing a provisional draft only. Verify publication before preparation.",
@@ -240,7 +219,7 @@ export async function runWorkspacePrepareRelease(
     });
     const selectedNames = new Set(selected.map((p) => p.manifest.name));
     const approved = state.approvedTargets ?? {};
-    const baselines = new Map();
+    const baselines = new Map<string, GitReleaseBaseline>();
     // Changelog preparation is explicitly enabled by the supplied state.
     // Existing consumers keep the manifest-only behavior.
     if (allChangelogs || state.changelogs !== undefined) {
@@ -301,7 +280,7 @@ export async function runWorkspacePrepareRelease(
             const prs = githubReleaseNotes(
               root,
               pkg,
-              baselines.get(pkg.name),
+              baselines.get(pkg.name) ?? null,
               "prs",
             );
             sourceNotes = prs || commits;

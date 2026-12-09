@@ -1,4 +1,7 @@
 import { Command, Option } from "commander";
+import { writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { formatWorkspacePrepareReleaseResult } from "./workspace-prepare-release-output.js";
 import {
   runWorkspacePrepareRelease,
   type WorkspacePrepareReleaseOptions,
@@ -66,7 +69,13 @@ export function createWorkspacePrepareReleaseCommand(): Command {
       "--changesets-state <path>",
       "Optional verified publication state and approvedTargets/excludedPending/changelogs",
     )
-    .action((values: WorkspacePrepareReleaseOptions) =>
-      runWorkspacePrepareRelease(values),
-    );
+    .action(async (values: WorkspacePrepareReleaseOptions) => {
+      const result = await runWorkspacePrepareRelease(values);
+      for (const warning of result.warnings) console.error(warning);
+      if (values.manifest)
+        writeFileSync(resolve(values.manifest), JSON.stringify(result.manifest, null, 2) + "\n");
+      if (values.report)
+        writeFileSync(resolve(values.report), JSON.stringify(result.report, null, 2) + "\n");
+      process.stdout.write(formatWorkspacePrepareReleaseResult(result, values.changelogOutput));
+    });
 }
