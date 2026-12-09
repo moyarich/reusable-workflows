@@ -28,7 +28,17 @@ describe("release recovery tag contract", () => {
         "utf8",
       );
       expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
-      const action = readFileSync(new URL("../packages/actions/actions/" + (operation === "reset" ? "release-reset-resolve-package-identity" : "release-restore-resolve-historical-package-identity") + "/run.sh", import.meta.url), "utf8");
+      const action = readFileSync(
+        new URL(
+          "../packages/actions/actions/" +
+            (operation === "reset"
+              ? "release-reset-resolve-package-identity"
+              : "release-restore-resolve-historical-package-identity") +
+            "/run.sh",
+          import.meta.url,
+        ),
+        "utf8",
+      );
       expect(action).toContain("resolveRecoveryIdentity");
       expect(action).toContain('"release-identity/recovery-identity"');
       expect(source).toContain("ref: ${{ job.workflow_sha }}");

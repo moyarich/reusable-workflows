@@ -21,13 +21,17 @@ const bulk = readFileSync(
   "utf8",
 );
 const action = (name: string) =>
-  readFileSync(new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url), "utf8");
+  readFileSync(
+    new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url),
+    "utf8",
+  );
 const plan = action("resolve-publish-plan");
 const aggregate = action("collect-results-and-fail-closed");
 const step =
   workflow
     .split("      - name: Publish one configured registry\n")[1]
-    ?.split("      - name: Record registry result\n")[0] + action("publish-one-configured-registry");
+    ?.split("      - name: Record registry result\n")[0] +
+  action("publish-one-configured-registry");
 
 describe("npm registry publishing is safe to retry", () => {
   it("names artifacts by canonical package identity, not only by shared version", () => {

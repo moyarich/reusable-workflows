@@ -13,7 +13,10 @@ const workflow = readFileSync(
 );
 
 const action = (name: string) =>
-  readFileSync(new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url), "utf8");
+  readFileSync(
+    new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url),
+    "utf8",
+  );
 
 const step = (name: string, nextName: string) =>
   workflow

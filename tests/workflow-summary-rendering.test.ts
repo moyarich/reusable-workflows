@@ -13,11 +13,17 @@ function render(
 ) {
   const actions: Record<string, string> = {
     reusable_discover_packages: "discover-packages",
-    reusable_release_select_packages: "release-select-packages-select-affected-packages",
+    reusable_release_select_packages:
+      "release-select-packages-select-affected-packages",
   };
   const action = actions[workflow.replaceAll("-", "_")];
   const source = readFileSync(
-    new URL(action ? "../packages/actions/actions/" + action + "/run.sh" : "../.github/workflows/" + workflow + ".yml", import.meta.url),
+    new URL(
+      action
+        ? "../packages/actions/actions/" + action + "/run.sh"
+        : "../.github/workflows/" + workflow + ".yml",
+      import.meta.url,
+    ),
     "utf8",
   );
   const start = source.indexOf("<<'" + delimiter + "'\n");
@@ -26,7 +32,7 @@ function render(
     .slice(start)
     .split("\n")
     .slice(1)
-    .map((line) => action ? line : line.slice(10))
+    .map((line) => (action ? line : line.slice(10)))
     .join("\n")
     .split("\n" + delimiter + "\n")[0];
   const directory = mkdtempSync(join(tmpdir(), "workflow-summary-"));

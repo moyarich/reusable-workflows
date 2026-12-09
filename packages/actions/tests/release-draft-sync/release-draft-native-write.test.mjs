@@ -21,7 +21,10 @@ const workflow = readFileSync(
   "utf8",
 );
 const script = readFileSync(
-  new URL("../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh", import.meta.url),
+  new URL(
+    "../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh",
+    import.meta.url,
+  ),
   "utf8",
 )
   ?.split("export RELEASES_FILE")[1]
