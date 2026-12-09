@@ -1,5 +1,5 @@
 set -euo pipefail
-cli=.github/reusable-workflows-runtime/actions/release/publication-content.mjs
+cli="$GITHUB_ACTION_PATH/../release/publication-content.mjs"
 if [[ ! -f "$CHANGELOG_FILE" ]]; then
   echo "::warning title=Missing changelog::No changelog file found. Add the package or repository changelog and review release notes."
 fi

@@ -1,1 +1,1 @@
-node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs inputs
+node "$GITHUB_ACTION_PATH/../release/publication-guards.mjs" inputs
