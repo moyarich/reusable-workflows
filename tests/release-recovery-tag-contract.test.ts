@@ -131,7 +131,9 @@ describe("live recovery mutation protection", () => {
       ),
       "utf8",
     );
-    expect(deletion).toContain("workspace-tools release-delete-operation execute");
+    expect(deletion).toContain(
+      "workspace-tools release-delete-operation execute",
+    );
     expect(restore).toContain("exact-only: true");
   });
   it("uses draft-only protection and a ref lease before moving tags", () => {
