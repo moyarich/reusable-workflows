@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
-  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -20,15 +19,7 @@ const workflow = readFileSync(
   ),
   "utf8",
 );
-const script = readFileSync(
-  new URL(
-    "../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh",
-    import.meta.url,
-  ),
-  "utf8",
-)
-  ?.split("export RELEASES_FILE")[1]
-  ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1];
+const runtime = fileURLToPath(new URL("./bin/workspace-tools.mjs", import.meta.resolve("@moyarich/workspace-tools")));
 
 const tag = "@example/mdx@0.1.1";
 const body = "# Fixed\n\nPreserve `$CHANGES` and `$HOME` in examples.\n";
@@ -58,31 +49,19 @@ function prepare(releases, existingId = "", notes = body) {
       ],
       { cwd: root },
     );
-    const runtime = join(
-      root,
-      ".github/reusable-workflows-runtime/actions/release",
-    );
-    mkdirSync(runtime, { recursive: true });
-    cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
-      recursive: true,
-    });
-    const resolver = fileURLToPath(
-      new URL("../fixtures/resolve-workspace-tools.mjs", import.meta.url),
-    );
+    mkdirSync(join(root, ".github"), { recursive: true });
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
     writeFileSync(join(root, "body.md"), notes);
     writeFileSync(join(root, "output"), "");
     const result = spawnSync(
       process.execPath,
-      ["--input-type=module", "-e", script],
+      [runtime, "prepare-native-draft-write", join(root, "releases.json")],
       {
         cwd: root,
         encoding: "utf8",
         env: {
           ...process.env,
-          WORKSPACE_TOOLS_RESOLVE: resolver,
-          RELEASES_FILE: join(root, "releases.json"),
           RELEASE_TAG: tag,
           RELEASE_VERSION: "0.1.1",
           RELEASE_NAME: "MDX v0.1.1",
