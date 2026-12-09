@@ -44,8 +44,9 @@ jobs:
       - id: route
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_SHA: ${{ inputs.checkout-sha }}
         uses: ./actions/release-repository-route
+        with:
+          requested-sha: ${{ inputs.checkout-sha }}
 
   verify:
     needs: route
@@ -74,9 +75,10 @@ jobs:
           workspace-tools-source: checkout:current
       - name: Require reviewed main revision
         env:
-          EXPECTED_SHA: ${{ needs.route.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
         uses: ./actions/release-repository-require-reviewed-main-revision
+        with:
+          expected-sha: ${{ needs.route.outputs.sha }}
 
       - name: Resolve root release identity
         id: identity
@@ -128,9 +130,10 @@ jobs:
           workspace-tools-source: checkout:current
       - name: Confirm approved revision is still current
         env:
-          SHA: ${{ needs.verify.outputs.sha }}
           GH_TOKEN: ${{ github.token }}
         uses: ./actions/release-repository-confirm-approved-revision-is-still-current
+        with:
+          sha: ${{ needs.verify.outputs.sha }}
 
   draft:
     name: Reconcile reviewed root changelog

@@ -4,9 +4,15 @@ outputs:
   sha:
     description: sha
     value: ${{ steps.operation.outputs.sha }}
+inputs:
+  requested-sha:
+    description: requested sha.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        REQUESTED_SHA: ${{ inputs.requested-sha }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

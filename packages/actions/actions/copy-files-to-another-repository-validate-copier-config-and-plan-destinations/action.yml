@@ -7,9 +7,19 @@ outputs:
   source_repository:
     description: source_repository
     value: ${{ steps.operation.outputs.source_repository }}
+inputs:
+  requested-repository:
+    description: requested repository.
+    required: true
+  workflow-cli:
+    description: workflow cli.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        REQUESTED_REPOSITORY: ${{ inputs.requested-repository }}
+        WORKFLOW_CLI: ${{ inputs.workflow-cli }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -14,6 +14,21 @@ outputs:
     description: source
     value: ${{ steps.operation.outputs.source }}
 inputs:
+  package-name:
+    description: package name.
+    required: true
+  package-selector:
+    description: package selector.
+    required: true
+  release-commit:
+    description: release commit.
+    required: true
+  release-id:
+    description: release id.
+    required: true
+  package-version:
+    description: package version.
+    required: true
   tag:
     description: tag.
     required: true
@@ -23,5 +38,10 @@ runs:
     - id: operation
       shell: bash
       env:
+        PACKAGE_NAME: ${{ inputs.package-name }}
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        RELEASE_COMMIT: ${{ inputs.release-commit }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
         ACTION_TAG: ${{ inputs.tag }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

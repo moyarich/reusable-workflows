@@ -1,8 +1,22 @@
 name: generate repository specific workflows
 description: generate repository specific workflows using Workspace Tools.
+inputs:
+  dest-repo:
+    description: dest repo.
+    required: true
+  selected-workflow:
+    description: selected workflow.
+    required: true
+  caller-config:
+    description: caller config.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        DEST_REPO: ${{ inputs.dest-repo }}
+        SELECTED_WORKFLOW: ${{ inputs.selected-workflow }}
+        CALLER_CONFIG: ${{ inputs.caller-config }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -10,9 +10,31 @@ outputs:
   zip:
     description: zip
     value: ${{ steps.operation.outputs.zip }}
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
+  package-name:
+    description: package name.
+    required: true
+  package-version:
+    description: package version.
+    required: true
+  canonical-artifact-path:
+    description: canonical artifact path.
+    required: true
+  release-id:
+    description: release id.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        PACKAGE_NAME: ${{ inputs.package-name }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+        CANONICAL_ARTIFACT_PATH: ${{ inputs.canonical-artifact-path }}
+        RELEASE_ID: ${{ inputs.release-id }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

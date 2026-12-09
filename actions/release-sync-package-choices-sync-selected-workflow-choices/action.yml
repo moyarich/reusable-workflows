@@ -1,8 +1,26 @@
 name: sync selected workflow choices
 description: sync selected workflow choices using Workspace Tools.
+inputs:
+  release-packages-json:
+    description: release packages json.
+    required: true
+  publish-packages-json:
+    description: publish packages json.
+    required: true
+  workflow-file:
+    description: workflow file.
+    required: true
+  workflow-files:
+    description: workflow files.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_PACKAGES_JSON: ${{ inputs.release-packages-json }}
+        PUBLISH_PACKAGES_JSON: ${{ inputs.publish-packages-json }}
+        WORKFLOW_FILE: ${{ inputs.workflow-file }}
+        WORKFLOW_FILES: ${{ inputs.workflow-files }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

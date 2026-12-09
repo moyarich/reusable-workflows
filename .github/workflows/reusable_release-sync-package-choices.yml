@@ -119,12 +119,12 @@ jobs:
 
       - name: Sync selected workflow choices
         id: choices
-        env:
-          RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
-          PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
-          WORKFLOW_FILE: ${{ inputs.workflow-file }}
-          WORKFLOW_FILES: ${{ inputs.workflow-files }}
         uses: ./.workflow-cli/actions/release-sync-package-choices-sync-selected-workflow-choices
+        with:
+          release-packages-json: ${{ needs.discover-release.outputs.packages }}
+          publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
+          workflow-file: ${{ inputs.workflow-file }}
+          workflow-files: ${{ inputs.workflow-files }}
 
       - name: Format updated workflow selectors
         if: steps.choices.outcome == 'success'
@@ -191,16 +191,16 @@ jobs:
 
       - name: Package synchronization summary
         if: ${{ always() }}
-        env:
-          RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
-          PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
-          WORKFLOW_FILE: ${{ inputs.workflow-file }}
-          WORKFLOW_FILES: ${{ inputs.workflow-files }}
-          DISCOVER_RELEASE_STATUS: ${{ needs.discover-release.result }}
-          DISCOVER_PUBLISH_STATUS: ${{ needs.discover-publish.result }}
-          UPDATE_STATUS: ${{ steps.choices.outcome }}
-          COMMIT_STATUS: ${{ steps.commit.outcome }}
-          SYNC_RESULT: ${{ steps.commit.outputs.result }}
-          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
         uses: ./.workflow-cli/actions/release-sync-package-choices-package-synchronization-summary
+        with:
+          release-packages-json: ${{ needs.discover-release.outputs.packages }}
+          publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
+          workflow-file: ${{ inputs.workflow-file }}
+          workflow-files: ${{ inputs.workflow-files }}
+          discover-release-status: ${{ needs.discover-release.result }}
+          discover-publish-status: ${{ needs.discover-publish.result }}
+          update-status: ${{ steps.choices.outcome }}
+          commit-status: ${{ steps.commit.outcome }}
+          sync-result: ${{ steps.commit.outputs.result }}
+          commit-sha: ${{ steps.commit.outputs.sha }}
 

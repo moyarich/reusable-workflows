@@ -132,24 +132,25 @@ jobs:
         if: ${{ inputs.selection-source == 'drafts' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          DISCOVERED: ${{ needs.discover-packages.outputs.packages }}
-          SELECTOR: ${{ inputs.package }}
-          COMMIT: ${{ inputs.commit-version-changes }}
         uses: ./.github/reusable-workflows-runtime/actions/release-workspace-package-select-existing-package-drafts
+        with:
+          discovered: ${{ needs.discover-packages.outputs.packages }}
+          selector: ${{ inputs.package }}
+          commit: ${{ inputs.commit-version-changes }}
 
       - name: Prepare versions, manifests and lockfile
         if: ${{ inputs.selection-source == 'manual' }}
         id: versions
-        env:
-          BIN: ${{ steps.workspace-tools.outputs.bin-dir }}
-          SELECTOR: ${{ inputs.package }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          EXACT: ${{ inputs.exact-version }}
-          INITIAL: ${{ inputs.initial-version }}
-          COMMIT: ${{ inputs.commit-version-changes }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.github/reusable-workflows-runtime/actions/release-workspace-package-prepare-versions-manifests-and-lockfile
+        with:
+          bin: ${{ steps.workspace-tools.outputs.bin-dir }}
+          selector: ${{ inputs.package }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          exact: ${{ inputs.exact-version }}
+          initial: ${{ inputs.initial-version }}
+          commit: ${{ inputs.commit-version-changes }}
+          dry-run: ${{ inputs.dry-run }}
 
   gate:
     name: Approve package preparation
@@ -230,10 +231,9 @@ jobs:
           workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Resolve canonical release source
         id: source
-        env:
-          TAG: ${{ matrix.releaseTag }}
         uses: ./.github/release/actions/release-workspace-package-resolve-canonical-release-source
         with:
+          tag: ${{ matrix.releaseTag }}
           dry-run: ${{ inputs.dry-run }}
 
       - name: Prepare package artifact directory
@@ -244,14 +244,13 @@ jobs:
 
       - name: Resolve canonical package artifact
         id: canonical-artifact
-        env:
-          PACKAGE_NAME: ${{ matrix.name }}
-          PACKAGE_SELECTOR: ${{ matrix.directory }}
-          RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
-          RELEASE_ID: ${{ steps.source.outputs.id }}
-          PACKAGE_VERSION: ${{ matrix.version }}
         uses: ./.github/release/actions/release-workspace-package-resolve-canonical-package-artifact
         with:
+          package-name: ${{ matrix.name }}
+          package-selector: ${{ matrix.directory }}
+          release-commit: ${{ steps.source.outputs.commit }}
+          release-id: ${{ steps.source.outputs.id }}
+          package-version: ${{ matrix.version }}
           tag: ${{ steps.source.outputs.tag }}
 
       - name: Validate packaged CLI entry points
@@ -345,12 +344,13 @@ jobs:
         if: ${{ !inputs.dry-run && steps.source.outputs.id != '' }}
         env:
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.source.outputs.tag }}
-          PACKAGE_NAME: ${{ matrix.name }}
-          PACKAGE_VERSION: ${{ matrix.version }}
-          CANONICAL_ARTIFACT_PATH: ${{ steps.canonical-artifact.outputs.path }}
-          RELEASE_ID: ${{ steps.source.outputs.id }}
         uses: ./.github/release/actions/release-workspace-package-attach-package-assets-to-github-release
+        with:
+          release-tag: ${{ steps.source.outputs.tag }}
+          package-name: ${{ matrix.name }}
+          package-version: ${{ matrix.version }}
+          canonical-artifact-path: ${{ steps.canonical-artifact.outputs.path }}
+          release-id: ${{ steps.source.outputs.id }}
 
   report:
     name: Workspace release · Summary

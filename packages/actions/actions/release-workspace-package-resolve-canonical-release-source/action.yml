@@ -11,6 +11,9 @@ outputs:
     description: tag
     value: ${{ steps.operation.outputs.tag }}
 inputs:
+  tag:
+    description: tag.
+    required: true
   dry-run:
     description: dry run.
     required: true
@@ -20,5 +23,6 @@ runs:
     - id: operation
       shell: bash
       env:
+        TAG: ${{ inputs.tag }}
         ACTION_DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
