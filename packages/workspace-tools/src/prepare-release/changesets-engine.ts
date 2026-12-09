@@ -1,4 +1,12 @@
-import { stableReleaseVersionBumps, isStableReleaseVersionMode, isStableReleaseVersionBump, defaultReleaseVersionBump, defaultInitialReleaseVersion, type StableReleaseVersionMode, type StableReleaseVersionBump } from "../release-identity/release-versions.js";
+import {
+  stableReleaseVersionBumps,
+  isStableReleaseVersionMode,
+  isStableReleaseVersionBump,
+  defaultReleaseVersionBump,
+  defaultInitialReleaseVersion,
+  type StableReleaseVersionMode,
+  type StableReleaseVersionBump,
+} from "../release-identity/release-versions.js";
 import {
   mkdtempSync,
   mkdirSync,
@@ -30,7 +38,6 @@ const config: Parameters<typeof assembleReleasePlan>[2] = {
     onlyUpdatePeerDependentsWhenOutOfRange: true,
   },
 };
-
 
 /** Stable Changesets planning inputs. */
 export interface ChangesetsPlanOptions {

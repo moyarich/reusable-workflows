@@ -1,4 +1,9 @@
-import { isStableReleaseVersionMode, isStableReleaseVersionBump, type ReleaseVersionMode, type ReleaseVersionBump } from "../release-identity/release-versions.js";
+import {
+  isStableReleaseVersionMode,
+  isStableReleaseVersionBump,
+  type ReleaseVersionMode,
+  type ReleaseVersionBump,
+} from "../release-identity/release-versions.js";
 import { resolve } from "node:path";
 import {
   loadReleasePreparationState,

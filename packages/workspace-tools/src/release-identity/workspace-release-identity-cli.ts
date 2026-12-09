@@ -1,4 +1,9 @@
-import { releaseVersionModes, releaseVersionBumps, defaultReleaseVersionBump, defaultInitialReleaseVersion } from "./release-versions.js";
+import {
+  releaseVersionModes,
+  releaseVersionBumps,
+  defaultReleaseVersionBump,
+  defaultInitialReleaseVersion,
+} from "./release-versions.js";
 import { Command, Option } from "commander";
 import { resolveRecoveryIdentity } from "./recovery-identity.ts";
 import { resolveReleaseVersions } from "./release-versions.ts";

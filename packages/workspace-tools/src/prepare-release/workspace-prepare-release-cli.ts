@@ -1,4 +1,9 @@
-import { releaseVersionModes, releaseVersionBumps, defaultReleaseVersionBump, defaultInitialReleaseVersion } from "../release-identity/release-versions.js";
+import {
+  releaseVersionModes,
+  releaseVersionBumps,
+  defaultReleaseVersionBump,
+  defaultInitialReleaseVersion,
+} from "../release-identity/release-versions.js";
 import { Command, Option } from "commander";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -25,7 +30,11 @@ export function createWorkspacePrepareReleaseCommand(): Command {
         .choices([...releaseVersionBumps])
         .default(defaultReleaseVersionBump),
     )
-    .option("--initial-version <version>", "Initial release version", defaultInitialReleaseVersion)
+    .option(
+      "--initial-version <version>",
+      "Initial release version",
+      defaultInitialReleaseVersion,
+    )
     .option("--exact-version <version>", "Exact release version", "")
     .option("--draft-scope", "Preview only the selected dependency component")
     .option(
