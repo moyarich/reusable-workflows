@@ -44,14 +44,6 @@ export function createWorkspacePrepareReleaseCommand(): Command {
       "--report <path>",
       "Write separate stable Changesets preparation diagnostics JSON",
     )
-    .addOption(
-      new Option(
-        "--engine <engine>",
-        "Deprecated: internal planner is selected automatically",
-      )
-        .choices(["native", "changesets"])
-        .hideHelp(),
-    )
     .option("--changelog", "Finalize changelogs for all planned releases")
     .option(
       "--changelog-from-git",
