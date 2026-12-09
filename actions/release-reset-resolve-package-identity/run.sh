@@ -1,49 +1,17 @@
 set -euo pipefail
 
-if [ "$PACKAGE_SELECTOR" = "." ]; then
-  PACKAGE_DIRECTORY="."
-  MANIFEST="package.json"
-elif [ -f "$PACKAGE_SELECTOR/package.json" ]; then
-  PACKAGE_DIRECTORY="${PACKAGE_SELECTOR%/}"
-  MANIFEST="$PACKAGE_DIRECTORY/package.json"
-else
-  MANIFEST="$(
-    find . -name package.json -not -path './node_modules/*' -print0 |
-      xargs -0 -r jq -r --arg selector "$PACKAGE_SELECTOR" '
-        select(.name == $selector) | input_filename
-      ' |
-      head -n 1
-  )"
+PACKAGE="$(workspace-tools recovery-package "$PACKAGE_SELECTOR")"
+PACKAGE_DIRECTORY="$(jq -er '.directory' <<< "$PACKAGE")"
+PACKAGE_NAME="$(jq -er '.name' <<< "$PACKAGE")"
+PACKAGE_VERSION="$(jq -er '.version' <<< "$PACKAGE")"
+CHANGELOG_PATH="$(jq -er '.changelogPath' <<< "$PACKAGE")"
 
-  if [ -z "$MANIFEST" ]; then
-    echo "::error::Unable to resolve package selector: $PACKAGE_SELECTOR"
-    exit 1
-  fi
-
-  MANIFEST="${MANIFEST#./}"
-  PACKAGE_DIRECTORY="${MANIFEST%/package.json}"
-fi
-
-PACKAGE_NAME="$(jq -r '.name // empty' "$MANIFEST")"
-PACKAGE_VERSION="$(jq -r '.version // empty' "$MANIFEST")"
-
-# Reset must account for every registry supported by Publish, not only
-# publishConfig.registry. A version published to either registry is immutable.
+# Reset must inspect both supported publication registries.
 PUBLISH_REGISTRIES=(
   "https://registry.npmjs.org"
   "https://npm.pkg.github.com"
 )
 
-if [ -z "$PACKAGE_NAME" ] || [ -z "$PACKAGE_VERSION" ]; then
-  echo "::error::Package name/version is missing from $MANIFEST."
-  exit 1
-fi
-
-if [ "$PACKAGE_DIRECTORY" = "." ]; then
-  CHANGELOG_PATH="CHANGELOG.md"
-else
-  CHANGELOG_PATH="$PACKAGE_DIRECTORY/CHANGELOG.md"
-fi
 IDENTITY="$(workspace-tools recovery-identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
 TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
 RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"

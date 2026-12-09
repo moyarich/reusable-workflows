@@ -1,6 +1,7 @@
 /** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
+import { createRecoveryPackageCommand } from "../release-identity/recovery-package-cli.js";
 import { createPackageReleaseIdentityCommand } from "../release-identity/package-release-identity-cli.js";
 import { createWorkflowReleasePinCommand } from "../copy-workflows/workflow-release-pin-cli.js";
 import { createRegistryResultsCommand } from "../release-publication/registry-results-cli.js";
@@ -62,6 +63,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createWorkflowReleasePinCommand());
   program.addCommand(createRegistryResultsCommand());
   program.addCommand(createRecoveryIdentityCommand());
+  program.addCommand(createRecoveryPackageCommand());
   program.addCommand(createPackageReviewSelectionCommand());
   program.addCommand(createPackageReviewBodyCommand());
   program.addCommand(createRepositoryPreparationPrCommand());

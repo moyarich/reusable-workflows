@@ -24,50 +24,13 @@ RESOLVED_SOURCE_KIND="$(jq -r '.resolvedKind' <<< "$RESOLUTION")"
 SOURCE_VALUE="$(jq -r '.value' <<< "$RESOLUTION")"
 RELEASE_COMMIT="$(jq -r '.commit' <<< "$RESOLUTION")"
 
-if [ "$PACKAGE_SELECTOR" = "." ]; then
-  PACKAGE_DIRECTORY="."
-  MANIFEST="package.json"
-elif [ -f "$PACKAGE_SELECTOR/package.json" ]; then
-  PACKAGE_DIRECTORY="${PACKAGE_SELECTOR%/}"
-  MANIFEST="$PACKAGE_DIRECTORY/package.json"
-else
-  MANIFEST="$(
-    find . -name package.json -not -path './node_modules/*' -print0 |
-      xargs -0 -r jq -r --arg selector "$PACKAGE_SELECTOR" '
-        select(.name == $selector) | input_filename
-      ' |
-      head -n 1
-  )"
+PACKAGE="$(workspace-tools recovery-package "$PACKAGE_SELECTOR" --commit "$RELEASE_COMMIT")"
+PACKAGE_DIRECTORY="$(jq -er '.directory' <<< "$PACKAGE")"
+PACKAGE_NAME="$(jq -er '.name' <<< "$PACKAGE")"
+PACKAGE_VERSION="$(jq -er '.version' <<< "$PACKAGE")"
+CHANGELOG_PATH="$(jq -er '.changelogPath' <<< "$PACKAGE")"
+PACKAGE_REGISTRY="$(jq -er '.registry' <<< "$PACKAGE")"
 
-  if [ -z "$MANIFEST" ]; then
-    echo "::error::Unable to resolve package selector: $PACKAGE_SELECTOR"
-    exit 1
-  fi
-
-  MANIFEST="${MANIFEST#./}"
-  PACKAGE_DIRECTORY="${MANIFEST%/package.json}"
-fi
-
-MANIFEST_AT_COMMIT="$(git show "${RELEASE_COMMIT}:${MANIFEST}" 2>/dev/null || true)"
-if [ -z "$MANIFEST_AT_COMMIT" ]; then
-  echo "::error::Package manifest $MANIFEST does not exist at $RELEASE_COMMIT."
-  exit 1
-fi
-
-PACKAGE_NAME="$(jq -r '.name // empty' <<< "$MANIFEST_AT_COMMIT")"
-PACKAGE_VERSION="$(jq -r '.version // empty' <<< "$MANIFEST_AT_COMMIT")"
-PACKAGE_REGISTRY="$(jq -r '.publishConfig.registry // "https://registry.npmjs.org"' <<< "$MANIFEST_AT_COMMIT")"
-
-if [ -z "$PACKAGE_NAME" ] || [ -z "$PACKAGE_VERSION" ]; then
-  echo "::error::Historical package name/version is missing from $MANIFEST."
-  exit 1
-fi
-
-if [ "$PACKAGE_DIRECTORY" = "." ]; then
-  CHANGELOG_PATH="CHANGELOG.md"
-else
-  CHANGELOG_PATH="$PACKAGE_DIRECTORY/CHANGELOG.md"
-fi
 IDENTITY="$(workspace-tools recovery-identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
 TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
 RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"
