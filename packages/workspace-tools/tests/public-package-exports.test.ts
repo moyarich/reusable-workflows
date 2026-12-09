@@ -22,3 +22,25 @@ test("constructs independent root commands without parsing process arguments", a
     "release-artifact",
   );
 });
+
+test("standalone command factories create independent unparsed commands", async () => {
+  const api = await import("../src/index.js");
+  for (const [factory, name] of [
+    [api.createWorkspaceCheckJsdocCommand, "workspace-check-jsdoc"],
+    [api.createWorkspaceDependencyCheckCommand, "workspace-dependency-check"],
+    [api.createDiscoverPackagesCommand, "discover-packages"],
+    [api.createWorkspacePackageLockCommand, "workspace-package-lock"],
+    [api.createWorkspacePublishCommand, "workspace-publish"],
+    [api.createWorkspaceReleaseCommand, "workspace-release"],
+    [api.createWorkspaceApprovedReleaseCommand, "workspace-approved-release"],
+    [api.createSimVersionResolverCommand, "sim-version-resolver"],
+    [api.createIssueDependencyTreeCommand, "issue-dependency-tree"],
+  ] as const) {
+    const first = factory();
+    const second = factory();
+    expect(first.name()).toBe(name);
+    expect(first).not.toBe(second);
+    expect(first.args).toEqual([]);
+    expect(second.args).toEqual([]);
+  }
+});
