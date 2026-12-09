@@ -244,14 +244,15 @@ jobs:
 
       - name: Resolve canonical package artifact
         id: canonical-artifact
-        uses: ./.github/release/actions/release-workspace-package-resolve-canonical-package-artifact
+        uses: ./.github/release/actions/resolve-canonical-npm-artifact
         with:
+          allow-build: true
           package-name: ${{ matrix.name }}
           package-selector: ${{ matrix.directory }}
           release-commit: ${{ steps.source.outputs.commit }}
           release-id: ${{ steps.source.outputs.id }}
           package-version: ${{ matrix.version }}
-          tag: ${{ steps.source.outputs.tag }}
+          release-tag: ${{ steps.source.outputs.tag }}
 
       - name: Validate packaged CLI entry points
         if: ${{ steps.canonical-artifact.outputs.source != 'release-asset' }}

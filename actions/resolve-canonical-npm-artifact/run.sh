@@ -1,14 +1,15 @@
 set -euo pipefail
 
 ARTIFACT_DIRECTORY="$RUNNER_TEMP/npm-package-artifacts"
+mkdir -p "$ARTIFACT_DIRECTORY"
 
 ARTIFACT_SOURCE="canonical-tag"
 if [ -z "$RELEASE_COMMIT" ]; then
-  echo "::error::Cannot resolve the canonical Git tag commit for $ACTION_TAG."
+  echo "::error::Cannot resolve the canonical Git tag commit for $RELEASE_TAG."
   exit 1
 fi
 
-contract=".github/release/actions/release/release-artifact.mjs"
+contract="$GITHUB_ACTION_PATH/../release/release-artifact.mjs"
 EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
 RELEASE="{}"
 if [ -n "$RELEASE_ID" ]; then RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"; fi
@@ -30,6 +31,10 @@ if [ "$(jq length <<< "$ASSETS")" -eq 1 ]; then
   } >> "$GITHUB_OUTPUT"
   echo "Reused canonical release archive: $EXPECTED_NAME" >> "$GITHUB_STEP_SUMMARY"
   exit 0
+fi
+if [ "$ALLOW_BUILD" != "true" ]; then
+  echo "::error::Canonical release archive missing. Run Release / Package Assets first."
+  exit 1
 fi
 if jq -e '(.body // "" | contains("<!-- release-publication:v1 ")) or .immutable or .draft == false' <<< "$RELEASE" >/dev/null; then
   echo "::error::Existing publication has no canonical release archive; refusing to rebuild"; exit 1
@@ -134,7 +139,7 @@ fi
   echo "| Field | Value |"
   echo "| --- | --- |"
   printf '| Source | **%s** |\n' "$ARTIFACT_SOURCE"
-  printf '| Release tag | `%s` |\n' "$ACTION_TAG"
+  printf '| Release tag | `%s` |\n' "$RELEASE_TAG"
   printf '| Source commit | `%s` |\n' "$RELEASE_COMMIT"
   printf '| Artifact | `%s` |\n' "$(basename "$ARTIFACT_PATH")"
   printf '| SHA-1 | `%s` |\n' "$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"

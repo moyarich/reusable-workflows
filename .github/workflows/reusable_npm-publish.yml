@@ -331,8 +331,9 @@ jobs:
 
       - name: Resolve canonical package artifact
         id: canonical-artifact
-        uses: ./.github/reusable-workflows-runtime/actions/npm-publish-resolve-canonical-package-artifact
+        uses: ./.github/reusable-workflows-runtime/actions/resolve-canonical-npm-artifact
         with:
+          allow-build: false
           package-name: ${{ steps.plan.outputs.name }}
           package-selector: ${{ inputs.package-directory }}
           release-commit: ${{ steps.plan.outputs.release-commit }}
