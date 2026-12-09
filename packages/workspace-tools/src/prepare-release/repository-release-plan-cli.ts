@@ -41,7 +41,13 @@ export function createRepositoryReleasePlanCommand(): Command {
       if (env.GITHUB_OUTPUT)
         appendFileSync(
           env.GITHUB_OUTPUT,
-          "version=" + result.version + "\ntag=" + result.tag + "\nsha=" + sha + "\n",
+          "version=" +
+            result.version +
+            "\ntag=" +
+            result.tag +
+            "\nsha=" +
+            sha +
+            "\n",
         );
       if (env.GITHUB_STEP_SUMMARY)
         appendFileSync(
