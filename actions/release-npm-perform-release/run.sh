@@ -11,7 +11,7 @@ if [ "$VERSION_MODE" != "package-json" ]; then
 fi
 
 RELEASE_JSON="$(
-  node "$WORKSPACE_TOOLS_BIN/workspace-release.mjs" "${RELEASE_ARGS[@]}"
+  workspace-release "${RELEASE_ARGS[@]}"
 )"
 
 echo "$RELEASE_JSON" | jq -e \

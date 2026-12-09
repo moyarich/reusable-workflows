@@ -19,7 +19,7 @@ RELEASE_ARGS=(
   "--json"
 )
 
-RELEASE_JSON="$(node "$WORKSPACE_TOOLS_BIN/workspace-release.mjs" "${RELEASE_ARGS[@]}")"
+RELEASE_JSON="$(workspace-release "${RELEASE_ARGS[@]}")"
 PACKAGE_VERSION="$(jq -r .nextVersion <<< "$RELEASE_JSON")"
 TAG="$(jq -r '.tag.name // .tag' <<< "$RELEASE_JSON")"
 
