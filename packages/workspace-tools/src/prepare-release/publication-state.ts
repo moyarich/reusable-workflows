@@ -1,7 +1,7 @@
 import {
   verifyGitHubPackageAbsence,
   type RegistryCommand,
-} from "../release-publication/github-package-absence.js";
+} from "../release-publication/github-package-absence.ts";
 import { execFileSync } from "node:child_process";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
