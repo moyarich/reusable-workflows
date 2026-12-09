@@ -81,14 +81,8 @@
     "./cli": {
       "import": "./dist/bin/cli-entries.js"
     },
-    "./release/check-npm-publication": {
-      "import": "./dist/release-publication/npm-publication-check-cli.js"
-    },
     "./release/draft-release-version": {
       "import": "./dist/release-identity/draft-release-version-cli.js"
-    },
-    "./release/recover-vsix": {
-      "import": "./dist/release-publication/recover-vsix-cli.js"
     },
     "./release/release-drafter-config": {
       "import": "./dist/prepare-release/release-drafter-config-cli.js"

@@ -21,7 +21,7 @@ report_blocked() {
 # treat versions as immutable. Report a warning and skip this target.
 pkg_name="$EXPECTED_PACKAGE_NAME"
 pkg_version="$EXPECTED_PACKAGE_VERSION"
-if ! registry_state="$(node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/check-npm-publication)" "$pkg_name" "$pkg_version" "${files[0]}")"; then
+if ! registry_state="$(workspace-tools check-npm-publication "$pkg_name" "$pkg_version" "${files[0]}")"; then
   echo "::error::Cannot verify the canonical artifact or inspect $pkg_name@$pkg_version on $REGISTRY_ALIAS."
   exit 1
 fi

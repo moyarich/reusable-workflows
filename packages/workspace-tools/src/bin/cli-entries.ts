@@ -1,6 +1,8 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createCheckNpmPublicationCommand } from "../release-publication/npm-publication-check-cli.js";
+import { createRecoverVsixCommand } from "../release-publication/recover-vsix-cli.js";
 import { createReleaseArtifactCommand } from "../release-publication/release-artifact-cli.js";
 import { createBulkPublishPlanCommand } from "../publish/bulk-publish-plan-cli.js";
 import { createExtensionRegistryPolicyCommand } from "../release-publication/extension-registry-policy-cli.js";
@@ -34,6 +36,8 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createCheckNpmPublicationCommand());
+  program.addCommand(createRecoverVsixCommand());
   program.addCommand(createReleaseArtifactCommand());
   program.addCommand(createBulkPublishPlanCommand());
   program.addCommand(createExtensionRegistryPolicyCommand());

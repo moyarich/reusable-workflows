@@ -67,8 +67,8 @@ describe("npm registry publishing is safe to retry", () => {
     );
     expect(step).toContain('pkg_name="$EXPECTED_PACKAGE_NAME"');
     expect(step).toContain('pkg_version="$EXPECTED_PACKAGE_VERSION"');
-    expect(step).toContain("release/check-npm-publication");
-    expect(step.indexOf("release/check-npm-publication")).toBeLessThan(
+    expect(step).toContain("workspace-tools check-npm-publication");
+    expect(step.indexOf("workspace-tools check-npm-publication")).toBeLessThan(
       step.indexOf("args=(stage publish"),
     );
   });
@@ -79,7 +79,7 @@ describe("npm registry publishing is safe to retry", () => {
     expect(step).toContain("::warning title=Already published:");
     expect(step).toContain('echo "status=skipped" >> "$GITHUB_OUTPUT"');
     expect(step).toContain("skipping registry publication");
-    expect(step.indexOf("release/check-npm-publication")).toBeLessThan(
+    expect(step.indexOf("workspace-tools check-npm-publication")).toBeLessThan(
       step.indexOf('args=(publish "${files[0]}"'),
     );
   });
