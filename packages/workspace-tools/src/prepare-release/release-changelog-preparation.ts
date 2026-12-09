@@ -10,8 +10,9 @@ import { githubReleaseNotes } from "./github-release-notes.js";
 import {
   finalizeChangelog,
   releaseChangelogEntry,
-  type ChangelogLinks,
 } from "./keep-a-changelog.js";
+
+import type { ReviewedReleaseChangelog } from "./release-preparation-state.js";
 
 export type GeneratedReleaseChangelog = {
   name: string;
@@ -21,7 +22,7 @@ export interface ReleaseChangelogOptions {
   all?: boolean;
   fromGit?: boolean;
   outputNotes: boolean;
-  changelogs?: unknown;
+  changelogs?: Record<string, ReviewedReleaseChangelog>;
 }
 export interface ReleaseChangelogSources {
   git: typeof gitReleaseNotes;
@@ -65,14 +66,7 @@ export function prepareReleaseChangelogs(
     }
     for (const pkg of plan.packages) {
       if (!options.all && !Object.hasOwn(changelogs, pkg.name)) continue;
-      const entry = Object.hasOwn(changelogs, pkg.name)
-        ? (
-            changelogs as Record<
-              string,
-              { notes?: string; links?: ChangelogLinks }
-            >
-          )[pkg.name]
-        : {};
+      const entry = Object.hasOwn(changelogs, pkg.name) ? changelogs[pkg.name] : {};
       if (
         !entry ||
         typeof entry !== "object" ||

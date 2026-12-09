@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { loadReleasePreparationState, type ReleasePreparationState } from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
@@ -108,11 +109,9 @@ export async function runWorkspacePrepareRelease(
   };
 
   async function prepareWithChangesets() {
-    const state = values.changesetsState
-      ? JSON.parse(readFileSync(resolve(root, values.changesetsState), "utf8"))
+    const state: ReleasePreparationState = values.changesetsState
+      ? loadReleasePreparationState(resolve(root, values.changesetsState))
       : {};
-    if (!state || typeof state !== "object" || Array.isArray(state))
-      throw new Error("Invalid release state");
     const eligible = workspacePackages(root).filter(
       (p) => p.manifest.private !== true,
     );
@@ -139,9 +138,7 @@ export async function runWorkspacePrepareRelease(
       : eligible;
     let publishedVersions;
     try {
-      publishedVersions = Object.hasOwn(state, "publishedVersions")
-        ? state.publishedVersions
-        : discoverPublishedVersions(
+      publishedVersions = state.publishedVersions ?? discoverPublishedVersions(
             root,
             values.draftScope
               ? [
