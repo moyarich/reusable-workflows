@@ -26,7 +26,9 @@ describe("check-dist configuration validation", () => {
   it("rejects invalid configuration before emitting outputs: %s (case 2)", () => {
     const config = "extraPackages:\n  - name: missing-directory\n";
     const env = fixture(config);
-    expect(() => runCheckDistAction(env)).toThrow("Invalid check-dist configuration");
+    expect(() => runCheckDistAction(env)).toThrow(
+      "Invalid check-dist configuration",
+    );
     expect(existsSync(env.GITHUB_OUTPUT)).toBe(false);
   });
 });

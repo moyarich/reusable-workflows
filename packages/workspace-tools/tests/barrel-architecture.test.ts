@@ -97,9 +97,19 @@ test("feature barrels cover every non-bin sibling module and nested feature", ()
 function sourceProgram() {
   const configPath = join(root, "../tsconfig.modules.json");
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
-  if (config.error) throw new Error(ts.flattenDiagnosticMessageText(config.error.messageText, "\n"));
-  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, join(root, ".."));
-  return ts.createProgram(parsed.fileNames, { ...parsed.options, noEmit: true });
+  if (config.error)
+    throw new Error(
+      ts.flattenDiagnosticMessageText(config.error.messageText, "\n"),
+    );
+  const parsed = ts.parseJsonConfigFileContent(
+    config.config,
+    ts.sys,
+    join(root, ".."),
+  );
+  return ts.createProgram(parsed.fileNames, {
+    ...parsed.options,
+    noEmit: true,
+  });
 }
 
 test("barrels expose every exported symbol from their modules without collisions", () => {
@@ -107,25 +117,51 @@ test("barrels expose every exported symbol from their modules without collisions
   const checker = program.getTypeChecker();
   const violations: string[] = [];
   const canonical = (symbol: ts.Symbol): ts.Symbol =>
-    symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    symbol.flags & ts.SymbolFlags.Alias
+      ? checker.getAliasedSymbol(symbol)
+      : symbol;
   for (const source of program.getSourceFiles()) {
-    if (!source.fileName.startsWith(root) || !source.fileName.endsWith("/index.ts")) continue;
+    if (
+      !source.fileName.startsWith(root) ||
+      !source.fileName.endsWith("/index.ts")
+    )
+      continue;
     const symbol = checker.getSymbolAtLocation(source);
     if (!symbol) continue;
-    const actual = new Map(checker.getExportsOfModule(symbol).map(item => [item.name, canonical(item)]));
+    const actual = new Map(
+      checker
+        .getExportsOfModule(symbol)
+        .map((item) => [item.name, canonical(item)]),
+    );
     const expected = new Map<string, ts.Symbol>();
     for (const statement of source.statements) {
-      if (!ts.isExportDeclaration(statement) || !statement.moduleSpecifier) continue;
+      if (!ts.isExportDeclaration(statement) || !statement.moduleSpecifier)
+        continue;
       const target = checker.getSymbolAtLocation(statement.moduleSpecifier);
-      if (!target) { violations.push(relative(root, source.fileName) + ": unresolved " + statement.moduleSpecifier.getText()); continue; }
+      if (!target) {
+        violations.push(
+          relative(root, source.fileName) +
+            ": unresolved " +
+            statement.moduleSpecifier.getText(),
+        );
+        continue;
+      }
       for (const item of checker.getExportsOfModule(target)) {
         if (item.name === "default") continue;
         const original = canonical(item);
         if (expected.has(item.name) && expected.get(item.name) !== original)
-          violations.push(relative(root, source.fileName) + ": conflicting export " + item.name);
+          violations.push(
+            relative(root, source.fileName) +
+              ": conflicting export " +
+              item.name,
+          );
         expected.set(item.name, original);
         if (actual.get(item.name) !== original)
-          violations.push(relative(root, source.fileName) + ": missing or ambiguous export " + item.name);
+          violations.push(
+            relative(root, source.fileName) +
+              ": missing or ambiguous export " +
+              item.name,
+          );
       }
     }
   }
@@ -141,17 +177,33 @@ test("runtime module dependencies are acyclic", () => {
     const edges = new Set<string>();
     graph.set(source.fileName, edges);
     for (const statement of source.statements) {
-      if (!ts.isImportDeclaration(statement) && !ts.isExportDeclaration(statement)) continue;
+      if (
+        !ts.isImportDeclaration(statement) &&
+        !ts.isExportDeclaration(statement)
+      )
+        continue;
       if (!statement.moduleSpecifier) continue;
       if (ts.isImportDeclaration(statement)) {
         const clause = statement.importClause;
         if (clause?.isTypeOnly) continue;
-        if (clause && !clause.name && clause.namedBindings && ts.isNamedImports(clause.namedBindings) &&
-          clause.namedBindings.elements.length > 0 && clause.namedBindings.elements.every(item => item.isTypeOnly)) continue;
+        if (
+          clause &&
+          !clause.name &&
+          clause.namedBindings &&
+          ts.isNamedImports(clause.namedBindings) &&
+          clause.namedBindings.elements.length > 0 &&
+          clause.namedBindings.elements.every((item) => item.isTypeOnly)
+        )
+          continue;
       } else {
         if (statement.isTypeOnly) continue;
-        if (statement.exportClause && ts.isNamedExports(statement.exportClause) &&
-          statement.exportClause.elements.length > 0 && statement.exportClause.elements.every(item => item.isTypeOnly)) continue;
+        if (
+          statement.exportClause &&
+          ts.isNamedExports(statement.exportClause) &&
+          statement.exportClause.elements.length > 0 &&
+          statement.exportClause.elements.every((item) => item.isTypeOnly)
+        )
+          continue;
       }
       const target = checker.getSymbolAtLocation(statement.moduleSpecifier);
       for (const declaration of target?.declarations ?? []) {
@@ -166,7 +218,11 @@ test("runtime module dependencies are acyclic", () => {
   const cycles: string[] = [];
   function visit(path: string) {
     if (active.has(path)) {
-      cycles.push([...stack.slice(stack.indexOf(path)), path].map(item => relative(root, item)).join(" -> "));
+      cycles.push(
+        [...stack.slice(stack.indexOf(path)), path]
+          .map((item) => relative(root, item))
+          .join(" -> "),
+      );
       return;
     }
     if (complete.has(path)) return;
