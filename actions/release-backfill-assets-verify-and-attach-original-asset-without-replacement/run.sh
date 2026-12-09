@@ -14,7 +14,8 @@ encoded_tag="$(jq -rn --arg tag "$TAG" '$tag|@uri')"
 test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$encoded_tag" --jq .sha)" = "$COMMIT"
 release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
 jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$release" >/dev/null
-decision="$(node --input-type=module -e 'const {planPublishedAssetBackfill} = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-publication/release-artifact"], { encoding: "utf8" }).trim()); console.log(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3]).action);' "$release" "$FILENAME" "sha256:$EXPECTED_SHA")"
+plan="$(workspace-tools release-artifact plan-backfill "$FILENAME" "sha256:$EXPECTED_SHA" <<< "$release")"
+decision="$(jq -er .action <<< "$plan")"
 if [ "$decision" = reuse ]; then
   status=reused
 elif [ "$DRY_RUN" = true ]; then

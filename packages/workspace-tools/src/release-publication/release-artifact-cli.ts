@@ -1,15 +1,17 @@
 import { Argument, Command } from "commander";
+import { readFileSync } from "node:fs";
 import {
   artifactName,
   artifactTypes,
   verifyArtifact,
+  planPublishedAssetBackfill,
   type ArtifactType,
 } from "./release-artifact.js";
 
 /** Create the release artifact naming and verification command. */
 export function createReleaseArtifactCommand(): Command {
   const command = new Command("release-artifact").description(
-    "Name or verify a canonical release artifact",
+    "Name, verify or plan recovery of a canonical release artifact",
   );
   command
     .command("name")
@@ -44,5 +46,14 @@ export function createReleaseArtifactCommand(): Command {
         console.log(verifyArtifact(file, identity, digest));
       },
     );
+  command
+    .command("plan-backfill")
+    .description("Plan recovery using published release JSON from stdin")
+    .argument("<filename>")
+    .argument("<digest>")
+    .action((filename: string, digest: string) => {
+      const release = JSON.parse(readFileSync(0, "utf8"));
+      console.log(JSON.stringify(planPublishedAssetBackfill(release, filename, digest)));
+    });
   return command;
 }

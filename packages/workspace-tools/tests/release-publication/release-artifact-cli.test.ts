@@ -26,3 +26,4 @@ test("rejects unsupported artifact types before verification", async () => {
     ),
   ).rejects.toMatchObject({ code: "commander.invalidArgument" });
 });
+
