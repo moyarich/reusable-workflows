@@ -1,8 +1,22 @@
 name: reset mutable release and remove its canonical tag
 description: reset mutable release and remove its canonical tag using Workspace Tools.
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
+  release-id:
+    description: release id.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

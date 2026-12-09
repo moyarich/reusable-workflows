@@ -166,15 +166,15 @@ jobs:
       - name: Resolve historical package identity
         id: package
         env:
-          PACKAGE_SELECTOR: ${{ inputs.package }}
-          RESTORE_SOURCE: ${{ inputs.restore-source }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          MATCH_MODE: ${{ inputs.match-mode }}
-          EXACT_TAG: ${{ inputs.exact-tag }}
-          CUSTOM_TAG_PREFIX: ${{ inputs.tag-prefix }}
         uses: ./.github/reusable-workflows-identity-runtime/actions/release-restore-resolve-historical-package-identity
         with:
+          package-selector: ${{ inputs.package }}
+          restore-source: ${{ inputs.restore-source }}
+          match-mode: ${{ inputs.match-mode }}
+          exact-tag: ${{ inputs.exact-tag }}
+          custom-tag-prefix: ${{ inputs.tag-prefix }}
           skip-finalized: ${{ inputs.skip-finalized }}
           dry-run: ${{ inputs.dry-run }}
           repository: ${{ github.repository }}

@@ -64,18 +64,20 @@ jobs:
       - name: Prepare repository target
         id: plan
         env:
-          VERSION: ${{ inputs.version }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          INITIAL: ${{ inputs.initial-version }}
           GH_TOKEN: ${{ github.token }}
         uses: ./.release-tools/actions/release-prepare-repository-pr-prepare-repository-target
+        with:
+          version: ${{ inputs.version }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          initial: ${{ inputs.initial-version }}
 
       - name: Open repository release review PR
         if: ${{ !inputs.dry-run }}
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
-          VERSION: ${{ steps.plan.outputs.version }}
-          FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
         uses: ./.release-tools/actions/release-prepare-repository-pr-open-repository-release-review-pr
+        with:
+          version: ${{ steps.plan.outputs.version }}
+          force-pr: ${{ inputs.create-pr-without-version-changes }}
 

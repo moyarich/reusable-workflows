@@ -129,13 +129,13 @@ jobs:
       - name: Resolve package identity
         id: package
         env:
-          PACKAGE_SELECTOR: ${{ inputs.package }}
           GH_TOKEN: ${{ github.token }}
-          MATCH_MODE: ${{ inputs.match-mode }}
-          EXACT_TAG: ${{ inputs.exact-tag }}
-          CUSTOM_TAG_PREFIX: ${{ inputs.tag-prefix }}
         uses: ./.github/reusable-workflows-runtime/actions/release-reset-resolve-package-identity
         with:
+          package-selector: ${{ inputs.package }}
+          match-mode: ${{ inputs.match-mode }}
+          exact-tag: ${{ inputs.exact-tag }}
+          custom-tag-prefix: ${{ inputs.tag-prefix }}
           repository: ${{ github.repository }}
           dry-run: ${{ inputs.dry-run }}
 
@@ -176,10 +176,11 @@ jobs:
       - name: Reset mutable release and remove its canonical tag
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.resolve.outputs.release-tag }}
-          RELEASE_ID: ${{ needs.resolve.outputs.backup-release-id }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.github/release/actions/release-reset-reset-mutable-release-and-remove-its-canonical-tag
+        with:
+          release-tag: ${{ needs.resolve.outputs.release-tag }}
+          release-id: ${{ needs.resolve.outputs.backup-release-id }}
+          dry-run: ${{ inputs.dry-run }}
 
   after-state:
     name: "job: Recovery after-state audit"

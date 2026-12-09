@@ -1,8 +1,54 @@
 name: prepare versions and release manifest
 description: prepare versions and release manifest using Workspace Tools.
+inputs:
+  selector:
+    description: selector.
+    required: true
+  mode:
+    description: mode.
+    required: true
+  bump:
+    description: bump.
+    required: true
+  initial:
+    description: initial.
+    required: true
+  exact:
+    description: exact.
+    required: true
+  changesets-state:
+    description: changesets state.
+    required: true
+  changelog:
+    description: changelog.
+    required: true
+  changelog-from-git:
+    description: changelog from git.
+    required: true
+  changelog-output:
+    description: changelog output.
+    required: true
+  target-branch:
+    description: target branch.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        SELECTOR: ${{ inputs.selector }}
+        MODE: ${{ inputs.mode }}
+        BUMP: ${{ inputs.bump }}
+        INITIAL: ${{ inputs.initial }}
+        EXACT: ${{ inputs.exact }}
+        CHANGESETS_STATE: ${{ inputs.changesets-state }}
+        CHANGELOG: ${{ inputs.changelog }}
+        CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
+        CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
+        TARGET_BRANCH: ${{ inputs.target-branch }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -1,8 +1,14 @@
 name: verify release and prepare caller pins
 description: verify release and prepare caller pins using Workspace Tools.
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

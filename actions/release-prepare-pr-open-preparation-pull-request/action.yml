@@ -4,9 +4,43 @@ outputs:
   number:
     description: number
     value: ${{ steps.operation.outputs.number }}
+inputs:
+  base:
+    description: base.
+    required: true
+  create-pr-without-version-changes:
+    description: create pr without version changes.
+    required: true
+  mode:
+    description: mode.
+    required: true
+  bump:
+    description: bump.
+    required: true
+  changelog:
+    description: changelog.
+    required: true
+  changelog-from-git:
+    description: changelog from git.
+    required: true
+  changelog-output:
+    description: changelog output.
+    required: true
+  changesets-state:
+    description: changesets state.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
+        MODE: ${{ inputs.mode }}
+        BUMP: ${{ inputs.bump }}
+        CHANGELOG: ${{ inputs.changelog }}
+        CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
+        CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
+        CHANGESETS_STATE: ${{ inputs.changesets-state }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

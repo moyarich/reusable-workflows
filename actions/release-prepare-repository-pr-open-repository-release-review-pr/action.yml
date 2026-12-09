@@ -1,8 +1,18 @@
 name: open repository release review pr
 description: open repository release review pr using Workspace Tools.
+inputs:
+  version:
+    description: version.
+    required: true
+  force-pr:
+    description: force pr.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        FORCE_PR: ${{ inputs.force-pr }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

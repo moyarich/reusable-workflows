@@ -110,18 +110,19 @@ jobs:
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
-          SELECTOR: ${{ inputs.package }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          INITIAL: ${{ inputs.initial-version }}
-          EXACT: ${{ inputs.exact-version }}
-          CHANGESETS_STATE: ${{ inputs.changesets-state }}
-          CHANGELOG: ${{ inputs.changelog }}
-          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
-          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
-          TARGET_BRANCH: ${{ inputs.target-branch }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.release-tools/actions/release-prepare-pr-prepare-versions-and-release-manifest
+        with:
+          selector: ${{ inputs.package }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          initial: ${{ inputs.initial-version }}
+          exact: ${{ inputs.exact-version }}
+          changesets-state: ${{ inputs.changesets-state }}
+          changelog: ${{ inputs.changelog }}
+          changelog-from-git: ${{ inputs.changelog-from-git }}
+          changelog-output: ${{ inputs.changelog-output }}
+          target-branch: ${{ inputs.target-branch }}
+          dry-run: ${{ inputs.dry-run }}
 
       - name: Upload proposed release manifest
         uses: actions/upload-artifact@v7
@@ -154,15 +155,16 @@ jobs:
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
-          BASE: ${{ inputs.target-branch }}
-          CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          CHANGELOG: ${{ inputs.changelog }}
-          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
-          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
-          CHANGESETS_STATE: ${{ inputs.changesets-state }}
         uses: ./.release-tools/actions/release-prepare-pr-open-preparation-pull-request
+        with:
+          base: ${{ inputs.target-branch }}
+          create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          changelog: ${{ inputs.changelog }}
+          changelog-from-git: ${{ inputs.changelog-from-git }}
+          changelog-output: ${{ inputs.changelog-output }}
+          changesets-state: ${{ inputs.changesets-state }}
 
       - name: Summarize dry-run result
         if: ${{ inputs.dry-run }}

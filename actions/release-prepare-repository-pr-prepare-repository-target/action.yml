@@ -4,9 +4,27 @@ outputs:
   version:
     description: version
     value: ${{ steps.operation.outputs.version }}
+inputs:
+  version:
+    description: version.
+    required: true
+  mode:
+    description: mode.
+    required: true
+  bump:
+    description: bump.
+    required: true
+  initial:
+    description: initial.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        MODE: ${{ inputs.mode }}
+        BUMP: ${{ inputs.bump }}
+        INITIAL: ${{ inputs.initial }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -51,8 +51,9 @@ jobs:
       - name: Verify release and prepare caller pins
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
         uses: ./.release-tools/actions/pin-workflow-callers-verify-release-and-prepare-caller-pins
+        with:
+          release-tag: ${{ inputs.release-tag }}
 
       - name: Open caller version review PR
         if: ${{ !inputs.dry-run }}

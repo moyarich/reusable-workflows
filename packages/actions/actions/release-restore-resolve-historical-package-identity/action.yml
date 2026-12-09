@@ -80,6 +80,21 @@ outputs:
     description: tag-prefix
     value: ${{ steps.operation.outputs.tag-prefix }}
 inputs:
+  package-selector:
+    description: package selector.
+    required: true
+  restore-source:
+    description: restore source.
+    required: true
+  match-mode:
+    description: match mode.
+    required: true
+  exact-tag:
+    description: exact tag.
+    required: true
+  custom-tag-prefix:
+    description: custom tag prefix.
+    required: true
   skip-finalized:
     description: skip finalized.
     required: true
@@ -95,6 +110,11 @@ runs:
     - id: operation
       shell: bash
       env:
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        RESTORE_SOURCE: ${{ inputs.restore-source }}
+        MATCH_MODE: ${{ inputs.match-mode }}
+        EXACT_TAG: ${{ inputs.exact-tag }}
+        CUSTOM_TAG_PREFIX: ${{ inputs.custom-tag-prefix }}
         ACTION_SKIP_FINALIZED: ${{ inputs.skip-finalized }}
         ACTION_DRY_RUN: ${{ inputs.dry-run }}
         ACTION_REPOSITORY: ${{ inputs.repository }}

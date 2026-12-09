@@ -64,10 +64,10 @@ jobs:
           workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Validate selected packages
         id: packages
-        env:
-          PACKAGES: ${{ needs.verify.outputs.packages }}
-          APPROVED_SHA: ${{ needs.verify.outputs.merge-sha }}
         uses: ./.github/reusable-workflows-runtime/actions/release-approved-validate-selected-packages
+        with:
+          packages: ${{ needs.verify.outputs.packages }}
+          approved-sha: ${{ needs.verify.outputs.merge-sha }}
 
   draft:
     name: "Draft · ${{ matrix.name }}@${{ matrix.version }}"
