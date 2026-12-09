@@ -72,7 +72,7 @@ export function expandIncompatibleReleaseDependents<T>(
   selected: readonly T[],
   manifest: (candidate: T) => WorkspaceManifest,
   resolveVersions: (selection: T[]) => ReadonlyMap<string, string>,
-  nameOf: (candidate: T) => string = (candidate) => manifest(candidate).name,
+  nameOf: (candidate: T) => string,
 ): { packages: T[]; versions: ReadonlyMap<string, string> } {
   const included = new Map(
     selected.map((candidate) => [nameOf(candidate), candidate]),
