@@ -588,7 +588,10 @@ try {
   ]) {
     const result = nativeRun(...mode);
     assert(result.packages.some((pkg) => pkg.name === "@fixture/core"));
-    assert.throws(() => nativeRun(...mode, "--engine", "native"), /unknown option.*--engine/i);
+    assert.throws(
+      () => nativeRun(...mode, "--engine", "native"),
+      /unknown option.*--engine/i,
+    );
   }
   assert.throws(
     () =>
@@ -602,7 +605,9 @@ try {
       ),
     /Release state cannot be applied/,
   );
-  console.log("Native-only version modes resolve without registry access; obsolete engine selection is rejected.");
+  console.log(
+    "Native-only version modes resolve without registry access; obsolete engine selection is rejected.",
+  );
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
