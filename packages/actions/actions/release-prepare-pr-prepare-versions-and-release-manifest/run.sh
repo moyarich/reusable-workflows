@@ -37,4 +37,4 @@ case "$CHANGELOG_OUTPUT" in
 esac
 git diff --check
 # Summarize the actual prepared tree, excluding the nested tooling checkout.
-node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/preparation-summary-cli")"
+workspace-tools preparation-summary

@@ -1,6 +1,10 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createRepositoryReleasePlanCommand } from "../prepare-release/repository-release-plan-cli.js";
+import { createPersistentDraftCommand } from "../release-identity/persistent-draft-cli.js";
+import { createPreparationSummaryCommand } from "../prepare-release/preparation-summary-cli.js";
+import { createRepositoryReleaseRoutingCommand } from "../prepare-release/repository-release-routing-cli.js";
 import { createWorkspaceBuildDependenciesCommand } from "../workspace/workspace-build-dependencies-cli.js";
 import {
   createHasDraftPackageChangesCommand,
@@ -46,6 +50,10 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createRepositoryReleasePlanCommand());
+  program.addCommand(createPersistentDraftCommand());
+  program.addCommand(createPreparationSummaryCommand());
+  program.addCommand(createRepositoryReleaseRoutingCommand());
   program.addCommand(createWorkspaceBuildDependenciesCommand());
   program.addCommand(createHasDraftPackageChangesCommand());
   program.addCommand(createPrepareNativeDraftWriteCommand());
