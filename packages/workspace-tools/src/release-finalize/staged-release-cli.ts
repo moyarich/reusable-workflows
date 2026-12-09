@@ -346,7 +346,9 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     } catch (error) {
       failed = true;
       counts.set("blocked", (counts.get("blocked") ?? 0) + 1);
-      console.error("Release " + release.id + ": " + stagedReleaseErrorMessage(error));
+      console.error(
+        "Release " + release.id + ": " + stagedReleaseErrorMessage(error),
+      );
       summary(
         "- " +
           label +

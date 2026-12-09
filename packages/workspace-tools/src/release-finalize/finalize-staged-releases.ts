@@ -300,7 +300,10 @@ export async function recordPendingPublication(
   await api.updateBody(release.id, body);
 }
 
-function assertUniqueDraft(release: StagedGitHubRelease, releases: StagedGitHubRelease[]) {
+function assertUniqueDraft(
+  release: StagedGitHubRelease,
+  releases: StagedGitHubRelease[],
+) {
   const selection = selectCanonicalRelease(releases, release.tag_name);
   if (selection.action === "skipped")
     throw Error(
