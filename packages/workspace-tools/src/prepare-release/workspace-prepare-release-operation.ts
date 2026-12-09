@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
 import { gitReleaseNotes } from "./git-release-notes.ts";
@@ -220,6 +221,7 @@ export async function runWorkspacePrepareRelease(
         changedFiles: [],
       };
     }
+    if ((values.versionMode !== "auto" && values.versionMode !== "bump") || (values.versionBump !== "patch" && values.versionBump !== "minor" && values.versionBump !== "major")) throw new Error("Changesets requires stable auto/bump modes");
     const allChangelogs =
       values.changelog || values.changelogFromGit || outputNotes;
     const plan = await planChangesetsRelease(root, planningPackages, selected, {
@@ -324,43 +326,7 @@ export async function runWorkspacePrepareRelease(
         throw new Error(
           "Review pending packages before writing: " + unresolved.join(", "),
         );
-      const lock = resolve(root, "package-lock.json");
-      const originals = new Map(
-        plan.updates.map(({ file }) => [
-          file,
-          existsSync(file) ? readFileSync(file) : null,
-        ]),
-      );
-      const originalLock = existsSync(lock) ? readFileSync(lock) : null;
-      try {
-        for (const { file, content } of plan.updates)
-          writeFileSync(file, content);
-        if (
-          plan.updates.some(
-            ({ file }) =>
-              file.endsWith("/package.json") || file.endsWith("\\package.json"),
-          )
-        )
-          execFileSync(
-            "npm",
-            [
-              "install",
-              "--package-lock-only",
-              "--ignore-scripts",
-              "--no-audit",
-              "--no-fund",
-            ],
-            { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
-          );
-      } catch (error) {
-        for (const [file, content] of originals) {
-          if (content === null) rmSync(file, { force: true });
-          else writeFileSync(file, content);
-        }
-        if (originalLock) writeFileSync(lock, originalLock);
-        else rmSync(lock, { force: true });
-        throw error;
-      }
+      applyReleaseFileUpdates(root, plan.updates);
     }
     report = {
       packages: plan.packages.map((pkg) => ({

@@ -27,3 +27,4 @@ export * from "./select-existing-package-drafts-cli.js";
 export * from "./select-existing-package-drafts.js";
 export * from "./workspace-prepare-release-cli.js";
 export * from "./workspace-prepare-release-operation.js";
+export * from "./release-file-updates.js";
