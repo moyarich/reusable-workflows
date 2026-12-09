@@ -1,6 +1,7 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createSelectExistingPackageDraftsCommand } from "../prepare-release/select-existing-package-drafts-cli.js";
 import { createDraftReleaseVersionCommand } from "../release-identity/draft-release-version-cli.js";
 import { createReleaseDrafterConfigCommand } from "../prepare-release/release-drafter-config-cli.js";
 import { createReleasePackageSelectionCommand } from "../prepare-release/release-package-selection-cli.js";
@@ -40,6 +41,7 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createSelectExistingPackageDraftsCommand());
   program.addCommand(createDraftReleaseVersionCommand());
   program.addCommand(createReleaseDrafterConfigCommand());
   program.addCommand(createReleasePackageSelectionCommand());

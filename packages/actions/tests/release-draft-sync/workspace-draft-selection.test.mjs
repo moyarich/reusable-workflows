@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   mkdtempSync,
   mkdirSync,
-  cpSync,
   writeFileSync,
   readFileSync,
   rmSync,
@@ -12,13 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const script = readFileSync(
-  new URL(
-    "../../actions/release-workspace-package-select-existing-package-drafts/run.sh",
-    import.meta.url,
-  ),
-  "utf8",
-)?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1];
+const runtime = fileURLToPath(new URL("./bin/workspace-tools.mjs", import.meta.resolve("@moyarich/workspace-tools")));
 const packages = [
   { name: "@example/ui", directory: "packages/ui", version: "0.2.0" },
   { name: "@example/core", directory: "packages/core", version: "0.1.0" },
@@ -32,17 +25,6 @@ const draft = {
 function select(releases, selector = "all") {
   const cwd = mkdtempSync(join(tmpdir(), "draft-release-selection-"));
   try {
-    const runtime = join(
-      cwd,
-      ".github/reusable-workflows-runtime/actions/release",
-    );
-    mkdirSync(runtime, { recursive: true });
-    cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
-      recursive: true,
-    });
-    const resolver = fileURLToPath(
-      new URL("../fixtures/resolve-workspace-tools.mjs", import.meta.url),
-    );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(
       "git",
@@ -76,13 +58,12 @@ function select(releases, selector = "all") {
     const output = join(cwd, "output");
     const result = spawnSync(
       process.execPath,
-      ["--input-type=module", "-e", script],
+      [runtime, "select-existing-package-drafts", join(cwd, "package-releases.json")],
       {
         cwd,
         encoding: "utf8",
         env: {
           ...process.env,
-          WORKSPACE_TOOLS_RESOLVE: resolver,
           DISCOVERED: JSON.stringify({ included: packages }),
           SELECTOR: selector,
           RUNNER_TEMP: cwd,
