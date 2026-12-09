@@ -103,6 +103,6 @@ The repository release version (`v0.x.y`) controls reusable workflow references 
 
 ## Workspace Tools
 
-The independently versioned [`@moyarich/workspace-tools`](packages/workspace-tools/) CLI provides workspace discovery, package validation and release tooling. See its [changelog](packages/workspace-tools/CHANGELOG.md) for package-specific changes. Standalone GitHub Actions use bundled runtime entry points and do not require consumers to install the CLI separately.
+The independently versioned [`@moyarich/workspace-tools`](packages/workspace-tools/) CLI provides workspace discovery, package validation and release tooling. See its [changelog](packages/workspace-tools/CHANGELOG.md) for package-specific changes. Reusable workflows install version-matched Workspace Tools automatically. When composing standalone package-dependent actions directly, invoke `actions/setup-workspace-tools` first using the same action revision. See the [actions documentation](packages/actions/README.md) for an example. The actions distribution no longer includes a duplicate Workspace Tools CLI.
 
 For contributor guidance, local builds and advanced repository configuration, see the [Maintainer Documentation](docs/04-development/04-maintainer-and-advanced-workflows/page.mdx).

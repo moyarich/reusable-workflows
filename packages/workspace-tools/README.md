@@ -31,7 +31,7 @@ npm test
 npm pack
 ```
 
-No Actions package or root distribution is required for the package build. GitHub Actions bundling belongs to the separate Actions consumer.
+No Actions package or root distribution is required for the package build. GitHub Actions consume this package through its installed executables and public exports; no duplicate Workspace Tools bundle is required.
 
 ## Commands
 

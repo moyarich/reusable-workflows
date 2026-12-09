@@ -4,6 +4,10 @@
 
 ### Changed — upgrade notes
 
+- **Standalone action setup** — When composing package-dependent actions directly, run `setup-workspace-tools` first at the same revision. Reusable workflow callers continue to receive automatic tooling setup.
+- **Smaller action distribution** — Workspace Tools is installed as a normal package instead of being duplicated in the actions distribution. Scripts that invoked `actions/cli/index.mjs` must use the installed `workspace-tools` executable.
+- **Publication workflows** — Reuse version-matched action and registry configuration checkouts, and share canonical artifact validation across publication destinations.
+
 - **Unified release preparation** — Replace the separate release preparation callers with `release-prepare-pr.yml`, which supports both repository and package releases.
 - **Renamed automatic draft workflows** — Update caller and dispatch references to the separate **Release / Repository Draft Auto** and **Release / Package Draft Auto** workflows.
 - **Package discovery output** — The `packages` output now includes matching packages under `included` and exclusions under `filtered`. The separate `matrix` output remains available for matrix jobs.
