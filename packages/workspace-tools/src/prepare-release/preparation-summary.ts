@@ -1,3 +1,4 @@
+import type { PreparationReportingConfiguration } from "./preparation-reporting-configuration.js";
 import type {
   PreparationManifest,
   PreparationReport,
@@ -11,8 +12,7 @@ import {
 export interface PreparationSummaryInput {
   manifest: PreparationManifest;
   report: PreparationReport | null;
-  env: Readonly<Record<string, string | undefined>>;
-  state: object;
+  config: PreparationReportingConfiguration;
   files: string[];
   notes?: string;
 }
@@ -21,13 +21,12 @@ export interface PreparationSummaryInput {
 export function renderPreparationSummary({
   manifest,
   report,
-  env,
-  state,
+  config,
   files,
   notes,
 }: PreparationSummaryInput): string {
   const details = new Map((report?.packages ?? []).map((p) => [p.name, p]));
-  const { enabled, sources } = describePreparationChangelog(env, state);
+  const { enabled, sources } = describePreparationChangelog(config.changelog);
   const effectiveEngine = report ? "changesets" : "native";
   const count = (pattern: RegExp) =>
     files.filter((file) => pattern.test(file)).length;
@@ -42,23 +41,23 @@ export function renderPreparationSummary({
       ["Setting", "Value"],
       [
         ["Effective engine", effectiveEngine],
-        ["Package selection", env.SELECTOR],
-        ["Version mode", env.MODE],
-        ["Version bump", env.BUMP],
-        ["Target branch", env.TARGET_BRANCH],
+        ["Package selection", config.selector],
+        ["Version mode", config.versionMode],
+        ["Version bump", config.versionBump],
+        ["Target branch", config.targetBranch],
         [
           "Publication state",
           report
-            ? Object.hasOwn(state, "publishedVersions")
+            ? config.verifiedPublicationState
               ? "Verified state input"
               : "Registry discovery"
             : "Native resolver",
         ],
         ["Changelog sources", sources],
-        ["Changelog output", enabled ? env.CHANGELOG_OUTPUT : "Disabled"],
+        ["Changelog output", enabled ? config.changelog.output : "Disabled"],
         [
           "Dry run",
-          env.DRY_RUN === "true" ? "Yes — no PR" : "No — review PR if needed",
+          config.dryRun ? "Yes — no PR" : "No — review PR if needed",
         ],
       ],
     ),
@@ -166,7 +165,7 @@ export function renderPreparationSummary({
           "- prepared-release-diagnostics — publication baselines and selection details",
         ]
       : []),
-    ...(env.CHANGELOG_OUTPUT !== "file"
+    ...(config.changelog.output !== "file"
       ? ["- prepared-release-notes — generated release notes"]
       : []),
     "",

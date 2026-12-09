@@ -1,3 +1,4 @@
+import { resolvePreparationReportingConfiguration } from "./preparation-reporting-configuration.js";
 import { renderPreparationSummary } from "./preparation-summary.js";
 import { Command } from "commander";
 import type {
@@ -23,7 +24,7 @@ export function createPreparationSummaryCommand(): Command {
       ? read("report.json")
       : null;
     const env = process.env;
-    const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
+    const config = resolvePreparationReportingConfiguration(env);
     const git = (...args: string[]) =>
       execFileSync("git", args, { encoding: "utf8" });
     const tracked = git("diff", "--name-only", "-z", "HEAD", "--")
@@ -60,7 +61,7 @@ export function createPreparationSummaryCommand(): Command {
     if (!env.GITHUB_STEP_SUMMARY) throw Error("Missing GITHUB_STEP_SUMMARY");
     appendFileSync(
       env.GITHUB_STEP_SUMMARY,
-      renderPreparationSummary({ manifest, report, env, state, files, notes }),
+      renderPreparationSummary({ manifest, report, config, files, notes }),
     );
   });
 }

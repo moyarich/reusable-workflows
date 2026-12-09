@@ -1,3 +1,4 @@
+import { resolvePreparationReportingConfiguration } from "./preparation-reporting-configuration.js";
 import { renderPackageReviewBody } from "./package-review-body.js";
 import type { PublishedVersions } from "./publication-state.js";
 import { Command } from "commander";
@@ -23,10 +24,10 @@ export function createPackageReviewBodyCommand(): Command {
     )
       ? JSON.parse(readFileSync(dir + "/review-publication.json", "utf8"))
       : {};
-    const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
+    const config = resolvePreparationReportingConfiguration(env, env.BASE);
     writeFileSync(
       dir + "/pr-body.md",
-      renderPackageReviewBody({ packages, report, published, env, state }),
+      renderPackageReviewBody({ packages, report, published, config, runUrl: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` }),
     );
   });
 }

@@ -1,3 +1,4 @@
+import type { PreparationChangelogConfiguration } from "./preparation-reporting-configuration.js";
 export const escapePreparationMarkdownCell = (value: unknown) =>
   String(value ?? "—")
     .replace(/&/g, "&amp;")
@@ -20,17 +21,16 @@ export const formatPreparationMarkdownTable = (
 
 /** Resolve the reporting description from explicit configuration. */
 export function describePreparationChangelog(
-  env: Readonly<Record<string, string | undefined>>,
-  state: object,
+  config: PreparationChangelogConfiguration,
 ) {
   const enabled =
-    env.CHANGELOG === "true" ||
-    env.CHANGELOG_FROM_GIT === "true" ||
-    env.CHANGELOG_OUTPUT !== "file" ||
-    Object.hasOwn(state, "changelogs");
+    config.requested ||
+    config.fromGit ||
+    config.output !== "file" ||
+    config.reviewedNotes;
   const sources = !enabled
     ? "Disabled"
-    : env.CHANGELOG_FROM_GIT === "true"
+    : config.fromGit
       ? "Unreleased, reviewed, dependency and Git notes"
       : "Curated, draft, scoped history fallback and dependency notes";
   return { enabled, sources };

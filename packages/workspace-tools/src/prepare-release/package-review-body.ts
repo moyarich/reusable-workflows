@@ -1,3 +1,4 @@
+import type { PreparationReportingConfiguration } from "./preparation-reporting-configuration.js";
 import type {
   PreparedPackage,
   PreparationReport,
@@ -12,8 +13,8 @@ export interface PackageReviewBodyInput {
   packages: PreparedPackage[];
   report: PreparationReport | null;
   published: PublishedVersions;
-  env: Readonly<Record<string, string | undefined>>;
-  state: object;
+  config: PreparationReportingConfiguration;
+  runUrl: string;
 }
 
 /** Render review Markdown without accessing the filesystem or process environment. */
@@ -21,21 +22,15 @@ export function renderPackageReviewBody({
   packages,
   report,
   published,
-  env,
-  state,
+  config,
+  runUrl,
 }: PackageReviewBodyInput): string {
   const details = new Map((report?.packages ?? []).map((p) => [p.name, p]));
-  const { enabled, sources } = describePreparationChangelog(env, state);
+  const { enabled, sources } = describePreparationChangelog(config.changelog);
   const selection = {
     schemaVersion: 1,
     packages: packages.map(({ name, directory }) => ({ name, directory })),
   };
-  const runUrl =
-    env.GITHUB_SERVER_URL +
-    "/" +
-    env.GITHUB_REPOSITORY +
-    "/actions/runs/" +
-    env.GITHUB_RUN_ID;
   const body = [
     "## Release preparation",
     "",
@@ -46,12 +41,12 @@ export function renderPackageReviewBody({
     formatPreparationMarkdownTable(
       ["Setting", "Value"],
       [
-        ["Target branch", env.BASE],
+        ["Target branch", config.targetBranch],
         ["Effective engine", report ? "changesets" : "native"],
-        ["Version mode", env.MODE],
-        ["Version bump", env.BUMP],
+        ["Version mode", config.versionMode],
+        ["Version bump", config.versionBump],
         ["Changelog sources", sources],
-        ["Changelog output", enabled ? env.CHANGELOG_OUTPUT : "Disabled"],
+        ["Changelog output", enabled ? config.changelog.output : "Disabled"],
       ],
     ),
     "",
@@ -68,7 +63,7 @@ export function renderPackageReviewBody({
                 ? d.publishedVersion === null
                   ? "Unpublished"
                   : d.publishedVersion
-                : (published[p.name] ?? "Not reported"),
+                : (Object.hasOwn(published, p.name) ? published[p.name] ?? "Unpublished" : "Not reported"),
               p.currentVersion,
               p.version,
               d?.reason ?? "Declared unpublished version",
@@ -97,7 +92,7 @@ export function renderPackageReviewBody({
     "",
     !enabled
       ? "Changelog generation was not requested."
-      : env.CHANGELOG_OUTPUT === "file"
+      : config.changelog.output === "file"
         ? "Review the prepared CHANGELOG.md files in the Files changed tab."
         : "Review the proposed release notes in the [workflow summary and prepared-release-notes artifact](" +
           runUrl +
