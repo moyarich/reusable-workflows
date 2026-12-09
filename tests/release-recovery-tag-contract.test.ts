@@ -105,22 +105,13 @@ describe("recovery audit snapshots", () => {
         ),
         "utf8",
       );
-      expect(snapshot).toContain("before-state is ambiguous");
+      expect(snapshot).toContain("workspace-tools recovery-audit before");
+      expect(afterState).toContain("workspace-tools recovery-audit after");
       expect(source).toContain(
         "uses: ./.github/workflows/reusable_release-recovery-snapshot.yml",
       );
       expect(source).toContain(
         "uses: ./.github/workflows/reusable_release-recovery-after-state.yml",
-      );
-      expect(afterState).toContain("after-state is ambiguous");
-      expect(afterState).toContain("Unable to verify after-state tag");
-      expect(afterState).toContain("RELEASE_STATUS=unknown");
-      expect(afterState).toContain("TAG_STATUS=unknown");
-      expect(afterState).toContain(
-        'workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$RELEASE_TAG" --allow-unknown',
-      );
-      expect(snapshot).toContain(
-        'workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$TAG"',
       );
     });
   }

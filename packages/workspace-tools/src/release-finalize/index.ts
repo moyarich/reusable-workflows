@@ -22,3 +22,6 @@ export * from "./release-delete-target.js";
 export * from "./release-delete-target-cli.js";
 export * from "./github-tags.js";
 export * from "./github-tags-cli.js";
+export * from "./recovery-audit.js";
+export * from "./recovery-audit-report.js";
+export * from "./recovery-audit-cli.js";
