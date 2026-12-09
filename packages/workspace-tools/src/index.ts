@@ -11,7 +11,6 @@ export * from "./package-lock/index.js";
 export * from "./prepare-release/index.js";
 export * from "./publish/index.js";
 export * from "./release/index.js";
-export { validateReleaseMarker } from "./release-draft-sync/index.js";
 export * from "./release-draft-sync/index.js";
 export * from "./release-finalize/index.js";
 export * from "./release-identity/index.js";

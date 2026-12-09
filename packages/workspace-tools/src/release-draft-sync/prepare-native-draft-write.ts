@@ -4,7 +4,7 @@ import {
 } from "../release-finalize/find-canonical-release.js";
 import {
   writeReleaseMarker,
-  type ReleaseIdentity,
+  type ReleaseMarkerIdentity,
 } from "../release-identity/release-marker.js";
 import { readPublication } from "../release-publication/publication.js";
 
@@ -13,7 +13,7 @@ export interface NativeDraftCandidate extends ReleaseCandidate {
 }
 
 export interface NativeDraftWriteOptions {
-  identity: ReleaseIdentity;
+  identity: ReleaseMarkerIdentity;
   name: string;
   existingId: string;
   readExistingBody: () => string;

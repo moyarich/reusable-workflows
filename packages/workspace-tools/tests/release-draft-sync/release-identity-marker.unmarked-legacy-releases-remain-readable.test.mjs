@@ -1,5 +1,5 @@
 import { test, assert } from "vitest";
-import { validateReleaseMarker } from "../../src/release-draft-sync/identity.ts";
+import { validateReleaseMarker } from "../../src/release-identity/release-marker.ts";
 const identity = {
   package: "@moyarich/workspace-tools",
   version: "0.2.0",

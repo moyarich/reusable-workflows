@@ -1,7 +1,7 @@
 /**
  * Canonical identity persisted in a GitHub release body.
  */
-export interface ReleaseIdentity {
+export interface ReleaseMarkerIdentity {
   /** Package name stored in the marker. */
   package: string;
   /** Canonical release version. */
@@ -18,7 +18,7 @@ export interface ReleaseIdentity {
 
 /** Parsed canonical, legacy, or missing release identity marker. */
 export type ReleaseMarker =
-  | ({ format: "v2" } & ReleaseIdentity)
+  | ({ format: "v2" } & ReleaseMarkerIdentity)
   | { format: "legacy"; target?: string; "seed-sha"?: string; source?: string }
   | { format: "none" };
 
@@ -115,13 +115,13 @@ export function parseReleaseMarker(body: string = ""): ParsedMarker | null {
  */
 export function validateReleaseMarker(
   body: string,
-  expected: Partial<ReleaseIdentity>,
+  expected: Partial<ReleaseMarkerIdentity>,
 ): ReleaseMarker {
   const marker = parseReleaseMarker(body);
   if (!marker) return { format: "none" };
   if (marker.format === "v2") {
     for (const key of ["package", "version", "tag", "target"]) {
-      const field = key as keyof ReleaseIdentity;
+      const field = key as keyof ReleaseMarkerIdentity;
       if (expected[field] && marker[field] !== expected[field])
         throw new Error(
           `Release identity mismatch for ${key}: marker=${marker[field]} expected=${expected[field]}`,
@@ -146,7 +146,7 @@ export function validateReleaseMarker(
  */
 export function writeReleaseMarker(
   body: string,
-  expected: ReleaseIdentity,
+  expected: ReleaseMarkerIdentity,
 ): string {
   const previous = validateReleaseMarker(body, expected);
   const data: Record<string, string | undefined> = {

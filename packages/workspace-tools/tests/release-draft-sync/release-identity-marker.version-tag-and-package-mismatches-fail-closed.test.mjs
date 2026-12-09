@@ -2,7 +2,7 @@ import { test, assert } from "vitest";
 import {
   validateReleaseMarker,
   writeReleaseMarker,
-} from "../../src/release-draft-sync/identity.ts";
+} from "../../src/release-identity/release-marker.ts";
 const identity = {
   package: "@moyarich/workspace-tools",
   version: "0.2.0",

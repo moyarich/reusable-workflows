@@ -1,5 +1,5 @@
 import { test, assert } from "vitest";
-import { parseReleaseMarker } from "../../src/release-draft-sync/identity.ts";
+import { parseReleaseMarker } from "../../src/release-identity/release-marker.ts";
 test("rejects unsupported future marker versions without legacy fallback", () => {
   const unknown = "<!-- release-draft-sync:v3\npackage=test\n-->";
   assert.throws(
