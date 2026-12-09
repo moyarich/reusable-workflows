@@ -118,10 +118,15 @@ jobs:
       - name: Checkout typed browser publisher
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/browser-publisher
           persist-credentials: false
+          sparse-checkout: |
+            actions
+            .github/reusable-configurations/browser-registries.yml
+          sparse-checkout-cone-mode: false
+
       - name: Install version-matched Workspace Tools package
         uses: ./.github/browser-publisher/actions/setup-workspace-tools
         with:
@@ -140,19 +145,9 @@ jobs:
         env:
           PACKAGE_DIR: ${{ inputs.package-directory || '.' }}
         run: test -f "$PACKAGE_DIR/package.json"
-      - name: Checkout shared artifact contract
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .github/artifact-runtime
-          sparse-checkout: |
-            actions
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Resolve canonical browser release
         id: identity
-        uses: ./.github/artifact-runtime/actions/browser-extension-publish-resolve-canonical-browser-release
+        uses: ./.github/browser-publisher/actions/browser-extension-publish-resolve-canonical-browser-release
         with:
           package-dir: ${{ inputs.package-directory || '.' }}
           requested-tag: ${{ inputs.release-tag }}
@@ -161,7 +156,7 @@ jobs:
         id: archive
         env:
           GH_TOKEN: ${{ github.token }}
-        uses: ./.github/artifact-runtime/actions/download-canonical-extension-artifact
+        uses: ./.github/browser-publisher/actions/download-canonical-extension-artifact
         with:
           type: browser
           name: ${{ steps.identity.outputs.name }}

@@ -204,15 +204,6 @@ jobs:
             process.exitCode = 1;
           }
           NODE
-      - name: Checkout bundled extension registry defaults
-        uses: actions/checkout@v7
-        with:
-          repository: moyarich/reusable-workflows
-          ref: ${{ job.workflow_sha }}
-          path: .github/reusable-extension-registry-config
-          persist-credentials: false
-          sparse-checkout: .github/reusable-configurations/vscode-registries.yml
-          sparse-checkout-cone-mode: false
       - name: Checkout shared artifact contract
         uses: actions/checkout@v7
         with:
@@ -221,6 +212,7 @@ jobs:
           path: .github/artifact-runtime
           sparse-checkout: |
             actions
+            .github/reusable-configurations/vscode-registries.yml
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Install version-matched Workspace Tools package
@@ -233,7 +225,7 @@ jobs:
         uses: ./.github/artifact-runtime/actions/resolve-publication-registries
         with:
           artifact-type: vscode
-          defaults-file: .github/reusable-extension-registry-config/.github/reusable-configurations/vscode-registries.yml
+          defaults-file: .github/artifact-runtime/.github/reusable-configurations/vscode-registries.yml
           registries-file: ${{ inputs.registries-file }}
           selection: ${{ inputs.registry || 'openvsx' }}
 

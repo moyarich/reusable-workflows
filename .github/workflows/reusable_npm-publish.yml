@@ -222,27 +222,16 @@ jobs:
             exit 1
           fi
 
-      - name: Checkout shared registry defaults
-        uses: actions/checkout@v7
-        with:
-          repository: moyarich/reusable-workflows
-          ref: ${{ job.workflow_sha }}
-          path: .github/reusable-registry-config
-          persist-credentials: false
-          sparse-checkout: |
-            .github/reusable-configurations/package-registries.yml
-            actions
-          sparse-checkout-cone-mode: false
-
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime
           persist-credentials: false
           sparse-checkout: |
             actions
+            .github/reusable-configurations/package-registries.yml
           sparse-checkout-cone-mode: false
       - name: Resolve workspace tools CLI
         id: workspace-tools
@@ -252,10 +241,10 @@ jobs:
 
       - name: Resolve registry configuration
         id: registries
-        uses: ./.github/reusable-registry-config/actions/resolve-publication-registries
+        uses: ./.github/reusable-workflows-runtime/actions/resolve-publication-registries
         with:
           artifact-type: npm
-          defaults-file: .github/reusable-registry-config/.github/reusable-configurations/package-registries.yml
+          defaults-file: .github/reusable-workflows-runtime/.github/reusable-configurations/package-registries.yml
           registries-file: ${{ inputs.registries-file }}
           selection: ${{ inputs.registry }}
           url-override: ${{ inputs.registry-url }}
@@ -487,7 +476,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           sparse-checkout: actions
