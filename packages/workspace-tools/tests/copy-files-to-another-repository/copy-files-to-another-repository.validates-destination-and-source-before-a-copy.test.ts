@@ -43,7 +43,9 @@ describe("copy repository options", () => {
       expect(() =>
         validateCopyFilesOptions({ ...options, branch: "../../main" }),
       ).toThrow("Invalid branch");
-      expect(() => validateCopyFilesOptions({ ...options, token: "" })).toThrow("token");
+      expect(() => validateCopyFilesOptions({ ...options, token: "" })).toThrow(
+        "token",
+      );
     } finally {
       rmSync(source, { recursive: true, force: true });
     }

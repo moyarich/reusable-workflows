@@ -55,7 +55,10 @@ afterEach(() => {
 describe("copy action publication modes", () => {
   it("rejects unknown modes before running subprocesses", () => {
     expect(() =>
-      validateCopyFilesOptions({ ...options, mode: "invalid" as CopyOptions["mode"] }),
+      validateCopyFilesOptions({
+        ...options,
+        mode: "invalid" as CopyOptions["mode"],
+      }),
     ).toThrow("Invalid copy mode");
     expect(subprocess).not.toHaveBeenCalled();
   });
