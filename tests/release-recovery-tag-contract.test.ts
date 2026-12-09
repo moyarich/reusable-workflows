@@ -122,15 +122,39 @@ describe("recovery audit snapshots", () => {
 
 describe("live recovery mutation protection", () => {
   it("uses the shared guard before deletion and prevents fuzzy restore deletion", () => {
-    const deletion = readFileSync(new URL("../.github/workflows/reusable_release-delete-tag.yml", import.meta.url), "utf8");
-    const restore = readFileSync(new URL("../.github/workflows/reusable_release-restore.yml", import.meta.url), "utf8");
-    expect(deletion).toContain('workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID"');
-    expect(deletion).toContain('workspace-tools recovery-mutation-guard "$RESOLVED_TAG" ""');
+    const deletion = readFileSync(
+      new URL(
+        "../.github/workflows/reusable_release-delete-tag.yml",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const restore = readFileSync(
+      new URL(
+        "../.github/workflows/reusable_release-restore.yml",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(deletion).toContain(
+      'workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID"',
+    );
+    expect(deletion).toContain(
+      'workspace-tools recovery-mutation-guard "$RESOLVED_TAG" ""',
+    );
     expect(restore).toContain("exact-only: true");
   });
   it("uses draft-only protection and a ref lease before moving tags", () => {
-    const move = readFileSync(new URL("../.github/workflows/reusable_release-tag-move.yml", import.meta.url), "utf8");
-    expect(move).toContain('workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft');
+    const move = readFileSync(
+      new URL(
+        "../.github/workflows/reusable_release-tag-move.yml",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(move).toContain(
+      'workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft',
+    );
     expect(move).toContain("git push --force-with-lease=");
   });
 });
