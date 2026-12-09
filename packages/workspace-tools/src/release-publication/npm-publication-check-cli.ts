@@ -7,7 +7,9 @@ import { queryNpmField } from "./npm-registry.ts";
 /** Create the canonical npm publication check command. */
 export function createCheckNpmPublicationCommand(): Command {
   return new Command("check-npm-publication")
-    .description("Compare a canonical npm archive with registry publication evidence")
+    .description(
+      "Compare a canonical npm archive with registry publication evidence",
+    )
     .argument("<name>")
     .argument("<version>")
     .argument("<file>")

@@ -10,7 +10,15 @@ export function createRecoverVsixCommand(): Command {
     .argument("<version>")
     .argument("<variant>")
     .argument("<output>")
-    .action(async (source: string, name: string, version: string, variant: string, output: string) => {
-      await recoverVsix(source, name, version, variant, output);
-    });
+    .action(
+      async (
+        source: string,
+        name: string,
+        version: string,
+        variant: string,
+        output: string,
+      ) => {
+        await recoverVsix(source, name, version, variant, output);
+      },
+    );
 }
