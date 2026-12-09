@@ -1,29 +1,19 @@
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdtempSync,
   mkdirSync,
-  readFileSync,
   writeFileSync,
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const workflow = readFileSync(
-  new URL(
-    "../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh",
-    import.meta.url,
-  ),
-  "utf8",
-);
-const script = workflow.match(
-  /HAS_PACKAGE_CHANGES="\$\(node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/,
-)?.[1];
+const cli = new URL("../../../workspace-tools/dist/bin/workspace-tools.mjs", import.meta.url);
 
 describe("automatic package draft eligibility", () => {
   it("ignores test and version-only changes but detects consumer-facing changes since the published tag", () => {
-    expect(script).toBeTruthy();
     const root = mkdtempSync(join(tmpdir(), "package-draft-eligibility-"));
     const git = (...args) =>
       execFileSync("git", args, { cwd: root, encoding: "utf8" });
@@ -37,7 +27,7 @@ describe("automatic package draft eligibility", () => {
     const check = () => {
       const result = spawnSync(
         process.execPath,
-        ["--input-type=module", "-e", script],
+        [fileURLToPath(cli), "has-draft-package-changes", dir, "mdx@0.1.0"],
         {
           cwd: root,
           encoding: "utf8",
@@ -45,7 +35,7 @@ describe("automatic package draft eligibility", () => {
         },
       );
       expect(result.status, result.stderr).toBe(0);
-      return result.stdout;
+      return result.stdout.trim();
     };
     try {
       mkdirSync(join(root, dir, "tests"), { recursive: true });

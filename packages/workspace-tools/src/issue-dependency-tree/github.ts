@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import {
   buildDependencyGraph,
   type DependencyGraph,
-} from "./issue-dependency-tree";
+} from "./issue-dependency-tree.js";
 
 function gh(args: string[]): string {
   return execFileSync("gh", args, { encoding: "utf8" });

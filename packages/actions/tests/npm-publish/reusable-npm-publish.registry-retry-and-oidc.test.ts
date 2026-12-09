@@ -85,7 +85,7 @@ describe("npm registry publishing is safe to retry", () => {
   });
 
   it("treats skipped existing versions as completed without hiding genuine registry failures", () => {
-    expect(aggregate).toContain("aggregateRegistryResults(");
+    expect(aggregate).toContain("workspace-tools registry-results");
     expect(aggregate).toContain("One or more registry jobs failed");
     expect(aggregate).toContain(
       "Required registry publication did not complete",
@@ -128,7 +128,7 @@ describe("npm registry publishing is safe to retry", () => {
   });
 
   it("does not finalize GitHub Releases while npmjs.org publication is only staged", () => {
-    expect(aggregate).toContain("aggregateRegistryResults(");
+    expect(aggregate).toContain("workspace-tools registry-results");
     expect(aggregate).toContain('echo "fully-published=$(jq');
     expect(workflow).toContain("needs.mark-staged-release.result == 'success'");
   });
@@ -143,10 +143,10 @@ describe("npm registry publishing is safe to retry", () => {
 
 describe("npm registry result identity", () => {
   it("requires one valid publication result per selected registry", () => {
-    expect(aggregate).toContain("release-publication/registry-results");
+    expect(aggregate).toContain("workspace-tools registry-results");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
     expect(aggregate).toContain(
-      "aggregateRegistryResults(JSON.parse(process.env.EXPECTED), results)",
+      "workspace-tools registry-results",
     );
   });
 });
