@@ -14,7 +14,10 @@ export function inspectRecoveryRegistryState(
   githubToken?: string,
   query: typeof queryNpmField = queryNpmField,
 ): RecoveryRegistryState {
-  if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(identity.name) || !semver.valid(identity.version))
+  if (
+    !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(identity.name) ||
+    !semver.valid(identity.version)
+  )
     throw new Error("Expected an exact package identity for recovery");
   const publishedRegistries: string[] = [];
   function inspect(url: string, token?: string): RecoveryRegistryStatus {

@@ -7,6 +7,10 @@ export function createRecoveryRegistryStateCommand(): Command {
     .argument("<name>")
     .argument("<version>")
     .action((name: string, version: string) => {
-      console.log(JSON.stringify(inspectRecoveryRegistryState({name, version}, process.env.GH_TOKEN)));
+      console.log(
+        JSON.stringify(
+          inspectRecoveryRegistryState({ name, version }, process.env.GH_TOKEN),
+        ),
+      );
     });
 }
