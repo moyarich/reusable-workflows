@@ -70,8 +70,20 @@ describe("release cleanup verification contract", () => {
   );
 
   it("requires confirmed absence before deletion and after cleanup", () => {
-    const resolve = readFileSync(new URL("../packages/actions/actions/release-delete-resolve/run.sh", import.meta.url), "utf8");
-    const verify = readFileSync(new URL("../packages/actions/actions/release-delete-verify/run.sh", import.meta.url), "utf8");
+    const resolve = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-delete-resolve/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const verify = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-delete-verify/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
     for (const step of [resolve, verify]) {
       expect(step).toContain("HTTP 404");
       expect(step).toContain('2>"$REF_ERROR"');
