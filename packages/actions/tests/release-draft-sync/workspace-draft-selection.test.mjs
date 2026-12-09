@@ -10,6 +10,7 @@ import {
 import { execFileSync, spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const workflow = readFileSync(
   new URL(
@@ -42,17 +43,8 @@ function select(releases, selector = "all") {
     cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
       recursive: true,
     });
-    const identityRuntime = join(
-      cwd,
-      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
-    );
-    mkdirSync(identityRuntime, { recursive: true });
-    cpSync(
-      new URL(
-        "../../../workspace-tools/src/release-identity/release-identity.ts",
-        import.meta.url,
-      ),
-      join(identityRuntime, "release-identity.ts"),
+    const resolver = fileURLToPath(
+      new URL("../fixtures/resolve-workspace-tools.mjs", import.meta.url),
     );
     execFileSync("git", ["init", "-q"], { cwd });
     execFileSync(
@@ -93,6 +85,7 @@ function select(releases, selector = "all") {
         encoding: "utf8",
         env: {
           ...process.env,
+          WORKSPACE_TOOLS_RESOLVE: resolver,
           DISCOVERED: JSON.stringify({ included: packages }),
           SELECTOR: selector,
           RUNNER_TEMP: cwd,

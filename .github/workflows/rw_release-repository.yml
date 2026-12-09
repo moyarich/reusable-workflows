@@ -37,13 +37,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Install Workspace Tools from reviewed checkout
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:current
       - id: route
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_SHA: ${{ inputs.checkout-sha }}
         run: |
           set -euo pipefail
-          cli=packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts
+          cli="$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             sha="$(node "$cli" sha "$REQUESTED_SHA")"
             echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -81,6 +85,10 @@ jobs:
         with:
           node-version: "24"
           cache: npm
+      - name: Install Workspace Tools from reviewed checkout
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:current
       - name: Require reviewed main revision
         env:
           EXPECTED_SHA: ${{ needs.route.outputs.sha }}
@@ -89,9 +97,8 @@ jobs:
         run: |
           set -euo pipefail
           live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-          node packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts verify "$EXPECTED_SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
+          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")" verify "$EXPECTED_SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
-      - run: npm ci --include=optional --no-audit --no-fund
       - name: Resolve root release identity
         id: identity
         env:
@@ -100,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts verify "$RUNNER_TEMP/repository-releases.json"
+          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-plan-cli")" verify "$RUNNER_TEMP/repository-releases.json"
       - name: Verify generated Actions distribution
         run: npm run check:actions
       - name: Validate bundled entry points
@@ -139,6 +146,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Install Workspace Tools from reviewed checkout
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:current
       - name: Confirm approved revision is still current
         env:
           SHA: ${{ needs.verify.outputs.sha }}
@@ -146,7 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
-          node packages/workspace-tools/src/prepare-release/repository-release-routing-cli.ts verify "$SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
+          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-routing-cli")" verify "$SHA" "$GITHUB_SHA" "$GITHUB_REF" "$live"
           test "$(git rev-parse HEAD)" = "$SHA"
 
   draft:

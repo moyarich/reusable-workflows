@@ -134,9 +134,7 @@ describe("npm registry publishing is safe to retry", () => {
 
 describe("npm registry result identity", () => {
   it("requires one valid publication result per selected registry", () => {
-    expect(workflow).toContain(
-      "packages/workspace-tools/src/release-publication/registry-results.ts",
-    );
+    expect(workflow).toContain("release-publication/registry-results");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
     expect(workflow).toContain(
       "aggregateRegistryResults(JSON.parse(process.env.EXPECTED), results)",

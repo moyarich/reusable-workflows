@@ -44,6 +44,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
+      - name: Install version-matched Workspace Tools package
+        uses: ./.release-tools/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Verify release and prepare caller pins
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,7 +55,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node .release-tools/packages/workspace-tools/src/copy-workflows/workflow-release-pin-cli.ts "$RELEASE_TAG" .github/workflows write | tee "$RUNNER_TEMP/workflow-pin.json"
+          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "copy-workflows/workflow-release-pin-cli")" "$RELEASE_TAG" .github/workflows write | tee "$RUNNER_TEMP/workflow-pin.json"
           git diff --check
           {
             echo '## Canonical workflow pin preview'

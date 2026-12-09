@@ -57,8 +57,10 @@ jobs:
           path: .release-tools
           persist-credentials: false
           fetch-depth: 1
-      - name: Install release tooling dependencies
-        run: npm ci --prefix .release-tools --workspace @moyarich/workspace-tools --include-workspace-root --include=optional --no-audit --no-fund
+      - name: Install version-matched Workspace Tools package
+        uses: ./.release-tools/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Prepare repository target
         id: plan
         env:
@@ -70,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/repository-releases.json"
-          node .release-tools/packages/workspace-tools/src/prepare-release/repository-release-plan-cli.ts prepare "$RUNNER_TEMP/repository-releases.json"
+          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-release-plan-cli")" prepare "$RUNNER_TEMP/repository-releases.json"
           git diff --check
           git diff --stat
       - name: Open repository release review PR
@@ -79,4 +81,4 @@ jobs:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
           FORCE_PR: ${{ inputs.create-pr-without-version-changes }}
-        run: node .release-tools/packages/workspace-tools/src/prepare-release/repository-preparation-pr-cli.ts
+        run: node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-preparation-pr-cli")"

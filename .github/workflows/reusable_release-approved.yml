@@ -56,8 +56,12 @@ jobs:
           path: .github/reusable-workflows-runtime
           persist-credentials: false
           sparse-checkout: |
-            packages/workspace-tools/src/release-identity/release-identity.ts
+            actions
           sparse-checkout-cone-mode: false
+      - name: Install version-matched Workspace Tools package
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Validate selected packages
         id: packages
         env:
@@ -74,7 +78,7 @@ jobs:
                             (.version | type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"))) then . else error("Invalid release package") end
           ' <<< "$PACKAGES" | node --input-type=module -e '
             import { readFileSync } from "node:fs";
-            import { releaseIdentity } from "./.github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity/release-identity.ts";
+            const { releaseIdentity } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-identity"], { encoding: "utf8" }).trim());
             const packages = JSON.parse(readFileSync(0, "utf8"));
             const include = packages.map((pkg) => ({
               ...pkg,
