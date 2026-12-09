@@ -1,0 +1,26 @@
+name: Capture recovery after-state
+description: Independently query recovery state using the GitHub API.
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+  resolve-result:
+    description: resolve result.
+    required: true
+  operation:
+    description: operation.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        RESOLVE_RESULT: ${{ inputs.resolve-result }}
+        OPERATION: ${{ inputs.operation }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

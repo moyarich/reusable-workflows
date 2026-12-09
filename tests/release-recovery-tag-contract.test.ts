@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const snapshot = readFileSync(
   new URL(
-    "../.github/workflows/reusable_release-recovery-snapshot.yml",
+    "../packages/actions/actions/release-recovery-snapshot/run.sh",
     import.meta.url,
   ),
   "utf8",
@@ -11,7 +11,7 @@ const snapshot = readFileSync(
 
 const afterState = readFileSync(
   new URL(
-    "../.github/workflows/reusable_release-recovery-after-state.yml",
+    "../packages/actions/actions/release-recovery-after-state/run.sh",
     import.meta.url,
   ),
   "utf8",
