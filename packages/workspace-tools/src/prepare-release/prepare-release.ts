@@ -1,4 +1,8 @@
-import type { NativeReleasePlan, PreparationManifest, ReleaseFileUpdate } from "./preparation-report-types.js";
+import type {
+  NativeReleasePlan,
+  PreparationManifest,
+  ReleaseFileUpdate,
+} from "./preparation-report-types.js";
 import { readFileSync } from "node:fs";
 import semver from "semver";
 import { hasIncompatibleWorkspaceDependency } from "./release-package-selection.js";

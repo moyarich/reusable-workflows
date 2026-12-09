@@ -1,4 +1,10 @@
-import type { PreparationManifest, PreparationReport, ReleaseFileUpdate, WorkspacePreparationPlan, WorkspacePreparationResult } from "./preparation-report-types.js";
+import type {
+  PreparationManifest,
+  PreparationReport,
+  ReleaseFileUpdate,
+  WorkspacePreparationPlan,
+  WorkspacePreparationResult,
+} from "./preparation-report-types.js";
 import {
   isStableReleaseVersionMode,
   isStableReleaseVersionBump,
@@ -74,7 +80,11 @@ export async function planWorkspacePrepareRelease(
   let updates: ReleaseFileUpdate[] = [];
   const warnings: string[] = [];
   const generatedChangelogs: GeneratedReleaseChangelog[] = [];
-  let report: PreparationReport = { packages: [], pending: [], excludedPending: [] };
+  let report: PreparationReport = {
+    packages: [],
+    pending: [],
+    excludedPending: [],
+  };
   if (values.report && !supportsChangesets)
     throw new Error(
       "Preparation diagnostics require the stable Changesets engine",

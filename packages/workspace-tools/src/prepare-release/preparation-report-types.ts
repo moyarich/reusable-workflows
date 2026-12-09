@@ -23,7 +23,8 @@ export interface PreparationManifest {
   pending?: string[];
 }
 
-export type PreparationSelectionReason = "selected" | "approved target" | "dependency propagation";
+export type PreparationSelectionReason =
+  "selected" | "approved target" | "dependency propagation";
 
 export interface PreparationPackageDiagnostic {
   name: string;

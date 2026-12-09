@@ -1,4 +1,7 @@
-import type { PreparedPackage, ReleaseFileUpdate } from "./preparation-report-types.js";
+import type {
+  PreparedPackage,
+  ReleaseFileUpdate,
+} from "./preparation-report-types.js";
 import {
   stableReleaseVersionBumps,
   isStableReleaseVersionMode,
