@@ -33,7 +33,11 @@ export function safeBrowserDirectory(value: string) {
  * @returns Validated manifest information with the absolute directory path.
  * @throws Error when the directory, manifest, or store-specific metadata is invalid.
  */
-export function validateBrowserManifest(directory: string, registry: Store, firefoxId = "") {
+export function validateBrowserManifest(
+  directory: string,
+  registry: Store,
+  firefoxId = "",
+) {
   const dir = safeBrowserDirectory(directory);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   return { dir, ...validateManifest(manifest, registry, firefoxId) };

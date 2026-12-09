@@ -21,12 +21,12 @@ describe("browser extension manifest validation", () => {
       );
       const relative = join(directory, "dist").slice(process.cwd().length + 1);
       expect(validateBrowserManifest(relative, "chrome").version).toBe("1.2.3");
-      expect(validateBrowserManifest(relative, "firefox", "addon@example.org").name).toBe(
-        "Example",
-      );
-      expect(() => validateBrowserManifest(relative, "firefox", "other@example.org")).toThrow(
-        /Firefox ID/,
-      );
+      expect(
+        validateBrowserManifest(relative, "firefox", "addon@example.org").name,
+      ).toBe("Example");
+      expect(() =>
+        validateBrowserManifest(relative, "firefox", "other@example.org"),
+      ).toThrow(/Firefox ID/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
