@@ -1,1 +1,1 @@
-node "$GITHUB_ACTION_PATH/../release/publication-guards.mjs" inputs
+node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/publication-guards)" inputs

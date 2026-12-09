@@ -1,1 +1,1 @@
-node "$GITHUB_ACTION_PATH/../release/release-record.mjs"
+node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-record)"

@@ -9,7 +9,7 @@ if [ -z "$RELEASE_COMMIT" ]; then
   exit 1
 fi
 
-contract="$GITHUB_ACTION_PATH/../release/release-artifact.mjs"
+contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
 RELEASE="{}"
 if [ -n "$RELEASE_ID" ]; then RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"; fi
