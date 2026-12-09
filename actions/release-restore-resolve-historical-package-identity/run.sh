@@ -95,43 +95,14 @@ fi
 
 RELEASE_QUERY="$RELEASE_TAG"
 
-TAGS="$(
-  gh api --paginate "repos/$ACTION_REPOSITORY/tags?per_page=100" --jq '.[].name'
+TAGS="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/tags?per_page=100" | jq -c '[.[][] | .name]')"
+RELEASES="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100")"
+SELECTION="$(
+  jq -cn --argjson tags "$TAGS" --argjson releases "$RELEASES" '{tags: $tags, releases: $releases}' |
+    workspace-tools recovery-release-selection "$RELEASE_TAG" "$MATCH_MODE"
 )"
-RELEASE_TAGS="$(
-  gh api --paginate "repos/$ACTION_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
-)"
-CANDIDATES="$(
-  {
-    printf '%s\n' "$TAGS"
-    printf '%s\n' "$RELEASE_TAGS"
-  } | sed '/^$/d' | sort -u
-)"
-
-if [ "$MATCH_MODE" = "exact" ]; then
-  MATCHED_RELEASE_TAG="$(
-    printf '%s\n' "$CANDIDATES" | grep -Fx -- "$RELEASE_QUERY" || true
-  )"
-
-  if [ -z "$MATCHED_RELEASE_TAG" ]; then
-    echo "::error::Exact release tag not found: $RELEASE_QUERY"
-    exit 1
-  fi
-else
-  MATCHED_RELEASE_TAG="$(printf '%s\n' "$CANDIDATES" | grep -Fx -- "$RELEASE_TAG" || true)"
-fi
-
-BACKUP_RELEASE=""
-if [ -n "$MATCHED_RELEASE_TAG" ]; then
-  BACKUP_RELEASE="$(
-    gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100" |
-      jq -c --arg tag "$MATCHED_RELEASE_TAG" '
-        [.[][] | select(.tag_name == $tag)]
-        | sort_by(.updated_at // .created_at)
-        | last // empty
-      '
-  )"
-fi
+MATCHED_RELEASE_TAG="$(jq -r '.matchedTag' <<< "$SELECTION")"
+BACKUP_RELEASE="$(jq -c '.release // empty' <<< "$SELECTION")"
 
 AUDIT_FINALIZED=false
 BACKUP_RELEASE_ID=""
