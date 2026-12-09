@@ -38,7 +38,10 @@ export function selectRun(
     .at(-1);
 }
 
-export function validateRun(run: VerificationWorkflowRun | undefined, path: string) {
+export function validateRun(
+  run: VerificationWorkflowRun | undefined,
+  path: string,
+) {
   if (!run) throw new Error(`No matching run for ${path}`);
   if (run.status !== "completed" || run.conclusion !== "success")
     throw new Error(
