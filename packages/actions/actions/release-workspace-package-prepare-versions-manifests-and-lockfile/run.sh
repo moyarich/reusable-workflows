@@ -3,15 +3,7 @@ args=(--package "$SELECTOR" --version-mode "$MODE" --version-bump "$BUMP" --exac
 if [[ "$DRY_RUN" != true ]]; then args+=(--write); fi
 node "$BIN/workspace-prepare-release.mjs" "${args[@]}"
 git diff --check
-resolved="$(node --input-type=module -e '
-  import { readFileSync } from "node:fs";
-  const { releaseIdentity } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-identity"], { encoding: "utf8" }).trim());
-  const { packages } = JSON.parse(readFileSync(process.argv[1], "utf8"));
-  console.log(JSON.stringify(packages.map((pkg) => {
-    const identity = releaseIdentity({ directory: pkg.directory, manifest: pkg }, pkg.version, "package-name");
-    return { ...pkg, major: Number(pkg.version.split(".")[0]), releaseTag: pkg.releaseTag || identity.tagName, releaseName: identity.releaseName };
-  })));
-' "$RUNNER_TEMP/prepared.json")"
+resolved="$(workspace-tools package-release-identity prepared-packages "$RUNNER_TEMP/prepared.json")"
 [[ "$(jq length <<< "$resolved")" -gt 0 ]] || { echo "::error::No packages selected"; exit 1; }
 echo "matrix=$(jq -cn --argjson packages "$resolved" '{include:$packages}')" >> "$GITHUB_OUTPUT"
 echo "count=$(jq length <<< "$resolved")" >> "$GITHUB_OUTPUT"

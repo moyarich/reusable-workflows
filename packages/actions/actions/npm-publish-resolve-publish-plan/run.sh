@@ -15,11 +15,7 @@ if [ "$VERSION_MODE" = "exact" ] && [ -z "$EXACT_VERSION" ]; then
 fi
 
 publish_identity() {
-  node --experimental-strip-types --input-type=module -e '
-    const { releaseIdentity } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-identity"], { encoding: "utf8" }).trim());
-    const [name, directory, version] = process.argv.slice(1);
-    console.log(JSON.stringify(releaseIdentity({ directory, manifest: { name, version } }, version, "package-name")));
-  ' "$1" "$2" "$3"
+  workspace-tools package-release-identity resolve "$1" "$2" "$3"
 }
 
 REQUESTED_VERSION=""
