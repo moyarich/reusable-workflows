@@ -31,3 +31,4 @@ export * from "./release-file-updates.js";
 export * from "./workspace-prepare-release-output.js";
 export * from "./release-changelog-preparation.js";
 export * from "./release-preparation-state.js";
+export * from "./release-preparation-packages.js";

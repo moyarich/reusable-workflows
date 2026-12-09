@@ -212,7 +212,7 @@ The package publishes reusable feature modules with TypeScript declarations and 
 ```ts
 import { findCanonicalRelease } from "@moyarich/workspace-tools/release-finalize/find-canonical-release";
 import { planChangesetsRelease } from "@moyarich/workspace-tools/prepare-release/changesets-engine";
-import { prepareRelease } from "@moyarich/workspace-tools/prepare-release/prepare-release";
+import { planNativeRelease } from "@moyarich/workspace-tools/prepare-release/prepare-release";
 import { validateSchema } from "@moyarich/workspace-tools";
 ```
 

@@ -1,14 +1,10 @@
-import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   loadReleasePreparationState,
   type ReleasePreparationState,
 } from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
-import {
-  planNativeRelease,
-  hasChangesSinceRelease,
-} from "./prepare-release.ts";
+import { planNativeRelease } from "./prepare-release.js";
 import {
   planChangesetsRelease,
   type ChangesetsPlan,
@@ -24,7 +20,7 @@ import {
 } from "./publication-state.ts";
 import semver from "semver";
 import { draftPlanningPackages } from "./draft-planning-packages.ts";
-import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
+import { discoverReleasePreparationPackages, selectReleasePreparationPackages } from "./release-preparation-packages.js";
 import { execFileSync } from "node:child_process";
 
 export interface WorkspacePrepareReleaseOptions {
@@ -123,25 +119,8 @@ export async function planWorkspacePrepareRelease(
     const state: ReleasePreparationState = values.changesetsState
       ? loadReleasePreparationState(resolve(root, values.changesetsState))
       : {};
-    const eligible = workspacePackages(root).filter(
-      (p) => p.manifest.private !== true,
-    );
-    const rootManifest = JSON.parse(
-      readFileSync(resolve(root, "package.json"), "utf8"),
-    );
-    if (rootManifest.private !== true) eligible.unshift(packageInfo(root, "."));
-    const selected =
-      values.package === "all"
-        ? eligible.filter((p) => hasChangesSinceRelease(root, p))
-        : eligible.filter((p) =>
-            [
-              p.directory,
-              p.manifest.name,
-              p.directory.split("/").at(-1),
-            ].includes(values.package),
-          );
-    if (!selected.length && values.package !== "all")
-      throw new Error("No publishable package matches " + values.package);
+    const eligible = discoverReleasePreparationPackages(root);
+    const selected = selectReleasePreparationPackages(root, eligible, values.package, true);
     if (!selected.length && !Object.keys(state.approvedTargets ?? {}).length)
       return { schemaVersion: 1, packages: [], changedFiles: [] };
     const planningPackages = values.draftScope
@@ -288,8 +267,7 @@ export async function runWorkspacePrepareRelease(
 ) {
   const plan = await planWorkspacePrepareRelease(values, root);
   if (values.write) applyWorkspaceReleasePlan(root, plan);
-  const { updates, ...result } = plan;
-  return result;
+  return { manifest: plan.manifest, report: plan.report, changelogs: plan.changelogs, warnings: plan.warnings };
 }
 
 /** Apply a reviewed workspace plan only when all pending packages are resolved. */

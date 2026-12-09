@@ -1,87 +1,11 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import semver from "semver";
-import {
-  hasReleaseFileChanges,
-  hasIncompatibleWorkspaceDependency,
-} from "./release-package-selection.ts";
-import { workspacePackages, packageInfo } from "../workspace/workspace.ts";
+import { hasIncompatibleWorkspaceDependency } from "./release-package-selection.js";
+import { discoverReleasePreparationPackages, selectReleasePreparationPackages } from "./release-preparation-packages.js";
 import {
   resolveReleaseVersions,
   type ReleaseVersionOptions,
 } from "../release-identity/release-versions.ts";
-
-/** Only release packages whose source changed since their latest package tag.
- * If no tag or git history is available, retain the first-release behavior.
- */
-export function hasChangesSinceRelease(
-  root: string,
-  pkg: ReturnType<typeof packageInfo>,
-): boolean {
-  const directory = pkg.directory === "." ? "." : pkg.directory;
-  const prefixes = [
-    directory === "." ? pkg.manifest.name : directory,
-    pkg.manifest.name,
-  ];
-  try {
-    const tags = [
-      ...new Set(
-        prefixes.flatMap((prefix) =>
-          execFileSync("git", ["tag", "--list", `${prefix}@*`], {
-            cwd: root,
-            encoding: "utf8",
-          })
-            .trim()
-            .split("\n")
-            .filter(Boolean),
-        ),
-      ),
-    ];
-    if (!tags.length) return true;
-    const latest = execFileSync(
-      "git",
-      [
-        "for-each-ref",
-        "--sort=-creatordate",
-        "--format=%(refname:short)",
-        ...tags.map((tag) => `refs/tags/${tag}`),
-      ],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
-      .trim()
-      .split("\n")[0];
-    if (!latest) return true;
-    const files = execFileSync(
-      "git",
-      ["diff", "--name-only", latest, "--", directory],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
-      .trim()
-      .split("\n")
-      .filter(Boolean);
-    return hasReleaseFileChanges(
-      directory,
-      files,
-      (file) =>
-        JSON.parse(
-          execFileSync("git", ["show", `${latest}:${file}`], {
-            cwd: root,
-            encoding: "utf8",
-          }),
-        ),
-      () => JSON.parse(readFileSync(pkg.file, "utf8")),
-    );
-  } catch {
-    return true;
-  }
-}
 
 /** Prepare package manifests without publishing, tagging, or creating releases. */
 export function planNativeRelease(
@@ -89,26 +13,8 @@ export function planNativeRelease(
   selector: string,
   options: ReleaseVersionOptions,
 ) {
-  const rootManifest = JSON.parse(
-    readFileSync(resolve(root, "package.json"), "utf8"),
-  );
-  const eligible = workspacePackages(root).filter(
-    (p) => p.manifest.private !== true,
-  );
-  if (rootManifest.private !== true) eligible.unshift(packageInfo(root, "."));
-  const selected =
-    selector === "all"
-      ? options.mode === "package-json" || options.mode === "exact"
-        ? eligible
-        : eligible.filter((p) => hasChangesSinceRelease(root, p))
-      : eligible.filter(
-          (p) =>
-            p.directory === selector ||
-            p.manifest.name === selector ||
-            p.directory.split("/").at(-1) === selector,
-        );
-  if (!selected.length && selector !== "all")
-    throw new Error("No publishable package matches " + selector);
+  const eligible = discoverReleasePreparationPackages(root);
+  const selected = selectReleasePreparationPackages(root, eligible, selector, options.mode !== "package-json" && options.mode !== "exact");
   if (!selected.length)
     return {
       manifest: { schemaVersion: 1, packages: [], changedFiles: [] },
