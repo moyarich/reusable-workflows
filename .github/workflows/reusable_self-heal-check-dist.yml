@@ -66,7 +66,8 @@ jobs:
   select-packages:
     name: Select distributions
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
       has-packages: ${{ steps.select.outputs.has-packages }}
@@ -76,20 +77,24 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Bootstrap check-dist action from source
+      - name: Checkout version-matched actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          sparse-checkout: actions
+          persist-credentials: false
+
+      - name: Install Workspace Tools package
         id: bootstrap
-        shell: bash
-        run: |
-          set -euo pipefail
-          npm install --no-package-lock --no-audit --no-fund
-          npm run build:actions
-          test -f actions/check-dist/action.yml
-          test -f actions/cli/index.mjs
-          node actions/cli/index.mjs check-dist --help
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
 
       - name: Select and validate distribution packages
         id: select
-        uses: ./actions/check-dist
+        uses: ./.github/reusable-workflows-runtime/actions/check-dist
         with:
           package: ${{ inputs.package }}
           dist-path: ${{ inputs.dist-path }}
@@ -294,9 +299,25 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
+      - name: Checkout version-matched actions
+        if: ${{ matrix.commitDist && inputs.commit && !inputs.dry-run && needs.select-packages.outputs.single-package == 'true' && steps.compare.outputs.changed == 'true' && steps.head.outcome == 'success' && inputs.required_workflows != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          sparse-checkout: actions
+          persist-credentials: false
+
+      - name: Install Workspace Tools for workflow dispatch
+        if: ${{ matrix.commitDist && inputs.commit && !inputs.dry-run && needs.select-packages.outputs.single-package == 'true' && steps.compare.outputs.changed == 'true' && steps.head.outcome == 'success' && inputs.required_workflows != '' }}
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Run required workflows for healed commit
         if: ${{ matrix.commitDist && inputs.commit && !inputs.dry-run && needs.select-packages.outputs.single-package == 'true' && steps.compare.outputs.changed == 'true' && steps.head.outcome == 'success' && inputs.required_workflows != '' }}
-        uses: ./actions/workflow-dispatch
+        uses: ./.github/reusable-workflows-runtime/actions/workflow-dispatch
         with:
           required_workflows: ${{ inputs.required_workflows }}
           branch: ${{ inputs.target-branch || github.ref_name }}
