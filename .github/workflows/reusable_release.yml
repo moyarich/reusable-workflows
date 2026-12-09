@@ -184,43 +184,45 @@ jobs:
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Validate release identity
-        env:
-          TARGET_SCOPE: ${{ inputs.target-scope }}
-          ARTIFACT_TYPE: ${{ inputs.artifact-type }}
-          VERSION: ${{ inputs.version }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-          RELEASE_NAME: ${{ inputs.release-name }}
-          CHANGELOG_FILE: ${{ inputs.changelog-file }}
-          RELEASE_NOTES: ${{ inputs.release-notes }}
-          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
-          MAJOR_TAG: ${{ inputs.major-tag }}
-          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
-          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
-          CREATE_TAG: ${{ inputs.create-tag }}
-          DRAFT: ${{ inputs.draft }}
-          UPDATE_MAJOR_TAG: ${{ inputs.update-major-tag }}
         uses: ./.github/reusable-workflows-runtime/actions/release-validate-release-identity
+        with:
+          target-scope: ${{ inputs.target-scope }}
+          artifact-type: ${{ inputs.artifact-type }}
+          version: ${{ inputs.version }}
+          release-tag: ${{ inputs.release-tag }}
+          release-name: ${{ inputs.release-name }}
+          changelog-file: ${{ inputs.changelog-file }}
+          release-notes: ${{ inputs.release-notes }}
+          existing-draft-id: ${{ inputs.existing-draft-id }}
+          major-tag: ${{ inputs.major-tag }}
+          expected-draft-body: ${{ inputs.expected-draft-body }}
+          expected-branch: ${{ inputs.expected-branch }}
+          create-tag: ${{ inputs.create-tag }}
+          draft: ${{ inputs.draft }}
+          update-major-tag: ${{ inputs.update-major-tag }}
 
       - name: Resolve release content
         id: notes
         env:
-          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
-          CHANGELOG_FILE: ${{ inputs.changelog-file }}
-          RELEASE_NOTES: ${{ inputs.release-notes }}
         uses: ./.github/reusable-workflows-runtime/actions/release-resolve-release-content
+        with:
+          existing-draft-id: ${{ inputs.existing-draft-id }}
+          version: ${{ inputs.version }}
+          changelog-file: ${{ inputs.changelog-file }}
+          release-notes: ${{ inputs.release-notes }}
 
       - name: Inspect release state
         id: state
         env:
-          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
-          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
-          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.github/reusable-workflows-runtime/actions/release-inspect-release-state
+        with:
+          expected-draft-body: ${{ inputs.expected-draft-body }}
+          expected-branch: ${{ inputs.expected-branch }}
+          existing-draft-id: ${{ inputs.existing-draft-id }}
+          release-tag: ${{ inputs.release-tag }}
+          dry-run: ${{ inputs.dry-run }}
 
       - name: Validate existing release identity marker
         if: steps.state.outputs.release-exists != 'true' || steps.state.outputs.release-draft == 'true'
@@ -259,15 +261,16 @@ jobs:
         if: ${{ !inputs.dry-run }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release-tag }}
-          RELEASE_NAME: ${{ inputs.release-name }}
-          NOTES_FILE: ${{ steps.notes.outputs.file }}
-          EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
-          EXPECTED_BRANCH: ${{ inputs.expected-branch }}
-          EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
-          TARGET_REF: ${{ inputs.target-ref }}
-          DRAFT: ${{ inputs.draft }}
         uses: ./.github/reusable-workflows-runtime/actions/release-ensure-github-release
+        with:
+          release-tag: ${{ inputs.release-tag }}
+          release-name: ${{ inputs.release-name }}
+          notes-file: ${{ steps.notes.outputs.file }}
+          expected-draft-body: ${{ inputs.expected-draft-body }}
+          expected-branch: ${{ inputs.expected-branch }}
+          existing-draft-id: ${{ inputs.existing-draft-id }}
+          target-ref: ${{ inputs.target-ref }}
+          draft: ${{ inputs.draft }}
 
       - name: Update major compatibility tag
         if: ${{ !inputs.dry-run && inputs.update-major-tag && !inputs.draft && steps.release.outputs.status == 'published' }}

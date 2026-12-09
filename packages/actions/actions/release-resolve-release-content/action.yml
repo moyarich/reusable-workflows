@@ -13,9 +13,27 @@ outputs:
   source:
     description: source
     value: ${{ steps.operation.outputs.source }}
+inputs:
+  existing-draft-id:
+    description: existing draft id.
+    required: true
+  version:
+    description: version.
+    required: true
+  changelog-file:
+    description: changelog file.
+    required: true
+  release-notes:
+    description: release notes.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
+        VERSION: ${{ inputs.version }}
+        CHANGELOG_FILE: ${{ inputs.changelog-file }}
+        RELEASE_NOTES: ${{ inputs.release-notes }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

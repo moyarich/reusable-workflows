@@ -96,15 +96,15 @@ jobs:
 
       - name: Select affected packages
         id: select
-        env:
-          EVENT_NAME: ${{ inputs.event-name }}
-          INPUT_PACKAGE: ${{ inputs.package }}
-          CHANGED_PACKAGES_ONLY: ${{ inputs.changed-packages-only }}
-          AFTER_SHA: ${{ inputs.after-sha }}
-          PACKAGES_JSON: ${{ inputs.packages-json }}
-          IGNORED_PATHS_JSON: ${{ inputs.ignored-paths-json }}
-          VERSION_MODE: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || 'auto' }}
-          VERSION_BUMP: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-bump || '' }}
-          EXACT_VERSION: ${{ inputs.event-name == 'workflow_dispatch' && inputs.exact-version || '' }}
         uses: ./.github/release/actions/release-select-packages-select-affected-packages
+        with:
+          event-name: ${{ inputs.event-name }}
+          input-package: ${{ inputs.package }}
+          changed-packages-only: ${{ inputs.changed-packages-only }}
+          after-sha: ${{ inputs.after-sha }}
+          packages-json: ${{ inputs.packages-json }}
+          ignored-paths-json: ${{ inputs.ignored-paths-json }}
+          version-mode: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-mode || 'auto' }}
+          version-bump: ${{ inputs.event-name == 'workflow_dispatch' && inputs.version-bump || '' }}
+          exact-version: ${{ inputs.event-name == 'workflow_dispatch' && inputs.exact-version || '' }}
 

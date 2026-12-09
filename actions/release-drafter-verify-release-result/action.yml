@@ -10,9 +10,55 @@ outputs:
   url:
     description: url
     value: ${{ steps.operation.outputs.url }}
+inputs:
+  eligible:
+    description: eligible.
+    required: true
+  superseded:
+    description: superseded.
+    required: true
+  existing-id:
+    description: existing id.
+    required: true
+  existing-url:
+    description: existing url.
+    required: true
+  release-tag:
+    description: release tag.
+    required: true
+  release-id:
+    description: release id.
+    required: true
+  actual-tag:
+    description: actual tag.
+    required: true
+  actual-body:
+    description: actual body.
+    required: true
+  body-file:
+    description: body file.
+    required: true
+  release-url:
+    description: release url.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ELIGIBLE: ${{ inputs.eligible }}
+        SUPERSEDED: ${{ inputs.superseded }}
+        EXISTING_ID: ${{ inputs.existing-id }}
+        EXISTING_URL: ${{ inputs.existing-url }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        ACTUAL_TAG: ${{ inputs.actual-tag }}
+        ACTUAL_BODY: ${{ inputs.actual-body }}
+        BODY_FILE: ${{ inputs.body-file }}
+        RELEASE_URL: ${{ inputs.release-url }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

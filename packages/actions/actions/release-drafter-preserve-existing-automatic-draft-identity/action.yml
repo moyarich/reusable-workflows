@@ -10,9 +10,15 @@ outputs:
   version:
     description: version
     value: ${{ steps.operation.outputs.version }}
+inputs:
+  bump:
+    description: bump.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        BUMP: ${{ inputs.bump }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

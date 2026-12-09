@@ -19,9 +19,27 @@ outputs:
   seed-sha:
     description: seed-sha
     value: ${{ steps.operation.outputs.seed-sha }}
+inputs:
+  resolved-version:
+    description: resolved version.
+    required: true
+  target-key:
+    description: target key.
+    required: true
+  native-tag:
+    description: native tag.
+    required: true
+  native-name:
+    description: native name.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RESOLVED_VERSION: ${{ inputs.resolved-version }}
+        TARGET_KEY: ${{ inputs.target-key }}
+        NATIVE_TAG: ${{ inputs.native-tag }}
+        NATIVE_NAME: ${{ inputs.native-name }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

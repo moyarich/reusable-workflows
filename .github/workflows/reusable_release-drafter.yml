@@ -342,9 +342,9 @@ jobs:
       - name: Preserve existing automatic draft identity
         id: persistent
         if: steps.automatic-planner.outputs.enabled == 'true'
-        env:
-          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-preserve-existing-automatic-draft-identity
+        with:
+          bump: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
 
       - name: Select shared release planning
         id: planner
@@ -378,26 +378,27 @@ jobs:
         id: shared-plan
         if: steps.planner.outputs.enabled == 'true'
         env:
-          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
-          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
-          STATE: ${{ inputs.changesets-state }}
           NODE_AUTH_TOKEN: ${{ github.token }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-preview-shared-release-plan
+        with:
+          mode: ${{ steps.typed.outputs.version-mode || inputs.version-mode || 'auto' }}
+          bump: ${{ steps.typed.outputs.version-bump || inputs.version-bump || 'patch' }}
+          state: ${{ inputs.changesets-state }}
 
       - name: Resolve requested release version
         id: resolve-version
-        env:
-          PLANNED_VERSION: ${{ steps.shared-plan.outputs.version }}
-          PERSISTENT_VERSION: ${{ steps.persistent.outputs.version }}
-          MODE: ${{ steps.typed.outputs.version-mode || inputs.version-mode }}
-          BUMP: ${{ steps.typed.outputs.version-bump || inputs.version-bump }}
-          EXACT: ${{ steps.typed.outputs.exact-version || inputs.exact-version }}
-          EXPLICIT: ${{ inputs.version }}
-          PREVIOUS_TAG: ${{ steps.history.outputs.previous-tag }}
-          PREFIX: ${{ inputs.tag-prefix }}
-          DIRECTORY: ${{ inputs.package-directory }}
-          INITIAL: ${{ inputs.initial-version }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-resolve-requested-release-version
+        with:
+          planned-version: ${{ steps.shared-plan.outputs.version }}
+          persistent-version: ${{ steps.persistent.outputs.version }}
+          mode: ${{ steps.typed.outputs.version-mode || inputs.version-mode }}
+          bump: ${{ steps.typed.outputs.version-bump || inputs.version-bump }}
+          exact: ${{ steps.typed.outputs.exact-version || inputs.exact-version }}
+          explicit: ${{ inputs.version }}
+          previous-tag: ${{ steps.history.outputs.previous-tag }}
+          prefix: ${{ inputs.tag-prefix }}
+          directory: ${{ inputs.package-directory }}
+          initial: ${{ inputs.initial-version }}
 
       - name: Generate Release Drafter config
         id: config
@@ -421,12 +422,12 @@ jobs:
       # Package identity alone must never select a draft from another version.
       - name: Match existing draft by exact tag
         id: match
-        env:
-          RESOLVED_VERSION: ${{ steps.native.outputs.resolved_version }}
-          TARGET_KEY: ${{ steps.history.outputs.target-key }}
-          NATIVE_TAG: ${{ steps.native.outputs.tag_name }}
-          NATIVE_NAME: ${{ steps.native.outputs.name }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-match-existing-draft-by-exact-tag
+        with:
+          resolved-version: ${{ steps.native.outputs.resolved_version }}
+          target-key: ${{ steps.history.outputs.target-key }}
+          native-tag: ${{ steps.native.outputs.tag_name }}
+          native-name: ${{ steps.native.outputs.name }}
 
       - name: Discover changes since preserved draft baseline
         id: drafter
@@ -588,20 +589,20 @@ jobs:
 
       - name: Check release eligibility and prepare native write
         id: prepare-write
-        env:
-          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
-          EXISTING_URL: ${{ steps.match.outputs.existing-url }}
-          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
-          RELEASE_NAME: ${{ steps.identity.outputs.name }}
-          RELEASE_VERSION: ${{ steps.identity.outputs.version }}
-          TARGET_KEY: ${{ steps.history.outputs.target-key }}
-          SEED_SHA: ${{ steps.reconcile-inputs.outputs.seed-sha }}
-          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
-          EXISTING_BODY_FILE: ${{ steps.match.outputs.existing-body-file }}
-          AUTO_DRAFT: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
-          PREVIOUS_TAG: ${{ steps.persistent.outputs.baseline-tag || steps.history.outputs.previous-tag }}
-          NATIVE_BODY: ${{ steps.native.outputs.body }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-check-release-eligibility-and-prepare-native-write
+        with:
+          existing-id: ${{ steps.match.outputs.existing-id }}
+          existing-url: ${{ steps.match.outputs.existing-url }}
+          release-tag: ${{ steps.identity.outputs.tag }}
+          release-name: ${{ steps.identity.outputs.name }}
+          release-version: ${{ steps.identity.outputs.version }}
+          target-key: ${{ steps.history.outputs.target-key }}
+          seed-sha: ${{ steps.reconcile-inputs.outputs.seed-sha }}
+          body-file: ${{ steps.reconcile.outputs.body-file }}
+          existing-body-file: ${{ steps.match.outputs.existing-body-file }}
+          auto-draft: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (inputs.version-mode == 'auto' || inputs.version-mode == '') && steps.typed.outputs.version-mode != 'bump' && steps.typed.outputs.version-mode != 'exact' && steps.typed.outputs.version-mode != 'package-json' && inputs.version == '' && inputs.release-tag == '' }}
+          previous-tag: ${{ steps.persistent.outputs.baseline-tag || steps.history.outputs.previous-tag }}
+          native-body: ${{ steps.native.outputs.body }}
 
       - name: Preview exact-tag native write
         id: write-preview
@@ -737,19 +738,19 @@ jobs:
 
       - name: Verify release result
         id: write
-        env:
-          ELIGIBLE: ${{ steps.prepare-write.outputs.eligible }}
-          SUPERSEDED: ${{ steps.validate-preview.outputs.superseded == 'true' || steps.revalidate.outputs.superseded == 'true' }}
-          EXISTING_ID: ${{ steps.match.outputs.existing-id }}
-          EXISTING_URL: ${{ steps.match.outputs.existing-url }}
-          RELEASE_TAG: ${{ steps.identity.outputs.tag }}
-          RELEASE_ID: ${{ steps.write-native.outputs.id }}
-          ACTUAL_TAG: ${{ steps.write-preview.outputs.tag_name }}
-          ACTUAL_BODY: ${{ steps.write-preview.outputs.body }}
-          BODY_FILE: ${{ steps.reconcile.outputs.body-file }}
-          RELEASE_URL: ${{ steps.write-native.outputs.html_url }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-verify-release-result
+        with:
+          eligible: ${{ steps.prepare-write.outputs.eligible }}
+          superseded: ${{ steps.validate-preview.outputs.superseded == 'true' || steps.revalidate.outputs.superseded == 'true' }}
+          existing-id: ${{ steps.match.outputs.existing-id }}
+          existing-url: ${{ steps.match.outputs.existing-url }}
+          release-tag: ${{ steps.identity.outputs.tag }}
+          release-id: ${{ steps.write-native.outputs.id }}
+          actual-tag: ${{ steps.write-preview.outputs.tag_name }}
+          actual-body: ${{ steps.write-preview.outputs.body }}
+          body-file: ${{ steps.reconcile.outputs.body-file }}
+          release-url: ${{ steps.write-native.outputs.html_url }}
+          dry-run: ${{ inputs.dry-run }}
 
       - name: Release details
         if: always()

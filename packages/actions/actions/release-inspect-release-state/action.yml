@@ -22,9 +22,31 @@ outputs:
   target-commit:
     description: target-commit
     value: ${{ steps.operation.outputs.target-commit }}
+inputs:
+  expected-draft-body:
+    description: expected draft body.
+    required: true
+  expected-branch:
+    description: expected branch.
+    required: true
+  existing-draft-id:
+    description: existing draft id.
+    required: true
+  release-tag:
+    description: release tag.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
+        EXPECTED_BRANCH: ${{ inputs.expected-branch }}
+        EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

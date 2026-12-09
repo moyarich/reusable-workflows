@@ -13,9 +13,43 @@ outputs:
   url:
     description: url
     value: ${{ steps.operation.outputs.url }}
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
+  release-name:
+    description: release name.
+    required: true
+  notes-file:
+    description: notes file.
+    required: true
+  expected-draft-body:
+    description: expected draft body.
+    required: true
+  expected-branch:
+    description: expected branch.
+    required: true
+  existing-draft-id:
+    description: existing draft id.
+    required: true
+  target-ref:
+    description: target ref.
+    required: true
+  draft:
+    description: draft.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_NAME: ${{ inputs.release-name }}
+        NOTES_FILE: ${{ inputs.notes-file }}
+        EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
+        EXPECTED_BRANCH: ${{ inputs.expected-branch }}
+        EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
+        TARGET_REF: ${{ inputs.target-ref }}
+        DRAFT: ${{ inputs.draft }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
