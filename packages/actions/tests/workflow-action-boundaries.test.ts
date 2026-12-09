@@ -34,7 +34,7 @@ describe("workflow action boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("requires package initialization before actions that resolve installed exports", () => {
+  it("requires package initialization before actions that invoke installed commands", () => {
     const dependent = new Set<string>();
     for (const entry of readdirSync(source, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name === "setup-workspace-tools")
@@ -44,7 +44,7 @@ describe("workflow action boundaries", () => {
         if (name !== "action.yml" && !name.endsWith(".sh")) continue;
         const content = readFileSync(new URL(name, directory), "utf8");
         if (
-          /WORKSPACE_TOOLS_RESOLVE|WORKSPACE_TOOLS_BIN|\bworkspace-tools (?:[a-z][a-z-]*)\b/.test(
+          /WORKSPACE_TOOLS_BIN|\bworkspace-tools (?:[a-z][a-z-]*)\b/.test(
             content,
           )
         )
@@ -69,6 +69,23 @@ describe("workflow action boundaries", () => {
           if (action === "setup-workspace-tools") initialized = true;
           if (dependent.has(action) && !initialized)
             violations.push(file + ": " + jobName + ": " + action);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("prohibits indirect Workspace Tools resolution in action runtimes", () => {
+    const violations: string[] = [];
+    for (const base of [source, distribution]) {
+      for (const entry of readdirSync(base, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const directory = new URL(entry.name + "/", base);
+        for (const name of readdirSync(directory)) {
+          if (!/\.(?:yml|yaml|sh|mjs|js|cjs)$/.test(name)) continue;
+          const content = readFileSync(new URL(name, directory), "utf8");
+          if (/WORKSPACE_TOOLS_RESOLVE|workspace-tools-consumer\/resolve\.mjs/.test(content))
+            violations.push(entry.name + "/" + name);
         }
       }
     }

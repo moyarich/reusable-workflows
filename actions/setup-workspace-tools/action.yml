@@ -150,11 +150,7 @@ runs:
         npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$spec"
         test -x "$prefix/node_modules/.bin/workspace-release"
         test -x "$prefix/node_modules/.bin/workspace-publish"
-        cat > "$prefix/resolve.mjs" <<'NODE'
-        import { fileURLToPath } from "node:url";
-        console.log(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + process.argv[2])));
-        NODE
-        echo "WORKSPACE_TOOLS_RESOLVE=$prefix/resolve.mjs" >> "$GITHUB_ENV"
+        test -x "$prefix/node_modules/.bin/workspace-tools"
         echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
         echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
         echo "bin-dir=$prefix/node_modules/@moyarich/workspace-tools/dist/bin" >> "$GITHUB_OUTPUT"

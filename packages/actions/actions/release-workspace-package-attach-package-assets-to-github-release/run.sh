@@ -14,7 +14,7 @@ EXTRACT_DIR="$RUNNER_TEMP/npm-release-package"
 
 RELEASE="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID")"
 # Draft releases can have a GitHub-generated untagged-* tag_name.
-MATCH="$(jq -c '[.]' <<< "$RELEASE" | node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/find-canonical-release)" "$RELEASE_TAG")"
+MATCH="$(jq -c '[.]' <<< "$RELEASE" | workspace-tools find-canonical-release "$RELEASE_TAG")"
 if [ -z "$MATCH" ] || [ "$(jq -r '.id' <<< "$MATCH")" != "$RELEASE_ID" ]; then
   echo "::error::Canonical release identity changed before asset upload."
   exit 1
