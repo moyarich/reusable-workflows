@@ -13,6 +13,7 @@ export function inspectRecoveryRegistryState(
   identity: { name: string; version: string },
   githubToken?: string,
   query: typeof queryNpmField = queryNpmField,
+  verifyPackageAbsence: (name: string) => boolean = () => false,
 ): RecoveryRegistryState {
   if (
     !/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(identity.name) ||
@@ -40,7 +41,7 @@ export function inspectRecoveryRegistryState(
             (version) => typeof version !== "string" || !semver.valid(version),
           )
         )
-          return "unknown";
+          return inventory === null && verifyPackageAbsence(identity.name) ? "missing" : "unknown";
         return versions.includes(identity.version) ? "unknown" : "missing";
       }
       return "missing";

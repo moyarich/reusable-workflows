@@ -1,3 +1,4 @@
+import { verifyGitHubPackageAbsence } from "./github-package-absence.js";
 import { Command } from "commander";
 import {
   inspectRecoveryRegistryState,
@@ -13,6 +14,8 @@ export function createRecoveryRegistryStateCommand(): Command {
       const state = inspectRecoveryRegistryState(
         { name, version },
         process.env.GH_TOKEN,
+        undefined,
+        name => verifyGitHubPackageAbsence(process.cwd(), name, process.env.GH_PACKAGE_OWNER_TOKEN),
       );
       console.log(
         JSON.stringify({
