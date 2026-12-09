@@ -21,7 +21,7 @@ export function parseReleasePreparationState(
   value: unknown,
 ): ReleasePreparationState {
   const validation = validateSchema(schema, value, "release preparation state");
-  if (!validation.valid) throw new Error(validation.error);
+  if (validation.valid === false) throw new Error(validation.error);
   const state = value as ReleasePreparationState;
   for (const [name, version] of Object.entries(state.publishedVersions ?? {})) {
     if (
