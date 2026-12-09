@@ -22,9 +22,31 @@ outputs:
   release-tag:
     description: release-tag
     value: ${{ steps.operation.outputs.release-tag }}
+inputs:
+  directory:
+    description: directory.
+    required: true
+  version:
+    description: version.
+    required: true
+  requested-tag:
+    description: requested tag.
+    required: true
+  tag-prefix:
+    description: tag prefix.
+    required: true
+  variant:
+    description: variant.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+        VERSION: ${{ inputs.version }}
+        REQUESTED_TAG: ${{ inputs.requested-tag }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        VARIANT: ${{ inputs.variant }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

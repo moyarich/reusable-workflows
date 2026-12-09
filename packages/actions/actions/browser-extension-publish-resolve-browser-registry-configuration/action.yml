@@ -13,9 +13,19 @@ outputs:
   selected:
     description: selected
     value: ${{ steps.operation.outputs.selected }}
+inputs:
+  registries-file:
+    description: registries file.
+    required: true
+  selection:
+    description: selection.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        REGISTRIES_FILE: ${{ inputs.registries-file }}
+        SELECTION: ${{ inputs.selection }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

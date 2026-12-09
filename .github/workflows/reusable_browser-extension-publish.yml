@@ -123,10 +123,10 @@ jobs:
           persist-credentials: false
       - name: Resolve browser registry configuration
         id: registries
-        env:
-          REGISTRIES_FILE: ${{ inputs.registries-file }}
-          SELECTION: ${{ inputs.registry || 'all' }}
         uses: ./.github/browser-publisher/actions/browser-extension-publish-resolve-browser-registry-configuration
+        with:
+          registries-file: ${{ inputs.registries-file }}
+          selection: ${{ inputs.registry || 'all' }}
 
       - name: Validate extension workspace
         env:
@@ -144,21 +144,22 @@ jobs:
           persist-credentials: false
       - name: Resolve canonical browser release
         id: identity
-        env:
-          PACKAGE_DIR: ${{ inputs.package-directory || '.' }}
-          REQUESTED_TAG: ${{ inputs.release-tag }}
         uses: ./.github/artifact-runtime/actions/browser-extension-publish-resolve-canonical-browser-release
+        with:
+          package-dir: ${{ inputs.package-directory || '.' }}
+          requested-tag: ${{ inputs.release-tag }}
 
       - name: Download canonical browser archive
         id: archive
         env:
           GH_TOKEN: ${{ github.token }}
-          TYPE: browser
-          NAME: ${{ steps.identity.outputs.name }}
-          VERSION: ${{ steps.identity.outputs.version }}
-          TAG: ${{ steps.identity.outputs.tag }}
-          VARIANT: ${{ inputs.artifact-variant }}
         uses: ./.github/artifact-runtime/actions/browser-extension-publish-download-canonical-browser-archive
+        with:
+          type: browser
+          name: ${{ steps.identity.outputs.name }}
+          version: ${{ steps.identity.outputs.version }}
+          tag: ${{ steps.identity.outputs.tag }}
+          variant: ${{ inputs.artifact-variant }}
 
       - uses: actions/upload-artifact@v7
         with:

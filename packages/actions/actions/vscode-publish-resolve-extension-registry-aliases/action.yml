@@ -10,9 +10,19 @@ outputs:
   targets-json:
     description: targets-json
     value: ${{ steps.operation.outputs.targets-json }}
+inputs:
+  registries-file:
+    description: registries file.
+    required: true
+  registry-selection:
+    description: registry selection.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        REGISTRIES_FILE: ${{ inputs.registries-file }}
+        REGISTRY_SELECTION: ${{ inputs.registry-selection }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

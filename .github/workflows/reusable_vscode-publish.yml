@@ -225,21 +225,22 @@ jobs:
           persist-credentials: false
       - name: Resolve extension registry aliases
         id: registries
-        env:
-          REGISTRIES_FILE: ${{ inputs.registries-file }}
-          REGISTRY_SELECTION: ${{ inputs.registry || 'openvsx' }}
         uses: ./.github/artifact-runtime/actions/vscode-publish-resolve-extension-registry-aliases
+        with:
+          registries-file: ${{ inputs.registries-file }}
+          registry-selection: ${{ inputs.registry || 'openvsx' }}
 
       - name: Download canonical VSIX
         id: vsix
         env:
           GH_TOKEN: ${{ github.token }}
-          DIRECTORY: ${{ inputs.package-directory }}
-          VERSION: ${{ steps.identity.outputs.version }}
-          REQUESTED_TAG: ${{ inputs.release-tag }}
-          TAG_PREFIX: ${{ inputs.release-tag-prefix }}
-          VARIANT: ${{ inputs.artifact-variant }}
         uses: ./.github/artifact-runtime/actions/vscode-publish-download-canonical-vsix
+        with:
+          directory: ${{ inputs.package-directory }}
+          version: ${{ steps.identity.outputs.version }}
+          requested-tag: ${{ inputs.release-tag }}
+          tag-prefix: ${{ inputs.release-tag-prefix }}
+          variant: ${{ inputs.artifact-variant }}
 
       - name: Upload validated VSIX
         uses: actions/upload-artifact@v7

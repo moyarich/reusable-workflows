@@ -13,9 +13,31 @@ outputs:
   release-id:
     description: release-id
     value: ${{ steps.operation.outputs.release-id }}
+inputs:
+  type:
+    description: type.
+    required: true
+  name:
+    description: name.
+    required: true
+  version:
+    description: version.
+    required: true
+  tag:
+    description: tag.
+    required: true
+  variant:
+    description: variant.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        TYPE: ${{ inputs.type }}
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        TAG: ${{ inputs.tag }}
+        VARIANT: ${{ inputs.variant }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
