@@ -11,7 +11,12 @@ import { parse } from "yaml";
 const runtime = fileURLToPath(
   execFileSync(
     process.execPath,
-    ["--input-type=module", "-e", "console.log(import.meta.resolve(process.argv[1]))", "@moyarich/workspace-tools/release/release-drafter-config"],
+    [
+      "--input-type=module",
+      "-e",
+      "console.log(import.meta.resolve(process.argv[1]))",
+      "@moyarich/workspace-tools/release/release-drafter-config",
+    ],
     { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
   ).trim(),
 );
