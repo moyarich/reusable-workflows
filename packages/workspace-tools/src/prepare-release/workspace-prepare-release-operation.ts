@@ -1,3 +1,4 @@
+import { isStableReleaseVersionMode, isStableReleaseVersionBump, type ReleaseVersionMode, type ReleaseVersionBump } from "../release-identity/release-versions.js";
 import { resolve } from "node:path";
 import {
   loadReleasePreparationState,
@@ -28,15 +29,8 @@ import { execFileSync } from "node:child_process";
 
 export interface WorkspacePrepareReleaseOptions {
   package: string;
-  versionMode: "auto" | "bump" | "package-json" | "exact";
-  versionBump:
-    | "patch"
-    | "minor"
-    | "major"
-    | "prepatch"
-    | "preminor"
-    | "premajor"
-    | "prerelease";
+  versionMode: ReleaseVersionMode;
+  versionBump: ReleaseVersionBump;
   initialVersion: string;
   exactVersion: string;
   draftScope?: boolean;
@@ -56,8 +50,8 @@ export async function planWorkspacePrepareRelease(
 ) {
   // Exact versions, package-json mode and prereleases retain their established resolver.
   const supportsChangesets =
-    ["auto", "bump"].includes(values.versionMode) &&
-    ["patch", "minor", "major"].includes(values.versionBump);
+    isStableReleaseVersionMode(values.versionMode) &&
+    isStableReleaseVersionBump(values.versionBump);
   if (!supportsChangesets && values.changesetsState)
     throw new Error(
       "Release state cannot be applied to native-only version modes",
@@ -200,10 +194,8 @@ export async function planWorkspacePrepareRelease(
       };
     }
     if (
-      (values.versionMode !== "auto" && values.versionMode !== "bump") ||
-      (values.versionBump !== "patch" &&
-        values.versionBump !== "minor" &&
-        values.versionBump !== "major")
+      !isStableReleaseVersionMode(values.versionMode) ||
+      !isStableReleaseVersionBump(values.versionBump)
     )
       throw new Error("Changesets requires stable auto/bump modes");
     const allChangelogs =

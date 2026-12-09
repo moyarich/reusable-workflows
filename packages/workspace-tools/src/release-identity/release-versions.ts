@@ -10,19 +10,30 @@ export interface VersionedPackage {
   version: string;
   [key: string]: unknown;
 }
-/**
- * Version selection policy for automatic, explicit bump, manifest, or exact-version releases.
- */
+/** Canonical release version modes and supported semantic-version increments. */
+export const releaseVersionModes = ["auto", "bump", "package-json", "exact"] as const;
+export const stableReleaseVersionModes = ["auto", "bump"] as const;
+export const stableReleaseVersionBumps = ["major", "minor", "patch"] as const;
+export const releaseVersionBumps = [...stableReleaseVersionBumps, "premajor", "preminor", "prepatch", "prerelease"] as const;
+export type ReleaseVersionMode = (typeof releaseVersionModes)[number];
+export type ReleaseVersionBump = (typeof releaseVersionBumps)[number];
+export type StableReleaseVersionMode = (typeof stableReleaseVersionModes)[number];
+export type StableReleaseVersionBump = (typeof stableReleaseVersionBumps)[number];
+
+export const defaultReleaseVersionBump: ReleaseVersionBump = "patch";
+export const defaultInitialReleaseVersion = "0.1.0";
+
+export function isStableReleaseVersionMode(mode: ReleaseVersionMode): mode is StableReleaseVersionMode {
+  return stableReleaseVersionModes.some(value => value === mode);
+}
+export function isStableReleaseVersionBump(bump: ReleaseVersionBump): bump is StableReleaseVersionBump {
+  return stableReleaseVersionBumps.some(value => value === bump);
+}
+
+/** Version selection policy for automatic, explicit bump, manifest, or exact-version releases. */
 export interface ReleaseVersionOptions {
-  mode: "auto" | "bump" | "package-json" | "exact";
-  bump?:
-    | "major"
-    | "minor"
-    | "patch"
-    | "premajor"
-    | "preminor"
-    | "prepatch"
-    | "prerelease";
+  mode: ReleaseVersionMode;
+  bump?: ReleaseVersionBump;
   initialVersion?: string;
   exactVersion?: string;
 }
@@ -49,11 +60,11 @@ export function resolveReleaseVersions<T extends VersionedPackage>(
     throw new Error("No packages selected for release.");
   const {
     mode,
-    bump = "patch",
-    initialVersion = "0.1.0",
+    bump = defaultReleaseVersionBump,
+    initialVersion = defaultInitialReleaseVersion,
     exactVersion = "",
   } = options;
-  if (!["auto", "bump", "package-json", "exact"].includes(mode))
+  if (!releaseVersionModes.includes(mode))
     throw new Error(`Invalid version mode: ${mode}`);
   if (!semver.valid(initialVersion))
     throw new Error(`Invalid initial version: ${initialVersion}`);

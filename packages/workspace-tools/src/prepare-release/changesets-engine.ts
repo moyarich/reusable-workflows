@@ -1,3 +1,4 @@
+import { isStableReleaseVersionMode, isStableReleaseVersionBump, defaultReleaseVersionBump, defaultInitialReleaseVersion, type StableReleaseVersionMode, type StableReleaseVersionBump } from "../release-identity/release-versions.js";
 import {
   mkdtempSync,
   mkdirSync,
@@ -29,12 +30,12 @@ const config: Parameters<typeof assembleReleasePlan>[2] = {
     onlyUpdatePeerDependentsWhenOutOfRange: true,
   },
 };
-const bumpTypes = ["patch", "minor", "major"] as const;
+
 
 /** Stable Changesets planning inputs. */
 export interface ChangesetsPlanOptions {
-  mode: "auto" | "bump";
-  bump?: (typeof bumpTypes)[number];
+  mode: StableReleaseVersionMode;
+  bump?: StableReleaseVersionBump;
   initialVersion?: string;
   publishedVersions: PublishedVersions;
   approvedTargets?: Record<string, string>;
@@ -65,8 +66,8 @@ export async function planChangesetsRelease(
   options: ChangesetsPlanOptions,
 ): Promise<ChangesetsPlan> {
   if (
-    !["auto", "bump"].includes(options.mode) ||
-    !bumpTypes.includes(options.bump ?? "patch")
+    !isStableReleaseVersionMode(options.mode) ||
+    !isStableReleaseVersionBump(options.bump ?? defaultReleaseVersionBump)
   )
     throw new Error(
       "Changesets engine supports stable auto/bump modes only; use native for other modes",
@@ -82,7 +83,7 @@ export async function planChangesetsRelease(
       throw new Error("Unknown approved package: " + name);
     selectedNames.add(name);
   }
-  const initial = options.initialVersion ?? "0.1.0";
+  const initial = options.initialVersion ?? defaultInitialReleaseVersion;
   if (!semver.valid(initial) || semver.prerelease(initial))
     throw new Error("Invalid initial stable version");
   const originalsByFile = new Map<string, string>();

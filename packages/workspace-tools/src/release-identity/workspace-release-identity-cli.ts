@@ -1,3 +1,4 @@
+import { releaseVersionModes, releaseVersionBumps, defaultReleaseVersionBump, defaultInitialReleaseVersion } from "./release-versions.js";
 import { Command, Option } from "commander";
 import { resolveRecoveryIdentity } from "./recovery-identity.ts";
 import { resolveReleaseVersions } from "./release-versions.ts";
@@ -39,26 +40,18 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
     )
     .addOption(
       new Option("--mode <mode>", "Version resolution mode")
-        .choices(["auto", "bump", "package-json", "exact"])
+        .choices([...releaseVersionModes])
         .default("package-json"),
     )
     .addOption(
       new Option("--bump <kind>", "SemVer increment")
-        .choices([
-          "major",
-          "minor",
-          "patch",
-          "premajor",
-          "preminor",
-          "prepatch",
-          "prerelease",
-        ])
-        .default("patch"),
+        .choices([...releaseVersionBumps])
+        .default(defaultReleaseVersionBump),
     )
     .option(
       "--initial-version <version>",
       "Initial version for auto mode",
-      "0.1.0",
+      defaultInitialReleaseVersion,
     )
     .option("--exact-version <version>", "Version used for exact mode", "")
     .action((options) => {
