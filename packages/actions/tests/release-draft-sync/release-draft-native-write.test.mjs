@@ -20,8 +20,10 @@ const workflow = readFileSync(
   ),
   "utf8",
 );
-const script = workflow
-  .split("      - name: Check release eligibility and prepare native write")[1]
+const script = readFileSync(
+  new URL("../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh", import.meta.url),
+  "utf8",
+)
   ?.split("export RELEASES_FILE")[1]
   ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1];
 

@@ -12,15 +12,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const workflow = readFileSync(
-  new URL(
-    "../../../../.github/workflows/reusable_release-workspace-package.yml",
-    import.meta.url,
-  ),
+const script = readFileSync(
+  new URL("../../actions/release-workspace-package-select-existing-package-drafts/run.sh", import.meta.url),
   "utf8",
-);
-const script = workflow
-  .split("id: drafts")[1]
+)
   ?.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE/)?.[1];
 const packages = [
   { name: "@example/ui", directory: "packages/ui", version: "0.2.0" },

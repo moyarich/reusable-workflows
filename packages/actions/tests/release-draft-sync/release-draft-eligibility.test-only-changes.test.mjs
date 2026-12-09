@@ -11,10 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const workflow = readFileSync(
-  new URL(
-    "../../../../.github/workflows/reusable_release-drafter.yml",
-    import.meta.url,
-  ),
+  new URL("../../actions/release-drafter-check-release-eligibility-and-prepare-native-write/run.sh", import.meta.url),
   "utf8",
 );
 const script = workflow.match(

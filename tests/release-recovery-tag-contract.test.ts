@@ -28,13 +28,14 @@ describe("release recovery tag contract", () => {
         "utf8",
       );
       expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
-      expect(source).toContain("resolveRecoveryIdentity");
-      expect(source).toContain('"release-identity/recovery-identity"');
+      const action = readFileSync(new URL("../packages/actions/actions/" + (operation === "reset" ? "release-reset-resolve-package-identity" : "release-restore-resolve-historical-package-identity") + "/run.sh", import.meta.url), "utf8");
+      expect(action).toContain("resolveRecoveryIdentity");
+      expect(action).toContain('"release-identity/recovery-identity"');
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
       expect(source).toContain('node-version: "24"');
-      expect(source).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
-      expect(source).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
-      expect(source).toContain(".immutable // false");
+      expect(action).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
+      expect(action).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
+      expect(action).toContain(".immutable // false");
       expect(snapshot).toContain('TAG="$EXACT_TAG"');
       const bulk = readFileSync(
         new URL(
