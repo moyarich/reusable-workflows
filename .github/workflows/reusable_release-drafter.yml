@@ -401,9 +401,9 @@ jobs:
 
       - name: Generate Release Drafter config
         id: config
-        env:
-          ACTION_CONTEXT_1: ${{ steps.resolve-version.outputs.version || inputs.version }}
         uses: ./.github/reusable-workflows-runtime/actions/release-drafter-generate-release-drafter-config
+        with:
+          version: ${{ steps.resolve-version.outputs.version || inputs.version }}
 
       - name: Resolve version and discover release changes
         id: native

@@ -4,9 +4,15 @@ outputs:
   path:
     description: path
     value: ${{ steps.operation.outputs.path }}
+inputs:
+  version:
+    description: version.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_VERSION: ${{ inputs.version }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

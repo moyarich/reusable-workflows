@@ -4,7 +4,7 @@ ARTIFACT_DIRECTORY="$RUNNER_TEMP/npm-package-artifacts"
 
 ARTIFACT_SOURCE="canonical-tag"
 if [ -z "$RELEASE_COMMIT" ]; then
-  echo "::error::Cannot resolve the canonical Git tag commit for $ACTION_CONTEXT_1."
+  echo "::error::Cannot resolve the canonical Git tag commit for $ACTION_RELEASE_TAG."
   exit 1
 fi
 

@@ -25,9 +25,15 @@ outputs:
   version:
     description: version
     value: ${{ steps.operation.outputs.version }}
+inputs:
+  tag:
+    description: tag.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_TAG: ${{ inputs.tag }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

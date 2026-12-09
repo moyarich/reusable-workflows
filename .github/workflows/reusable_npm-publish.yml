@@ -280,7 +280,6 @@ jobs:
       - name: Resolve publish plan
         id: plan
         env:
-          ACTION_CONTEXT_1: ${{ inputs.tag }}
           PACKAGE_SELECTOR: ${{ inputs.package-directory }}
           CUSTOM_REGISTRY_URL: ${{ env.EFFECTIVE_REGISTRY_URL }}
           BASE_CUSTOM_TOKEN: ${{ secrets.custom-registry-token }}
@@ -290,6 +289,8 @@ jobs:
           EXACT_VERSION: ${{ inputs.exact-version }}
           NODE_AUTH_TOKEN: ${{ github.token }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-resolve-publish-plan
+        with:
+          tag: ${{ inputs.tag }}
 
       - name: Validate requested version
         if: ${{ inputs.version-mode == 'exact' }}
@@ -330,13 +331,14 @@ jobs:
       - name: Resolve canonical package artifact
         id: canonical-artifact
         env:
-          ACTION_CONTEXT_1: ${{ steps.plan.outputs.release-tag }}
           PACKAGE_NAME: ${{ steps.plan.outputs.name }}
           PACKAGE_SELECTOR: ${{ inputs.package-directory }}
           RELEASE_COMMIT: ${{ steps.plan.outputs.release-commit }}
           RELEASE_ID: ${{ steps.release-state.outputs.id }}
           PACKAGE_VERSION: ${{ steps.plan.outputs.version }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-resolve-canonical-package-artifact
+        with:
+          release-tag: ${{ steps.plan.outputs.release-tag }}
 
       - name: Upload packed npm artifact
         id: packed-artifact

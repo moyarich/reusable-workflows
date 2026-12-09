@@ -28,9 +28,19 @@ outputs:
   status:
     description: status
     value: ${{ steps.operation.outputs.status }}
+inputs:
+  dry-run:
+    description: dry run.
+    required: true
+  package:
+    description: package.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_DRY_RUN: ${{ inputs.dry-run }}
+        ACTION_PACKAGE: ${{ inputs.package }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

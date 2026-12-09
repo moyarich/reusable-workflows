@@ -1,7 +1,7 @@
 set -euo pipefail
 
 RELEASE_ARGS=(
-  "--package=$ACTION_CONTEXT_1"
+  "--package=$ACTION_PACKAGE"
   "--mode=$VERSION_MODE"
   "--json"
   "--dry-run"
@@ -68,7 +68,7 @@ CAN_RELEASE="$(jq -r '.canRelease' <<< "$RELEASE_JSON")"
   echo "| --- | --- |"
   printf '| Repository | `%s` |\n' "$GH_REPO"
   printf '| Package | `%s` |\n' "$PACKAGE_NAME"
-  printf '| Package selector | `%s` |\n' "$ACTION_CONTEXT_1"
+  printf '| Package selector | `%s` |\n' "$ACTION_PACKAGE"
   printf '| Current version | `%s` |\n' "$(jq -r '.currentVersion' <<< "$RELEASE_JSON")"
   printf '| Version selection | `%s` |\n' "$VERSION_MODE"
   printf '| Version request | `%s` |\n' "${VERSION_REQUEST:-package.json version}"
@@ -76,7 +76,7 @@ CAN_RELEASE="$(jq -r '.canRelease' <<< "$RELEASE_JSON")"
   printf '| Git tag | `%s` |\n' "$RELEASE_TAG"
   printf '| GitHub Release | `%s` |\n' "$RELEASE_NAME"
   echo "| Can release | **$CAN_RELEASE** |"
-  echo "| Dry run | **$ACTION_CONTEXT_2** |"
+  echo "| Dry run | **$ACTION_DRY_RUN** |"
   echo
 
   echo "## Execution plan"
@@ -191,7 +191,7 @@ CAN_RELEASE="$(jq -r '.canRelease' <<< "$RELEASE_JSON")"
   echo
 } >> "$GITHUB_STEP_SUMMARY"
 
-if [ "$ACTION_CONTEXT_2" = "false" ] && [ "$CAN_RELEASE" != "true" ]; then
+if [ "$ACTION_DRY_RUN" = "false" ] && [ "$CAN_RELEASE" != "true" ]; then
   echo "::error::Resolved target is not releasable: $(jq -r '.reason // "unknown reason"' <<< "$RELEASE_JSON")"
   exit 1
 fi

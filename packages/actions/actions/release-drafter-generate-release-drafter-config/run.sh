@@ -8,5 +8,5 @@ node "$RUNTIME/actions/release/release-drafter-config.mjs" \
 
 echo "path=$GENERATED" >> "$GITHUB_OUTPUT"
         env:
-INPUT_VERSION: $ACTION_CONTEXT_1
+INPUT_VERSION: $ACTION_VERSION
 GENERATED: .github/release-drafter-generated.yml

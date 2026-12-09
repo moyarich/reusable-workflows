@@ -1,7 +1,7 @@
 set -euo pipefail
 
 RELEASE_ARGS=(
-  "--package=$ACTION_CONTEXT_1"
+  "--package=$ACTION_PACKAGE"
   "--mode=$VERSION_MODE"
   "--json"
 )

@@ -52,8 +52,8 @@ PLAN_ARGS=(
 )
 
 if [ "$PLAN_REGISTRY" = custom ]; then PLAN_ARGS+=(--registry-url="$PLAN_URL"); fi
-if [ -n "$ACTION_CONTEXT_1" ]; then
-  PLAN_ARGS+=(--tag="$ACTION_CONTEXT_1")
+if [ -n "$ACTION_TAG" ]; then
+  PLAN_ARGS+=(--tag="$ACTION_TAG")
 fi
 
 PLAN_ROOT="$GITHUB_WORKSPACE"
@@ -143,7 +143,7 @@ echo "$PLAN" | jq -e '
 ' >/dev/null
 
 PACKAGE_VERSION="$(jq -r '.packages[0].version' <<< "$PLAN")"
-REQUESTED_DIST_TAG="$ACTION_CONTEXT_1"
+REQUESTED_DIST_TAG="$ACTION_TAG"
 SUGGESTED_DIST_TAG="$(jq -r '.suggestedTag // .packages[0].suggestedTag // "latest"' <<< "$PLAN")"
 RESOLVED_DIST_TAG="${REQUESTED_DIST_TAG:-$SUGGESTED_DIST_TAG}"
 
