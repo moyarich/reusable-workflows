@@ -34,6 +34,44 @@ describe("workflow action boundaries", () => {
     expect(violations).toEqual([]);
   });
 
+
+  it("requires package initialization before actions that resolve installed exports", () => {
+    const dependent = new Set<string>();
+    for (const entry of readdirSync(source, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name === "setup-workspace-tools")
+        continue;
+      const directory = new URL(entry.name + "/", source);
+      for (const name of readdirSync(directory)) {
+        if (name !== "action.yml" && !name.endsWith(".sh")) continue;
+        const content = readFileSync(new URL(name, directory), "utf8");
+        if (/WORKSPACE_TOOLS_RESOLVE|WORKSPACE_TOOLS_BIN/.test(content))
+          dependent.add(entry.name);
+      }
+    }
+
+    const violations: string[] = [];
+    for (const file of readdirSync(workflows)) {
+      if (!file.startsWith("reusable_") || !file.endsWith(".yml")) continue;
+      const workflow = parse(readFileSync(new URL(file, workflows), "utf8"));
+      for (const [jobName, job] of Object.entries(workflow.jobs ?? {}) as [
+        string,
+        { steps?: { uses?: string; name?: string }[] },
+      ][]) {
+        let initialized = false;
+        for (const step of job.steps ?? []) {
+          const action = step.uses?.match(
+            /(?:^|\/)actions\/([^/@]+)(?:@[^ ]+)?$/,
+          )?.[1];
+          if (!action) continue;
+          if (action === "setup-workspace-tools") initialized = true;
+          if (dependent.has(action) && !initialized)
+            violations.push(file + ": " + jobName + ": " + action);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
   it("keeps authored action shell scripts syntactically valid", () => {
     for (const entry of readdirSync(source, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
