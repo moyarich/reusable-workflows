@@ -20,15 +20,19 @@ const bulk = readFileSync(
   ),
   "utf8",
 );
+const action = (name: string) =>
+  readFileSync(new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url), "utf8");
+const plan = action("resolve-publish-plan");
+const aggregate = action("collect-results-and-fail-closed");
 const step =
   workflow
     .split("      - name: Publish one configured registry\n")[1]
-    ?.split("      - name: Record registry result\n")[0] ?? "";
+    ?.split("      - name: Record registry result\n")[0] + action("publish-one-configured-registry");
 
 describe("npm registry publishing is safe to retry", () => {
   it("names artifacts by canonical package identity, not only by shared version", () => {
-    expect(workflow).toContain('ARTIFACT_KEY="$(printf');
-    expect(workflow).toContain('"$PACKAGE_NAME@$PACKAGE_VERSION" | sha256sum');
+    expect(plan).toContain('ARTIFACT_KEY="$(printf');
+    expect(plan).toContain('"$PACKAGE_NAME@$PACKAGE_VERSION" | sha256sum');
     expect(workflow).toContain(
       "artifact-key: ${{ steps.plan.outputs.artifact-key }}",
     );
@@ -76,9 +80,9 @@ describe("npm registry publishing is safe to retry", () => {
   });
 
   it("treats skipped existing versions as completed without hiding genuine registry failures", () => {
-    expect(workflow).toContain("aggregateRegistryResults(");
-    expect(workflow).toContain("One or more registry jobs failed");
-    expect(workflow).toContain(
+    expect(aggregate).toContain("aggregateRegistryResults(");
+    expect(aggregate).toContain("One or more registry jobs failed");
+    expect(aggregate).toContain(
       "Required registry publication did not complete",
     );
   });
@@ -119,8 +123,8 @@ describe("npm registry publishing is safe to retry", () => {
   });
 
   it("does not finalize GitHub Releases while npmjs.org publication is only staged", () => {
-    expect(workflow).toContain("aggregateRegistryResults(");
-    expect(workflow).toContain('echo "fully-published=$(jq');
+    expect(aggregate).toContain("aggregateRegistryResults(");
+    expect(aggregate).toContain('echo "fully-published=$(jq');
     expect(workflow).toContain("needs.mark-staged-release.result == 'success'");
   });
 
@@ -134,9 +138,9 @@ describe("npm registry publishing is safe to retry", () => {
 
 describe("npm registry result identity", () => {
   it("requires one valid publication result per selected registry", () => {
-    expect(workflow).toContain("release-publication/registry-results");
+    expect(aggregate).toContain("release-publication/registry-results");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
-    expect(workflow).toContain(
+    expect(aggregate).toContain(
       "aggregateRegistryResults(JSON.parse(process.env.EXPECTED), results)",
     );
   });

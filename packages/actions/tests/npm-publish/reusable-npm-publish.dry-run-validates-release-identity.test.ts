@@ -12,6 +12,9 @@ const workflow = readFileSync(
   "utf8",
 );
 
+const action = (name: string) =>
+  readFileSync(new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url), "utf8");
+
 const step = (name: string, nextName: string) =>
   workflow
     .split(`      - name: ${name}\n`)[1]
@@ -19,10 +22,7 @@ const step = (name: string, nextName: string) =>
 
 describe("npm publish dry-run release identity validation", () => {
   it("fails when the canonical GitHub Release is missing or mismatched in every mode", () => {
-    const validation = step(
-      "Verify matching GitHub Release",
-      "Validate release identity marker",
-    );
+    const validation = action("verify-matching-github-release");
     expect(validation).toContain('if [ "$VALID" != "true" ]; then');
     expect(validation).toContain('echo "::error::$REASON"');
     expect(validation).toContain("exit 1");
@@ -40,7 +40,7 @@ describe("npm publish dry-run release identity validation", () => {
   });
 
   it("uses version-matched manifest-name identity for both publication paths", () => {
-    const plan = step("Resolve publish plan", "Validate requested version");
+    const plan = action("resolve-publish-plan");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
     expect(plan).toContain('version, "package-name"');
     expect(plan).toContain(
@@ -53,7 +53,7 @@ describe("npm publish dry-run release identity validation", () => {
   });
 
   it("rejects missing requested release tags even in dry-run mode", () => {
-    const plan = step("Resolve publish plan", "Validate requested version");
+    const plan = action("resolve-publish-plan");
     expect(plan).toContain('if [ -z "$RELEASE_COMMIT" ]; then');
     expect(plan).toContain(
       'echo "::error::Requested release tag does not exist: $REQUESTED_RELEASE_TAG"',
@@ -62,10 +62,7 @@ describe("npm publish dry-run release identity validation", () => {
   });
 
   it("only packs from the canonical release tag and never substitutes the current commit", () => {
-    const artifact = step(
-      "Resolve canonical package artifact",
-      "Upload packed npm artifact",
-    );
+    const artifact = action("resolve-canonical-package-artifact");
     expect(artifact).toContain('if [ -z "$RELEASE_COMMIT" ]; then');
     expect(artifact).toContain("exit 1");
     expect(artifact).not.toContain('RELEASE_COMMIT="$GITHUB_SHA"');

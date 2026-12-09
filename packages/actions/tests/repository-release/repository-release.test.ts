@@ -9,6 +9,8 @@ const read = (name: string) =>
       "utf8",
     ),
   );
+const action = (name: string) =>
+  readFileSync(new URL("../../actions/release-" + name + "/run.sh", import.meta.url), "utf8");
 const shared = read("reusable_release.yml");
 const repository = read("rw_release-repository.yml");
 const preparation = read("rw_release-prepare-pr.yml");
@@ -84,16 +86,16 @@ describe("repository release workflow contract", () => {
         "${{ inputs.expected-draft-body }}",
       );
       if (name === "Inspect release state") {
-        expect(guard.run).toContain("publication-guards.mjs draft");
-        expect(guard.run).toContain("publication-guards.mjs branch");
+        expect(action("inspect-release-state")).toContain("publication-guards.mjs draft");
+        expect(action("inspect-release-state")).toContain("publication-guards.mjs branch");
       } else {
-        expect(guard.run).toContain("release-record.mjs");
+        expect(action("ensure-github-release")).toContain("release-record.mjs");
       }
     }
   });
 
   it("uses the version-matched shared input guard before resolving release content", () => {
-    expect(step("Validate release identity").run).toContain(
+    expect(action("validate-release-identity")).toContain(
       "publication-guards.mjs inputs",
     );
     expect(
