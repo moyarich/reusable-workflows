@@ -71,12 +71,12 @@ jobs:
         shell: bash
         env:
           SOURCE: ${{ steps.setup.outputs.source }}
-          BIN_DIR: ${{ steps.setup.outputs.bin-dir }}
         run: |
           set -euo pipefail
           test "$SOURCE" = registry:npm:latest
-          test -f "$BIN_DIR/workspace-release.mjs"
-          test -f "$BIN_DIR/workspace-publish.mjs"
+          workspace-release --help
+          workspace-publish --help
+          workspace-tools --help
       - name: Write remote verification summary
         if: always()
         env:

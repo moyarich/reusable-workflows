@@ -42,7 +42,6 @@ Use the same revision for both actions. For reproducible builds, pin the actions
 
 | Output        | Description                               |
 | ------------- | ----------------------------------------- |
-| `bin-dir`     | Installed package's CLI bundle directory. |
 | `package-dir` | Installed package directory.              |
 | `source`      | Resolved installation source.             |
 

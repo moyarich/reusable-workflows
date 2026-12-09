@@ -12,9 +12,6 @@ inputs:
     default: npm run build --workspace @moyarich/workspace-tools
 
 outputs:
-  bin-dir:
-    description: Directory containing workspace-tools executables.
-    value: ${{ steps.package.outputs.bin-dir }}
   package-dir:
     description: Installed package directory.
     value: ${{ steps.package.outputs.directory }}
@@ -150,8 +147,7 @@ runs:
         npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$spec"
         test -x "$prefix/node_modules/.bin/workspace-release"
         test -x "$prefix/node_modules/.bin/workspace-publish"
-        test -x "$prefix/node_modules/.bin/workspace-tools"
+        test -x "$prefix/node_modules/.bin/workspace-tools" || { echo "::error::Installed Workspace Tools package ($spec) does not provide the required workspace-tools executable"; exit 1; }
         echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
         echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
-        echo "bin-dir=$prefix/node_modules/@moyarich/workspace-tools/dist/bin" >> "$GITHUB_OUTPUT"
         echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"

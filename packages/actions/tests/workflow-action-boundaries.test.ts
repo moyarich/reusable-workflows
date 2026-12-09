@@ -50,7 +50,7 @@ describe("workflow action boundaries", () => {
                 .join("\n")
             : content;
         if (
-          /WORKSPACE_TOOLS_BIN|\bworkspace-tools (?:[a-z][a-z-]*)\b/.test(
+          /\b(?:workspace-tools|workspace-release|workspace-publish|workspace-prepare-release|workspace-release-identity|workspace-approved-release|workspace-package-lock|workspace-dependency-check|workspace-check-jsdoc|discover-packages|issue-dependency-tree|sim-version-resolver)\b/.test(
             executable,
           )
         )
@@ -91,7 +91,7 @@ describe("workflow action boundaries", () => {
           if (!/\.(?:yml|yaml|sh|mjs|js|cjs)$/.test(name)) continue;
           const content = readFileSync(new URL(name, directory), "utf8");
           if (
-            /WORKSPACE_TOOLS_RESOLVE|workspace-tools-consumer\/resolve\.mjs/.test(
+            /WORKSPACE_TOOLS_RESOLVE|workspace-tools-consumer\/resolve\.mjs|WORKSPACE_TOOLS_BIN|WORKSPACE_RELEASE_IDENTITY|outputs\.bin-dir|node\s+[^\n]*(?:workspace-(?:release|publish|prepare-release|release-identity|tools)|discover-packages|issue-dependency-tree)\.mjs/.test(
               content,
             )
           )
