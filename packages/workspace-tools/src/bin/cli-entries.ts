@@ -1,6 +1,10 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createPackageReviewSelectionCommand } from "../prepare-release/package-review-selection-cli.js";
+import { createPackageReviewBodyCommand } from "../prepare-release/package-review-body-cli.js";
+import { createRepositoryPreparationPrCommand } from "../prepare-release/repository-preparation-pr-cli.js";
+import { createPreparationPrOperationsCommand } from "../prepare-release/preparation-pr-operations-cli.js";
 import { createRepositoryReleasePlanCommand } from "../prepare-release/repository-release-plan-cli.js";
 import { createPersistentDraftCommand } from "../release-identity/persistent-draft-cli.js";
 import { createPreparationSummaryCommand } from "../prepare-release/preparation-summary-cli.js";
@@ -50,6 +54,10 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createPackageReviewSelectionCommand());
+  program.addCommand(createPackageReviewBodyCommand());
+  program.addCommand(createRepositoryPreparationPrCommand());
+  program.addCommand(createPreparationPrOperationsCommand());
   program.addCommand(createRepositoryReleasePlanCommand());
   program.addCommand(createPersistentDraftCommand());
   program.addCommand(createPreparationSummaryCommand());

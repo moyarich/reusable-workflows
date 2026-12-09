@@ -1,1 +1,1 @@
-node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/repository-preparation-pr-cli")"
+workspace-tools repository-preparation-pr

@@ -74,12 +74,8 @@ function fixture(
       execFileSync(
         process.execPath,
         [
-          fileURLToPath(
-            new URL(
-              "../../src/prepare-release/" + script + ".ts",
-              import.meta.url,
-            ),
-          ),
+          fileURLToPath(new URL("../../dist/bin/workspace-tools.mjs", import.meta.url)),
+          script,
         ],
         { cwd: root, env: { ...env, ...overrides }, stdio: "pipe" },
       );
@@ -93,7 +89,7 @@ function fixture(
 describe("package preparation review reporting", () => {
   it("selects only unpublished versions and preserves approval metadata", () => {
     fixture((_root, run, read) => {
-      run("package-review-selection-cli");
+      run("package-review-selection");
       expect(JSON.parse(read("review-selection.json"))).toEqual([
         {
           name: "@scope/new",
@@ -102,7 +98,7 @@ describe("package preparation review reporting", () => {
           version: "1.1.0",
         },
       ]);
-      run("package-review-body-cli");
+      run("package-review-body");
       const body = read("pr-body.md");
       const match =
         /<!-- release-preparation:start -->\n```json\n([\s\S]*?)\n```\n<!-- release-preparation:end -->/.exec(
@@ -125,7 +121,7 @@ describe("package preparation review reporting", () => {
         join(root, "release-preparation", "report.json"),
         JSON.stringify({ packages: [] }),
       );
-      expect(() => run("package-review-selection-cli")).toThrow();
+      expect(() => run("package-review-selection")).toThrow();
     });
   });
   it("summarizes actual changes and converts structured notes without listing the tooling checkout", () => {
@@ -149,7 +145,7 @@ describe("package preparation review reporting", () => {
           changelogs: [{ name: "@scope/new", markdown: "Reviewed notes" }],
         }),
       );
-      run("preparation-summary-cli");
+      run("preparation-summary");
       const summary = read("summary.md");
       expect(summary).toContain("| Package manifests | 1 |");
       expect(summary).toContain("| Changelogs | 1 |");
