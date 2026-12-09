@@ -395,7 +395,9 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
 /** Create the staged-release finalization command. */
 export function createFinalizeStagedReleasesCommand(): Command {
   return new Command("finalize-staged-releases")
-    .description("Finalize verified staged releases or record pending publication")
+    .description(
+      "Finalize verified staged releases or record pending publication",
+    )
     .addArgument(new Argument("<operation>").choices(["finalize", "mark"]))
     .action(runStagedRelease);
 }
