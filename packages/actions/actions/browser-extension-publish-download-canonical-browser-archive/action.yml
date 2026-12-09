@@ -1,0 +1,21 @@
+name: download canonical browser archive
+description: download canonical browser archive using Workspace Tools.
+outputs:
+  glob:
+    description: glob
+    value: ${{ steps.operation.outputs.glob }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  release-draft:
+    description: release-draft
+    value: ${{ steps.operation.outputs.release-draft }}
+  release-id:
+    description: release-id
+    value: ${{ steps.operation.outputs.release-id }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

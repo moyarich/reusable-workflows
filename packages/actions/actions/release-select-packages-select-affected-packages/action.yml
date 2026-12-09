@@ -1,0 +1,27 @@
+name: select affected packages
+description: select affected packages using Workspace Tools.
+outputs:
+  count:
+    description: count
+    value: ${{ steps.operation.outputs.count }}
+  exact-version:
+    description: exact-version
+    value: ${{ steps.operation.outputs.exact-version }}
+  has-packages:
+    description: has-packages
+    value: ${{ steps.operation.outputs.has-packages }}
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+  version-bump:
+    description: version-bump
+    value: ${{ steps.operation.outputs.version-bump }}
+  version-mode:
+    description: version-mode
+    value: ${{ steps.operation.outputs.version-mode }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

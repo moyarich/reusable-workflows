@@ -1,0 +1,8 @@
+name: publish chrome web store
+description: publish chrome web store using Workspace Tools.
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

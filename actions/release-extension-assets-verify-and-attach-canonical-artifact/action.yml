@@ -1,0 +1,15 @@
+name: verify and attach canonical artifact
+description: verify and attach canonical artifact using Workspace Tools.
+outputs:
+  digest:
+    description: digest
+    value: ${{ steps.operation.outputs.digest }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

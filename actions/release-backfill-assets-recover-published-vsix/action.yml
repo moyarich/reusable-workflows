@@ -1,0 +1,8 @@
+name: recover published vsix
+description: recover published vsix using Workspace Tools.
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

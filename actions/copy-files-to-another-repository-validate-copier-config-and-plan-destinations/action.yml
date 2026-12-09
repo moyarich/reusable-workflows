@@ -1,0 +1,15 @@
+name: validate copier config and plan destinations
+description: validate copier config and plan destinations using Workspace Tools.
+outputs:
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+  source_repository:
+    description: source_repository
+    value: ${{ steps.operation.outputs.source_repository }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -1,0 +1,21 @@
+name: ensure github release
+description: ensure github release using Workspace Tools.
+outputs:
+  action:
+    description: action
+    value: ${{ steps.operation.outputs.action }}
+  id:
+    description: id
+    value: ${{ steps.operation.outputs.id }}
+  status:
+    description: status
+    value: ${{ steps.operation.outputs.status }}
+  url:
+    description: url
+    value: ${{ steps.operation.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

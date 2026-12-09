@@ -82,46 +82,13 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/artifact-runtime
           sparse-checkout: |
-            actions/release
+            actions
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Resolve and reuse canonical artifact
         id: existing
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$TYPE" in vscode|browser) ;; *) echo "::error::Unsupported extension artifact type"; exit 1;; esac
-          case "$DIRECTORY" in /*|..|../*|*/../*|*/..) exit 1;; esac
-          manifest="$DIRECTORY/package.json"
-          version="$(jq -er .version "$manifest")"
-          if [ "$TYPE" = vscode ]; then
-            name="$(jq -er '.publisher + "." + .name' "$manifest")"
-          else
-            name="$(jq -er .name "$manifest")"
-          fi
-          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release/release-artifact.mjs"
-          filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release/find-canonical-release.mjs "$TAG")"
-          id="$(jq -er .id <<< "$release")"
-          mkdir -p "$RUNNER_TEMP/canonical-extension"
-          file="$RUNNER_TEMP/canonical-extension/$filename"
-          asset="$(jq -c --arg name "$filename" '[.assets[]|select(.name==$name)]|if length>1 then error("duplicate asset") else .[0]//empty end' <<< "$release")"
-          if [ -n "$asset" ]; then
-            digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
-            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
-            node "$contract" verify "$TYPE" "$name" "$version" "$VARIANT" "$file" "$digest"
-            echo "reuse=true" >> "$GITHUB_OUTPUT"
-          else
-            jq -e '.draft == true and (.immutable != true) and ((.body // "") | contains("<!-- release-publication:v1 ") | not)' <<< "$release" >/dev/null
-            echo "reuse=false" >> "$GITHUB_OUTPUT"
-          fi
-          {
-            echo "name=$name"
-            echo "version=$version"
-            echo "filename=$filename"
-            echo "file=$file"
-            echo "id=$id"
-          } >> "$GITHUB_OUTPUT"
+        uses: ./.github/artifact-runtime/actions/release-extension-assets-resolve-and-reuse-canonical-artifact
+
       - name: Install extension dependencies
         if: steps.existing.outputs.reuse == 'false'
         env:
@@ -161,17 +128,8 @@ jobs:
           FILE: ${{ steps.existing.outputs.file }}
           REUSE: ${{ steps.existing.outputs.reuse }}
           ID: ${{ steps.existing.outputs.id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          digest="$(node .github/artifact-runtime/actions/release/release-artifact.mjs verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$FILE")"
-          if [ "$DRY_RUN" != true ] && [ "$REUSE" != true ]; then
-            release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$ID")"
-            jq -e --arg tag "$TAG" '.tag_name==$tag and .draft==true and (.immutable!=true) and ((.body // "")|contains("<!-- release-publication:v1 ")|not)' <<< "$release" >/dev/null
-            gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY"
-          fi
-          echo "name=$(basename "$FILE")" >> "$GITHUB_OUTPUT"
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+        uses: ./.github/artifact-runtime/actions/release-extension-assets-verify-and-attach-canonical-artifact
+
       - uses: actions/upload-artifact@v7
         with:
           name: canonical-extension-${{ steps.existing.outputs.filename }}

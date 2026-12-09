@@ -1,0 +1,12 @@
+name: verify and attach original asset without replacement
+description: verify and attach original asset without replacement using Workspace Tools.
+outputs:
+  status:
+    description: status
+    value: ${{ steps.operation.outputs.status }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

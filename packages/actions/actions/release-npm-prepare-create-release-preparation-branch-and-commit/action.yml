@@ -1,0 +1,18 @@
+name: create release preparation branch and commit
+description: create release preparation branch and commit using Workspace Tools.
+outputs:
+  branch:
+    description: branch
+    value: ${{ steps.operation.outputs.branch }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

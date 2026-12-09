@@ -1,0 +1,21 @@
+name: resolve release content
+description: resolve release content using Workspace Tools.
+outputs:
+  changelog-section-file:
+    description: changelog-section-file
+    value: ${{ steps.operation.outputs.changelog-section-file }}
+  file:
+    description: file
+    value: ${{ steps.operation.outputs.file }}
+  release-content-file:
+    description: release-content-file
+    value: ${{ steps.operation.outputs.release-content-file }}
+  source:
+    description: source
+    value: ${{ steps.operation.outputs.source }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

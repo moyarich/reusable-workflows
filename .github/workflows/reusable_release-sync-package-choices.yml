@@ -119,13 +119,12 @@ jobs:
 
       - name: Sync selected workflow choices
         id: choices
-        shell: bash
         env:
           RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
           PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
           WORKFLOW_FILE: ${{ inputs.workflow-file }}
           WORKFLOW_FILES: ${{ inputs.workflow-files }}
-        run: node .workflow-cli/actions/cli/index.mjs sync-release-choices
+        uses: ./.workflow-cli/actions/release-sync-package-choices-sync-selected-workflow-choices
 
       - name: Format updated workflow selectors
         if: steps.choices.outcome == 'success'
@@ -192,7 +191,6 @@ jobs:
 
       - name: Package synchronization summary
         if: ${{ always() }}
-        shell: bash
         env:
           RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
           PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
@@ -204,4 +202,5 @@ jobs:
           COMMIT_STATUS: ${{ steps.commit.outcome }}
           SYNC_RESULT: ${{ steps.commit.outputs.result }}
           COMMIT_SHA: ${{ steps.commit.outputs.sha }}
-        run: node .workflow-cli/actions/cli/index.mjs sync-release-summary
+        uses: ./.workflow-cli/actions/release-sync-package-choices-package-synchronization-summary
+

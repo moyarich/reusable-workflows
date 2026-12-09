@@ -1,0 +1,21 @@
+name: resolve canonical browser release
+description: resolve canonical browser release using Workspace Tools.
+outputs:
+  commit:
+    description: commit
+    value: ${{ steps.operation.outputs.commit }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

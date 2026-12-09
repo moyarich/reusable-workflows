@@ -199,7 +199,7 @@ jobs:
           CREATE_TAG: ${{ inputs.create-tag }}
           DRAFT: ${{ inputs.draft }}
           UPDATE_MAJOR_TAG: ${{ inputs.update-major-tag }}
-        run: node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs inputs
+        uses: ./.github/reusable-workflows-runtime/actions/release-validate-release-identity
 
       - name: Resolve release content
         id: notes
@@ -209,21 +209,8 @@ jobs:
           VERSION: ${{ inputs.version }}
           CHANGELOG_FILE: ${{ inputs.changelog-file }}
           RELEASE_NOTES: ${{ inputs.release-notes }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cli=.github/reusable-workflows-runtime/actions/release/publication-content.mjs
-          if [[ ! -f "$CHANGELOG_FILE" ]]; then
-            echo "::warning title=Missing changelog::No changelog file found. Add the package or repository changelog and review release notes."
-          fi
-          if [[ -n "$EXISTING_DRAFT_ID" ]]; then
-            gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" | node "$cli"
-          else
-            node "$cli"
-          fi
-          if [[ -f "$CHANGELOG_FILE" ]] && ! tail -n +2 "$RUNNER_TEMP/changelog-section.md" | grep -q '[^[:space:]]'; then
-            echo "::warning title=Missing versioned changelog data::Add release notes for the selected version to the changelog and review the release content."
-          fi
+        uses: ./.github/reusable-workflows-runtime/actions/release-resolve-release-content
+
       - name: Inspect release state
         id: state
         env:
@@ -233,52 +220,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release-tag }}
           DRY_RUN: ${{ inputs.dry-run }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          TAG_COMMIT="$(git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG^{commit}" || true)"
-          TARGET_COMMIT="$(git rev-parse HEAD)"
-          if [[ -n "$EXPECTED_BRANCH" ]]; then
-            live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)"
-            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs branch "$TARGET_COMMIT" "$live"
-          fi
-
-          if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$TARGET_COMMIT" ]; then
-            if [ "$DRY_RUN" = "true" ]; then
-              echo "::warning::Dry-run: immutable tag $RELEASE_TAG points to $TAG_COMMIT, not $TARGET_COMMIT. No mutation attempted."
-              echo "tag-conflict=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "::error::Immutable tag $RELEASE_TAG already points to $TAG_COMMIT, not $TARGET_COMMIT."
-              exit 1
-            fi
-          fi
-
-          RELEASE="$(
-            gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-              node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
-          )"
-
-          if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<< "$RELEASE")" = "true" ]; }; then
-            jq -e --arg id "$EXISTING_DRAFT_ID" '.draft == true and (.id | tostring) == $id' <<< "$RELEASE" >/dev/null || { echo "::error::Selected draft changed or disappeared"; exit 1; }
-          fi
-
-          if [[ -n "$EXPECTED_DRAFT_BODY" ]]; then
-            node .github/reusable-workflows-runtime/actions/release/publication-guards.mjs draft <<< "$RELEASE"
-          fi
-
-          {
-            echo "tag-exists=$([ -n "$TAG_COMMIT" ] && echo true || echo false)"
-            echo "target-commit=$TARGET_COMMIT"
-            if [ -n "$RELEASE" ]; then
-              echo "release-exists=true"
-              echo "release-id=$(jq -r '.id' <<< "$RELEASE")"
-              echo "release-url=$(jq -r '.html_url' <<< "$RELEASE")"
-              echo "release-draft=$(jq -r '.draft' <<< "$RELEASE")"
-            else
-              echo "release-exists=false"
-            fi
-          } >> "$GITHUB_OUTPUT"
+        uses: ./.github/reusable-workflows-runtime/actions/release-inspect-release-state
 
       - name: Validate existing release identity marker
         if: steps.state.outputs.release-exists != 'true' || steps.state.outputs.release-draft == 'true'
@@ -325,7 +267,7 @@ jobs:
           EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
           TARGET_REF: ${{ inputs.target-ref }}
           DRAFT: ${{ inputs.draft }}
-        run: node .github/reusable-workflows-runtime/actions/release/release-record.mjs
+        uses: ./.github/reusable-workflows-runtime/actions/release-ensure-github-release
 
       - name: Update major compatibility tag
         if: ${{ !inputs.dry-run && inputs.update-major-tag && !inputs.draft && steps.release.outputs.status == 'published' }}

@@ -1,0 +1,30 @@
+name: inspect release state
+description: inspect release state using Workspace Tools.
+outputs:
+  release-draft:
+    description: release-draft
+    value: ${{ steps.operation.outputs.release-draft }}
+  release-exists:
+    description: release-exists
+    value: ${{ steps.operation.outputs.release-exists }}
+  release-id:
+    description: release-id
+    value: ${{ steps.operation.outputs.release-id }}
+  release-url:
+    description: release-url
+    value: ${{ steps.operation.outputs.release-url }}
+  tag-conflict:
+    description: tag-conflict
+    value: ${{ steps.operation.outputs.tag-conflict }}
+  tag-exists:
+    description: tag-exists
+    value: ${{ steps.operation.outputs.tag-exists }}
+  target-commit:
+    description: target-commit
+    value: ${{ steps.operation.outputs.target-commit }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

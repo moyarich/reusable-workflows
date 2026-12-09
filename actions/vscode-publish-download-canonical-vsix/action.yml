@@ -1,0 +1,30 @@
+name: download canonical vsix
+description: download canonical vsix using Workspace Tools.
+outputs:
+  glob:
+    description: glob
+    value: ${{ steps.operation.outputs.glob }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  qualified-name:
+    description: qualified-name
+    value: ${{ steps.operation.outputs.qualified-name }}
+  release-commit:
+    description: release-commit
+    value: ${{ steps.operation.outputs.release-commit }}
+  release-draft:
+    description: release-draft
+    value: ${{ steps.operation.outputs.release-draft }}
+  release-id:
+    description: release-id
+    value: ${{ steps.operation.outputs.release-id }}
+  release-tag:
+    description: release-tag
+    value: ${{ steps.operation.outputs.release-tag }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

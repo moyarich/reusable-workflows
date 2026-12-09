@@ -1,0 +1,21 @@
+name: resolve browser registry configuration
+description: resolve browser registry configuration using Workspace Tools.
+outputs:
+  chrome:
+    description: chrome
+    value: ${{ steps.operation.outputs.chrome }}
+  firefox:
+    description: firefox
+    value: ${{ steps.operation.outputs.firefox }}
+  required-json:
+    description: required-json
+    value: ${{ steps.operation.outputs.required-json }}
+  selected:
+    description: selected
+    value: ${{ steps.operation.outputs.selected }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

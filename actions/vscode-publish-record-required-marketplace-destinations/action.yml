@@ -1,0 +1,8 @@
+name: record required marketplace destinations
+description: record required marketplace destinations using Workspace Tools.
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

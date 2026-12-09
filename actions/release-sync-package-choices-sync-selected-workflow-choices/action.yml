@@ -1,0 +1,8 @@
+name: sync selected workflow choices
+description: sync selected workflow choices using Workspace Tools.
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"
