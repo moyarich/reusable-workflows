@@ -35,6 +35,8 @@ test("standalone command factories create independent unparsed commands", async 
     [api.createWorkspaceApprovedReleaseCommand, "workspace-approved-release"],
     [api.createSimVersionResolverCommand, "sim-version-resolver"],
     [api.createIssueDependencyTreeCommand, "issue-dependency-tree"],
+    [api.createWorkspacePrepareReleaseCommand, "workspace-prepare-release"],
+    [api.createWorkspaceReleaseIdentityCommand, "workspace-release-identity"],
   ] as const) {
     const first = factory();
     const second = factory();
