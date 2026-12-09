@@ -55,10 +55,10 @@ describe("workspace preparation", () => {
         },
       });
       writeFileSync(playground, original);
-      const result = planNativeRelease(
-        root,
-        "all",
-        { mode: "bump", bump: "minor" }).manifest;
+      const result = planNativeRelease(root, "all", {
+        mode: "bump",
+        bump: "minor",
+      }).manifest;
       expect(result.packages).toHaveLength(2);
       expect(result.changedFiles).toHaveLength(2);
       expect(result.changedFiles).not.toContain(playground);
@@ -103,9 +103,9 @@ describe("workspace preparation", () => {
       git("tag", "packages/addon@0.1.0");
 
       expect(
-        planNativeRelease(root, "all", { mode: "package-json" }).manifest.packages.map(
-          (p) => p.name,
-        ),
+        planNativeRelease(root, "all", {
+          mode: "package-json",
+        }).manifest.packages.map((p) => p.name),
       ).toEqual(["@example/addon", "@example/core"]);
       expect(
         planNativeRelease(root, "all", {
@@ -114,12 +114,12 @@ describe("workspace preparation", () => {
         }).manifest.packages.map((p) => p.name),
       ).toEqual(["@example/addon", "@example/core"]);
       // Change-filtering for automatic and bump releases remains intact.
-      expect(planNativeRelease(root, "all", { mode: "bump" }).manifest.packages).toEqual(
-        [],
-      );
-      expect(planNativeRelease(root, "all", { mode: "auto" }).manifest.packages).toEqual(
-        [],
-      );
+      expect(
+        planNativeRelease(root, "all", { mode: "bump" }).manifest.packages,
+      ).toEqual([]);
+      expect(
+        planNativeRelease(root, "all", { mode: "auto" }).manifest.packages,
+      ).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -166,10 +166,10 @@ describe("workspace preparation", () => {
       );
       git("add", ".");
       git("commit", "-m", "change only one addon");
-      const result = planNativeRelease(
-        root,
-        "all",
-        { mode: "bump", bump: "minor" }).manifest;
+      const result = planNativeRelease(root, "all", {
+        mode: "bump",
+        bump: "minor",
+      }).manifest;
       expect(result.packages.map((p) => p.name)).toEqual(["@example/changed"]);
       expect(result.changedFiles).toEqual([
         join(root, "packages/changed/package.json"),
@@ -197,19 +197,19 @@ describe("workspace preparation", () => {
       );
       git("add", ".");
       git("commit", "-m", "update peer range");
-      const dependencyChange = planNativeRelease(
-        root,
-        "all",
-        { mode: "bump", bump: "minor" }).manifest;
+      const dependencyChange = planNativeRelease(root, "all", {
+        mode: "bump",
+        bump: "minor",
+      }).manifest;
       expect(dependencyChange.packages.map((p) => p.name)).toEqual([
         "@example/unchanged",
       ]);
       // Return to the exact tag manifest before testing no-change behavior.
       git("reset", "--hard", "HEAD~1");
-      const none = planNativeRelease(
-        root,
-        "all",
-        { mode: "bump", bump: "minor" }).manifest;
+      const none = planNativeRelease(root, "all", {
+        mode: "bump",
+        bump: "minor",
+      }).manifest;
       expect(none.packages).toEqual([]);
       expect(none.changedFiles).toEqual([]);
     } finally {
@@ -273,10 +273,10 @@ describe("workspace preparation", () => {
       );
       git("add", ".");
       git("commit", "-m", "core feature");
-      const result = planNativeRelease(
-        root,
-        "all",
-        { mode: "bump", bump: "minor" }).manifest;
+      const result = planNativeRelease(root, "all", {
+        mode: "bump",
+        bump: "minor",
+      }).manifest;
       expect(result.packages.map((p) => p.name).sort()).toEqual([
         "@example/addon",
         "@example/consumer",
@@ -316,10 +316,9 @@ describe("workspace preparation", () => {
         version: "2.3.4",
       });
       writeFileSync(file, initial);
-      const result = planNativeRelease(
-        root,
-        "all",
-        { mode: "package-json" }).manifest;
+      const result = planNativeRelease(root, "all", {
+        mode: "package-json",
+      }).manifest;
       expect(result.packages).toHaveLength(1);
       expect(result.packages[0].version).toBe("2.3.4");
       expect(result.changedFiles).toEqual([]);
@@ -336,8 +335,8 @@ describe("workspace preparation", () => {
         JSON.stringify({ name: "root", version: "1.2.3", private: false }),
       );
       expect(
-        planNativeRelease(root, "all", { mode: "bump", bump: "minor" }).manifest.packages[0]
-          .version,
+        planNativeRelease(root, "all", { mode: "bump", bump: "minor" }).manifest
+          .packages[0].version,
       ).toBe("1.3.0");
       expect(
         planNativeRelease(root, "all", {

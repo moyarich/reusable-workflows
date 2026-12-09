@@ -5,8 +5,14 @@ import {
   type ReleasePreparationState,
 } from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
-import { planNativeRelease, hasChangesSinceRelease } from "./prepare-release.ts";
-import { planChangesetsRelease, type ChangesetsPlan } from "./changesets-engine.ts";
+import {
+  planNativeRelease,
+  hasChangesSinceRelease,
+} from "./prepare-release.ts";
+import {
+  planChangesetsRelease,
+  type ChangesetsPlan,
+} from "./changesets-engine.ts";
 import type { GitReleaseBaseline } from "./git-release-notes.js";
 import {
   prepareReleaseChangelogs,
@@ -105,7 +111,13 @@ export async function planWorkspacePrepareRelease(
     manifest = native.manifest;
     updates = native.updates;
   }
-  return { manifest, report, changelogs: generatedChangelogs, warnings, updates };
+  return {
+    manifest,
+    report,
+    changelogs: generatedChangelogs,
+    warnings,
+    updates,
+  };
 
   async function prepareWithChangesets() {
     const state: ReleasePreparationState = values.changesetsState
@@ -240,7 +252,6 @@ export async function planWorkspacePrepareRelease(
         throw new Error(
           "Review pending packages before writing: " + unresolved.join(", "),
         );
-
     }
     updates = plan.updates;
     report = {
@@ -271,7 +282,10 @@ export async function planWorkspacePrepareRelease(
 }
 
 /** Plan and optionally apply a release using the shared transactional writer. */
-export async function runWorkspacePrepareRelease(values: WorkspacePrepareReleaseOptions, root = process.cwd()) {
+export async function runWorkspacePrepareRelease(
+  values: WorkspacePrepareReleaseOptions,
+  root = process.cwd(),
+) {
   const plan = await planWorkspacePrepareRelease(values, root);
   if (values.write) applyReleaseFileUpdates(root, plan.updates);
   const { updates, ...result } = plan;

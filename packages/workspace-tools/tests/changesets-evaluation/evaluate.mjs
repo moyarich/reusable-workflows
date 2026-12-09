@@ -131,10 +131,10 @@ try {
   assert.equal(versions["@example/consumer"], "0.1.1");
   assert.equal(versions["@example/compatible"], undefined);
   assert.equal(versions["@example/dev"], "0.1.0");
-  const current = planNativeRelease(
-    root,
-    "@example/core",
-    { mode: "bump", bump: "minor" }).manifest;
+  const current = planNativeRelease(root, "@example/core", {
+    mode: "bump",
+    bump: "minor",
+  }).manifest;
   assert.deepEqual(snapshot(), before);
   record("planning and propagation", {
     changesets: versions,
