@@ -31,9 +31,21 @@ jobs:
       graph-json: ${{ steps.tree.outputs.graph-json }}
 
     steps:
+      - name: Checkout version-matched actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          sparse-checkout: actions
+          persist-credentials: false
+      - name: Install Workspace Tools package
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - id: tree
         name: Render dependency tree
-        uses: $/actions/issue-dependency-tree
+        uses: ./actions/issue-dependency-tree
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

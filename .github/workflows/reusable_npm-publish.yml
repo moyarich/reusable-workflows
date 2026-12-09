@@ -496,6 +496,11 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+      - name: Install version-matched Workspace Tools package
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - name: Record required publication destinations
         env:
           GH_TOKEN: ${{ github.token }}
