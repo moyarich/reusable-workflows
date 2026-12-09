@@ -24,6 +24,7 @@ export function planBulkPublish<T extends PublishCandidate>(
     byName.get(selector) ??
     packages.find(({ directory }) => directory === selector);
   const roots = selector === "all" ? packages : target ? [target] : [];
+  if (selector === "all" && !packages.length) return [];
   if (!roots.length)
     throw Error("Unknown publishable package selector: " + selector);
   const graph = new Map<string, string[]>();

@@ -18,7 +18,9 @@ test("names an npm artifact through the canonical command", async () => {
 });
 
 test("rejects unsupported artifact types before verification", async () => {
-  const command = createReleaseArtifactCommand().exitOverride();
+  const command = createReleaseArtifactCommand();
+  command.exitOverride();
+  for (const child of command.commands) child.exitOverride();
   await expect(
     command.parseAsync(
       ["verify", "unknown", "example", "1.0.0", "", "missing"],
