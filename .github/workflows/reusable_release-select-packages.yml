@@ -85,7 +85,6 @@ jobs:
           persist-credentials: false
 
       - name: Checkout version-matched release runtime
-        if: inputs.event-name == 'workflow_dispatch' && inputs.package == 'all' && inputs.changed-packages-only
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
