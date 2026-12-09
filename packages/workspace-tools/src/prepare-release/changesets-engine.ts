@@ -1,3 +1,4 @@
+import type { PreparedPackage, ReleaseFileUpdate } from "./preparation-report-types.js";
 import {
   stableReleaseVersionBumps,
   isStableReleaseVersionMode,
@@ -51,13 +52,8 @@ export interface ChangesetsPlanOptions {
 
 /** Read-only plan; updates are applied separately by the caller. */
 export interface ChangesetsPlan {
-  packages: {
-    name: string;
-    directory: string;
-    currentVersion: string;
-    version: string;
-  }[];
-  updates: { file: string; content: string; original: string | null }[];
+  packages: PreparedPackage[];
+  updates: ReleaseFileUpdate[];
   pending: string[];
   dependencyNotes: Record<string, string>;
 }

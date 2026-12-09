@@ -1,3 +1,4 @@
+import type { ReleaseFileUpdate } from "./preparation-report-types.js";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ChangesetsPlan } from "./changesets-engine.js";
@@ -44,7 +45,7 @@ export function prepareReleaseChangelogs(
   },
 ) {
   const generatedChangelogs: GeneratedReleaseChangelog[] = [];
-  const updates: ChangesetsPlan["updates"] = [];
+  const updates: ReleaseFileUpdate[] = [];
   const baselines = new Map<string, GitReleaseBaseline>();
   // Changelog preparation is explicitly enabled by the supplied state.
   // Existing consumers keep the manifest-only behavior.

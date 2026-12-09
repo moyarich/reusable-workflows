@@ -1,3 +1,4 @@
+import type { NativeReleasePlan, PreparationManifest, ReleaseFileUpdate } from "./preparation-report-types.js";
 import { readFileSync } from "node:fs";
 import semver from "semver";
 import { hasIncompatibleWorkspaceDependency } from "./release-package-selection.js";
@@ -15,7 +16,7 @@ export function planNativeRelease(
   root: string,
   selector: string,
   options: ReleaseVersionOptions,
-) {
+): NativeReleasePlan {
   const eligible = discoverReleasePreparationPackages(root);
   const selected = selectReleasePreparationPackages(
     root,
@@ -54,11 +55,7 @@ export function planNativeRelease(
     if (!added) break;
   }
   const versions = new Map(resolved.map((p) => [p.name, p.version]));
-  const updates: Array<{
-    file: string;
-    content: string;
-    original: string | null;
-  }> = [];
+  const updates: ReleaseFileUpdate[] = [];
   for (const pkg of eligible) {
     // Private applications consume local workspace packages; preparing a
     // release must not pin their dependency declarations to published versions.
@@ -106,7 +103,7 @@ export function planNativeRelease(
         original,
       });
   }
-  const manifest = {
+  const manifest: Omit<PreparationManifest, "changedFiles"> = {
     schemaVersion: 1,
     packages: resolved.map((p) => ({
       name: p.name,

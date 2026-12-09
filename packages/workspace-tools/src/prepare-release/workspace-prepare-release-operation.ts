@@ -1,3 +1,4 @@
+import type { PreparationManifest, PreparationReport, ReleaseFileUpdate, WorkspacePreparationPlan, WorkspacePreparationResult } from "./preparation-report-types.js";
 import {
   isStableReleaseVersionMode,
   isStableReleaseVersionBump,
@@ -11,11 +12,7 @@ import {
 } from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { planNativeRelease } from "./prepare-release.js";
-import {
-  planChangesetsRelease,
-  type ChangesetsPlan,
-} from "./changesets-engine.ts";
-import type { GitReleaseBaseline } from "./git-release-notes.js";
+import { planChangesetsRelease } from "./changesets-engine.js";
 import {
   prepareReleaseChangelogs,
   type GeneratedReleaseChangelog,
@@ -52,7 +49,7 @@ export interface WorkspacePrepareReleaseOptions {
 export async function planWorkspacePrepareRelease(
   values: WorkspacePrepareReleaseOptions,
   root = process.cwd(),
-) {
+): Promise<WorkspacePreparationPlan> {
   // Exact versions, package-json mode and prereleases retain their established resolver.
   const supportsChangesets =
     isStableReleaseVersionMode(values.versionMode) &&
@@ -74,19 +71,10 @@ export async function planWorkspacePrepareRelease(
       outputNotes)
   )
     throw new Error("Draft scope requires a single read-only automatic plan");
-  let updates: ChangesetsPlan["updates"] = [];
+  let updates: ReleaseFileUpdate[] = [];
   const warnings: string[] = [];
   const generatedChangelogs: GeneratedReleaseChangelog[] = [];
-  let report: {
-    packages: Array<{
-      name: string;
-      publishedVersion: string | null;
-      reason: string;
-      gitBaseline?: GitReleaseBaseline;
-    }>;
-    pending: string[];
-    excludedPending: string[];
-  } = { packages: [], pending: [], excludedPending: [] };
+  let report: PreparationReport = { packages: [], pending: [], excludedPending: [] };
   if (values.report && !supportsChangesets)
     throw new Error(
       "Preparation diagnostics require the stable Changesets engine",
@@ -96,7 +84,7 @@ export async function planWorkspacePrepareRelease(
     !supportsChangesets
   )
     throw new Error("Changelog flags require the stable Changesets engine");
-  let manifest;
+  let manifest: PreparationManifest;
   if (supportsChangesets) {
     manifest = await prepareWithChangesets();
   } else {
@@ -117,7 +105,7 @@ export async function planWorkspacePrepareRelease(
     updates,
   };
 
-  async function prepareWithChangesets() {
+  async function prepareWithChangesets(): Promise<PreparationManifest> {
     const state: ReleasePreparationState = values.changesetsState
       ? loadReleasePreparationState(resolve(root, values.changesetsState))
       : {};
@@ -283,7 +271,7 @@ export async function runWorkspacePrepareRelease(
 /** Apply a reviewed workspace plan only when all pending packages are resolved. */
 export function applyWorkspaceReleasePlan(
   root: string,
-  plan: Awaited<ReturnType<typeof planWorkspacePrepareRelease>>,
+  plan: WorkspacePreparationPlan,
 ): void {
   if (plan.warnings.length)
     throw new Error("Cannot apply provisional release plan");

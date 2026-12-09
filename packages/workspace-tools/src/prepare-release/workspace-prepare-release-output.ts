@@ -1,11 +1,9 @@
-import type {
-  runWorkspacePrepareRelease,
-  WorkspacePrepareReleaseOptions,
-} from "./workspace-prepare-release-operation.js";
+import type { WorkspacePrepareReleaseOptions } from "./workspace-prepare-release-operation.js";
+import type { WorkspacePreparationResult } from "./preparation-report-types.js";
 
 /** Format preparation output without performing I/O. */
 export function formatWorkspacePrepareReleaseResult(
-  result: Awaited<ReturnType<typeof runWorkspacePrepareRelease>>,
+  result: WorkspacePreparationResult,
   mode: WorkspacePrepareReleaseOptions["changelogOutput"],
 ): string {
   if (mode === "stdout") {

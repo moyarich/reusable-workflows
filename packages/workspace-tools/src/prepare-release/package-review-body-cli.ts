@@ -1,8 +1,8 @@
+import type { PublishedVersions } from "./publication-state.js";
 import { Command } from "commander";
 import type {
   PreparedPackage,
   PreparationReport,
-  PublishedVersions,
 } from "./preparation-report-types.ts";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 

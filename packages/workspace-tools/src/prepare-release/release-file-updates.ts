@@ -8,12 +8,12 @@ import {
 } from "node:fs";
 import { resolve, relative, isAbsolute, sep, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
-import type { ChangesetsPlan } from "./changesets-engine.js";
+import type { ReleaseFileUpdate } from "./preparation-report-types.js";
 
 /** Reject stale, duplicate or out-of-workspace updates before any write. */
 export function validateReleaseFileUpdates(
   root: string,
-  updates: ChangesetsPlan["updates"],
+  updates: ReleaseFileUpdate[],
 ): void {
   const canonicalRoot = realpathSync(root);
   const seen = new Set<string>();
@@ -47,7 +47,7 @@ export function validateReleaseFileUpdates(
 /** Apply release file updates and restore original files if lockfile regeneration fails. */
 export function applyReleaseFileUpdates(
   root: string,
-  updates: ChangesetsPlan["updates"],
+  updates: ReleaseFileUpdate[],
   regenerateLockfile: (root: string) => void = regenerateReleaseLockfile,
 ): void {
   validateReleaseFileUpdates(root, updates);
