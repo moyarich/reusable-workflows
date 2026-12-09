@@ -1,5 +1,5 @@
 set -euo pipefail
-target="$(node .github/artifact-runtime/actions/release/release-target.mjs "$PACKAGE_DIR" browser v "$REQUESTED_TAG")"
+target="$(node "$GITHUB_ACTION_PATH/../release/release-target.mjs" "$PACKAGE_DIR" browser v "$REQUESTED_TAG")"
 version="$(jq -er .version <<< "$target")"
 name="$(jq -er .name <<< "$target")"
 tag="$(jq -er .tag <<< "$target")"

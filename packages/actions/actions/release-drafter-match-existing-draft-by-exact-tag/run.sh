@@ -5,7 +5,7 @@ if [ -z "$RESOLVED_VERSION" ] && [ -z "$RELEASE_TAG_INPUT" ]; then
 fi
 EXPECTED_TAG="$NATIVE_TAG"
 RELEASES="$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
-CANONICAL="$(node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$EXPECTED_TAG" <<< "$RELEASES")"
+CANONICAL="$(node "$GITHUB_ACTION_PATH/../release/find-canonical-release.mjs" "$EXPECTED_TAG" <<< "$RELEASES")"
 EXISTING="$(jq -c 'select(.draft == true)' <<< "$CANONICAL")"
 # An old opaque draft without canonical metadata cannot safely be adopted.
 # Block competing records with the same release name instead of creating a duplicate.
