@@ -62,7 +62,12 @@ export function renderReleaseDeleteReport(report: ReleaseDeleteReport): string {
     );
   }
   rows.push(
-    ["Drafts removed", !report.dryRun && report.releaseDraft && report.verifyResult === "true" ? 1 : 0],
+    [
+      "Drafts removed",
+      !report.dryRun && report.releaseDraft && report.verifyResult === "true"
+        ? 1
+        : 0,
+    ],
     ["Result", report.jobResult || "unknown"],
   );
   return [
@@ -70,7 +75,10 @@ export function renderReleaseDeleteReport(report: ReleaseDeleteReport): string {
     "",
     "| Setting | Value |",
     "| --- | --- |",
-    ...rows.map(([key, value]) => "| " + key + " | " + escapeRecoveryAuditCell(value) + " |"),
+    ...rows.map(
+      ([key, value]) =>
+        "| " + key + " | " + escapeRecoveryAuditCell(value) + " |",
+    ),
     "",
   ].join("\n");
 }
