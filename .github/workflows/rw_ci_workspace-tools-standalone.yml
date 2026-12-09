@@ -91,9 +91,34 @@ jobs:
           const dist = dirname(fileURLToPath(import.meta.resolve(name)));
           const modules = [name, ...readdirSync(dist, { recursive: true, withFileTypes: true })
             .filter(entry => entry.isFile() && entry.name.endsWith(".js"))
-            .map(entry => name + "/" + relative(dist, join(entry.parentPath, entry.name)).replace(/\\.js$/, ""))];
+            .map(entry => name + "/" + relative(dist, join(entry.parentPath, entry.name)).slice(0, -3))];
+          const probeSource = `
+            import { createRequire, syncBuiltinESMExports } from "node:module";
+            const require = createRequire(import.meta.url);
+            const violations = [];
+            const deny = (name) => (...args) => {
+              violations.push(name);
+              throw new Error("Import-time side effect: " + name);
+            };
+            for (const [module, methods] of [
+              ["node:http", ["request", "get"]],
+              ["node:https", ["request", "get"]],
+              ["node:http2", ["connect", "createServer", "createSecureServer"]],
+              ["node:net", ["connect", "createConnection", "createServer"]],
+              ["node:tls", ["connect", "createServer"]],
+              ["node:dgram", ["createSocket"]],
+              ["node:child_process", ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]]
+            ]) {
+              const api = require(module);
+              for (const method of methods) api[method] = deny(module + "." + method);
+            }
+            globalThis.fetch = deny("fetch");
+            syncBuiltinESMExports();
+            await import(process.argv[1]);
+            if (violations.length) throw new Error(violations.join(", "));
+          `;
           for (const specifier of modules) {
-            const probe = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(process.argv[1]);", specifier], {
+            const probe = spawnSync(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-addons", "--input-type=module", "-e", probeSource, specifier], {
               encoding: "utf8", timeout: 10000, env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" }
             });
             assert.ifError(probe.error);
