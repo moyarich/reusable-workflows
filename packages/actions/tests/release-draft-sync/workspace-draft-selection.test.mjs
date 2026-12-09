@@ -11,7 +11,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(new URL("./bin/workspace-tools.mjs", import.meta.resolve("@moyarich/workspace-tools")));
+const runtime = fileURLToPath(
+  new URL(
+    "./bin/workspace-tools.mjs",
+    import.meta.resolve("@moyarich/workspace-tools"),
+  ),
+);
 const packages = [
   { name: "@example/ui", directory: "packages/ui", version: "0.2.0" },
   { name: "@example/core", directory: "packages/core", version: "0.1.0" },
@@ -58,7 +63,11 @@ function select(releases, selector = "all") {
     const output = join(cwd, "output");
     const result = spawnSync(
       process.execPath,
-      [runtime, "select-existing-package-drafts", join(cwd, "package-releases.json")],
+      [
+        runtime,
+        "select-existing-package-drafts",
+        join(cwd, "package-releases.json"),
+      ],
       {
         cwd,
         encoding: "utf8",
