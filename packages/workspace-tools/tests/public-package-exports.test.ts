@@ -51,3 +51,16 @@ test("standalone command factories create independent unparsed commands", async 
     expect(second.args).toEqual([]);
   }
 });
+
+
+test("root and standalone recovery identity commands share a single argument contract", async () => {
+  const { createRootCliCommand, createWorkspaceReleaseIdentityCommand, createRecoveryIdentityCommand } = await import("../src/index.js");
+  const canonical = createRecoveryIdentityCommand();
+  for (const program of [createRootCliCommand(), createWorkspaceReleaseIdentityCommand()]) {
+    const command = program.commands.find(candidate => candidate.name() === "recovery-identity");
+    expect(command).toBeDefined();
+    expect(command).not.toBe(canonical);
+    expect(command?.registeredArguments.map(arg => [arg.name(), arg.required])).toEqual(canonical.registeredArguments.map(arg => [arg.name(), arg.required]));
+    expect(command?.options.map(option => option.flags)).toEqual(canonical.options.map(option => option.flags));
+  }
+});

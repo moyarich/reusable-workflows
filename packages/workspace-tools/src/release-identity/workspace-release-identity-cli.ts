@@ -5,7 +5,7 @@ import {
   defaultInitialReleaseVersion,
 } from "./release-versions.js";
 import { Command, Option } from "commander";
-import { resolveRecoveryIdentity } from "./recovery-identity.ts";
+import { createRecoveryIdentityCommand } from "./recovery-identity-cli.js";
 import { resolveReleaseVersions } from "./release-versions.ts";
 import { releaseIdentity } from "../release-identity/release-identity.ts";
 import { verifyRestoreArtifactEquivalenceAny } from "../release-identity/restore-equivalence.ts";
@@ -17,25 +17,7 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
   const program = new Command("workspace-release-identity").description(
     "Resolve canonical workspace package release identity and historical restore sources.",
   );
-  program
-    .command("recovery-identity")
-    .requiredOption("--package-name <name>", "Manifest package name")
-    .requiredOption("--package-directory <directory>", "Workspace directory")
-    .requiredOption("--version <version>", "Manifest version")
-    .option("--tag-prefix <prefix>", "Custom tag prefix", "")
-    .option("--match-mode <mode>", "Recovery match mode", "package-json")
-    .option("--exact-tag <tag>", "Exact recovery tag", "")
-    .action((options) => {
-      const identity = resolveRecoveryIdentity({
-        packageName: options.packageName,
-        packageDirectory: options.packageDirectory,
-        version: options.version,
-        customTagPrefix: options.tagPrefix,
-        matchMode: options.matchMode,
-        exactTag: options.exactTag,
-      });
-      process.stdout.write(JSON.stringify(identity));
-    });
+  program.addCommand(createRecoveryIdentityCommand());
 
   program
     .command("resolve-versions")

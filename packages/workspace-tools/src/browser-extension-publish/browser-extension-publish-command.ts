@@ -9,9 +9,6 @@ import { firefoxPublish } from "./firefox-publish.js";
 import { validateBrowserManifest, type Store } from "./manifest.js";
 import { packageExtension } from "./package-extension.js";
 
-export { chromePublish } from "./chrome-publish.js";
-export { firefoxPublish } from "./firefox-publish.js";
-export { packageExtension } from "./package-extension.js";
 
 const STORES = ["chrome", "firefox", "all"] as const satisfies readonly Store[];
 
@@ -38,9 +35,9 @@ interface PublishFirefoxOptions {
 }
 
 /** Build the browser extension command tree without executing it. */
-export function createBrowserExtensionProgram(): Command {
+export function createBrowserCommand(): Command {
   const program = new Command()
-    .name("browser-extension-publish")
+    .name("browser")
     .description(
       "Validate, package and submit Chrome/Firefox browser extensions",
     );
@@ -107,11 +104,4 @@ export function createBrowserExtensionProgram(): Command {
     });
 
   return program;
-}
-
-/** Create the browser extension Commander subcommand. */
-export function createBrowserCommand(): Command {
-  return createBrowserExtensionProgram()
-    .name("browser")
-    .description("Browser extension publishing utilities");
 }
