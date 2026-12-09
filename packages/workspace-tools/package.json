@@ -90,9 +90,6 @@
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },
-    "./release/release-artifact": {
-      "import": "./dist/release-publication/release-artifact-cli.js"
-    },
     "./release/release-drafter-config": {
       "import": "./dist/prepare-release/release-drafter-config-cli.js"
     },

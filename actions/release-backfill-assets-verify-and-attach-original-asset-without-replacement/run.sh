@@ -1,5 +1,4 @@
 set -euo pipefail
-contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
 mkdir -p "$RUNNER_TEMP/verified-release-asset"
 file="$RUNNER_TEMP/verified-release-asset/$FILENAME"
 if [ "$ACTION" = reuse ]; then
@@ -10,12 +9,12 @@ else
   [ "${#archives[@]}" -eq 1 ] || { echo "::error::Expected exactly one original archive of the requested type"; exit 1; }
   cp "${archives[0]}" "$file"
 fi
-node "$contract" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "sha256:$EXPECTED_SHA"
+workspace-tools release-artifact verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "sha256:$EXPECTED_SHA"
 encoded_tag="$(jq -rn --arg tag "$TAG" '$tag|@uri')"
 test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$encoded_tag" --jq .sha)" = "$COMMIT"
 release="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"
 jq -e --arg tag "$TAG" '.tag_name == $tag' <<< "$release" >/dev/null
-decision="$(node --input-type=module -e 'const {planPublishedAssetBackfill} = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release/release-artifact"], { encoding: "utf8" }).trim()); console.log(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3]).action);' "$release" "$FILENAME" "sha256:$EXPECTED_SHA")"
+decision="$(node --input-type=module -e 'const {planPublishedAssetBackfill} = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-publication/release-artifact"], { encoding: "utf8" }).trim()); console.log(planPublishedAssetBackfill(JSON.parse(process.argv[1]),process.argv[2],process.argv[3]).action);' "$release" "$FILENAME" "sha256:$EXPECTED_SHA")"
 if [ "$decision" = reuse ]; then
   status=reused
 elif [ "$DRY_RUN" = true ]; then

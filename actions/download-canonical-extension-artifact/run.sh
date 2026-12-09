@@ -10,15 +10,14 @@ manifest="${DIRECTORY%/}/package.json"
 manifest="${manifest#./}"
 git show "$commit:$manifest" | jq -e --arg name "$NAME" --arg version "$VERSION" '(.publisher+"."+ .name)==$name and .version==$version' >/dev/null
 fi
-contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
-filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
+filename="$(workspace-tools release-artifact name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
 release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | workspace-tools find-canonical-release "$TAG")"
 asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
 digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"
 file="$RUNNER_TEMP/canonical-extension/$filename"
 gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
-node "$contract" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "$digest"
+workspace-tools release-artifact verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "$digest"
 echo "glob=$file" >> "$GITHUB_OUTPUT"
 echo "name=$filename" >> "$GITHUB_OUTPUT"
 echo "release-id=$(jq -r .id <<< "$release")" >> "$GITHUB_OUTPUT"

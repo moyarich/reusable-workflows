@@ -9,8 +9,7 @@ if [ -z "$RELEASE_COMMIT" ]; then
   exit 1
 fi
 
-contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
-EXPECTED_NAME="$(node "$contract" name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
+EXPECTED_NAME="$(workspace-tools release-artifact name npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "")"
 RELEASE="{}"
 if [ -n "$RELEASE_ID" ]; then RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")"; fi
 ASSETS="$(jq -c --arg name "$EXPECTED_NAME" '[.assets[]? | select(.name == $name)]' <<< "$RELEASE")"
@@ -22,7 +21,7 @@ if [ "$(jq length <<< "$ASSETS")" -eq 1 ]; then
   EXPECTED_DIGEST="$(jq -er '.[0].digest | select(test("^sha256:[a-f0-9]{64}$"))' <<< "$ASSETS")"
   ARTIFACT_PATH="$ARTIFACT_DIRECTORY/$EXPECTED_NAME"
   gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$ASSET_ID" > "$ARTIFACT_PATH"
-  node "$contract" verify npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "" "$ARTIFACT_PATH" "$EXPECTED_DIGEST" >/dev/null
+  workspace-tools release-artifact verify npm "$PACKAGE_NAME" "$PACKAGE_VERSION" "" "$ARTIFACT_PATH" "$EXPECTED_DIGEST" >/dev/null
   {
     echo "source=release-asset"
     echo "path=$ARTIFACT_PATH"

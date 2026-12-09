@@ -8,8 +8,7 @@ if [ "$TYPE" = vscode ]; then
 else
   name="$(jq -er .name "$manifest")"
 fi
-contract="$(node "$WORKSPACE_TOOLS_RESOLVE" release/release-artifact)"
-filename="$(node "$contract" name "$TYPE" "$name" "$version" "$VARIANT")"
+filename="$(workspace-tools release-artifact name "$TYPE" "$name" "$version" "$VARIANT")"
 release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | workspace-tools find-canonical-release "$TAG")"
 id="$(jq -er .id <<< "$release")"
 mkdir -p "$RUNNER_TEMP/canonical-extension"
@@ -18,7 +17,7 @@ asset="$(jq -c --arg name "$filename" '[.assets[]|select(.name==$name)]|if lengt
 if [ -n "$asset" ]; then
   digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
   gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
-  node "$contract" verify "$TYPE" "$name" "$version" "$VARIANT" "$file" "$digest"
+  workspace-tools release-artifact verify "$TYPE" "$name" "$version" "$VARIANT" "$file" "$digest"
   echo "reuse=true" >> "$GITHUB_OUTPUT"
 else
   jq -e '.draft == true and (.immutable != true) and ((.body // "") | contains("<!-- release-publication:v1 ") | not)' <<< "$release" >/dev/null
