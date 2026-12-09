@@ -40,10 +40,10 @@ Use the same revision for both actions. For reproducible builds, pin the actions
 
 ## Outputs
 
-| Output        | Description                               |
-| ------------- | ----------------------------------------- |
-| `package-dir` | Installed package directory.              |
-| `source`      | Resolved installation source.             |
+| Output        | Description                   |
+| ------------- | ----------------------------- |
+| `package-dir` | Installed package directory.  |
+| `source`      | Resolved installation source. |
 
 ## Requirements
 
