@@ -62,4 +62,4 @@ runs:
         INPUT_TARGET_KEY: ${{ inputs.target-key }}
         INPUT_SEED_SHA: ${{ inputs.seed-sha }}
         INPUT_TARGET_PATH: ${{ inputs.target-path }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" release-draft-sync
+      run: workspace-tools release-draft-sync
