@@ -267,7 +267,7 @@ export async function planWorkspacePrepareRelease(
 export async function runWorkspacePrepareRelease(
   values: WorkspacePrepareReleaseOptions,
   root = process.cwd(),
-) {
+): Promise<WorkspacePreparationResult> {
   const plan = await planWorkspacePrepareRelease(values, root);
   if (values.write) applyWorkspaceReleasePlan(root, plan);
   return {
