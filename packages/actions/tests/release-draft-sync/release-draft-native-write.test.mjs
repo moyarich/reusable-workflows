@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const workflow = readFileSync(
   new URL(
@@ -60,17 +61,8 @@ function prepare(releases, existingId = "", notes = body) {
     cpSync(new URL("../../../../actions/release/", import.meta.url), runtime, {
       recursive: true,
     });
-    const markerDirectory = join(
-      root,
-      ".github/reusable-workflows-runtime/packages/workspace-tools/src/release-identity",
-    );
-    mkdirSync(markerDirectory, { recursive: true });
-    cpSync(
-      new URL(
-        "../../../workspace-tools/src/release-identity/release-marker.ts",
-        import.meta.url,
-      ),
-      join(markerDirectory, "release-marker.ts"),
+    const resolver = fileURLToPath(
+      new URL("../fixtures/resolve-workspace-tools.mjs", import.meta.url),
     );
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "existing.md"), body);
@@ -84,6 +76,7 @@ function prepare(releases, existingId = "", notes = body) {
         encoding: "utf8",
         env: {
           ...process.env,
+          WORKSPACE_TOOLS_RESOLVE: resolver,
           RELEASES_FILE: join(root, "releases.json"),
           RELEASE_TAG: tag,
           RELEASE_VERSION: "0.1.1",
