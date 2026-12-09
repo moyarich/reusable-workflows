@@ -6,11 +6,13 @@ import { verifyRestoreArtifactEquivalenceAny } from "../release-identity/restore
 import { resolveRestoreSource } from "../release-identity/restore-source.ts";
 import { packageInfo, repositoryRoot } from "../workspace/workspace.ts";
 
-
 /** Construct the release identity command and its explicit subcommands. */
 export function createWorkspaceReleaseIdentityCommand(): Command {
-  const program = new Command("workspace-release-identity").description("Resolve canonical workspace package release identity and historical restore sources.");
-  program.command("recovery-identity")
+  const program = new Command("workspace-release-identity").description(
+    "Resolve canonical workspace package release identity and historical restore sources.",
+  );
+  program
+    .command("recovery-identity")
     .requiredOption("--package-name <name>", "Manifest package name")
     .requiredOption("--package-directory <directory>", "Workspace directory")
     .requiredOption("--version <version>", "Manifest version")
@@ -29,7 +31,8 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
       process.stdout.write(JSON.stringify(identity));
     });
 
-  program.command("resolve-versions")
+  program
+    .command("resolve-versions")
     .requiredOption(
       "--packages-json <json>",
       "Selected publishable package records as JSON",
@@ -69,7 +72,8 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
       process.stdout.write(JSON.stringify(resolved));
     });
 
-  program.command("restore-source")
+  program
+    .command("restore-source")
     .requiredOption(
       "--source <source>",
       "commit:<sha>, tag:<tag>, run:<id>, artifact:<id>, or github-url:<url>",
@@ -101,8 +105,8 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
       }
     });
 
-
-  program.command("restore-equivalence")
+  program
+    .command("restore-equivalence")
     .requiredOption("--package <selector>", "Workspace package selector")
     .requiredOption("--commit <sha>", "Candidate historical commit")
     .addOption(
@@ -155,7 +159,6 @@ export function createWorkspaceReleaseIdentityCommand(): Command {
         );
       }
     });
-
 
   program
     .requiredOption("--package <selector>", "Workspace package selector")
