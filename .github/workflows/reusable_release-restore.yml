@@ -60,6 +60,11 @@ on:
         default: true
         type: boolean
 
+    secrets:
+      github-package-owner-token:
+        description: Optional package owner credential for verified GitHub Packages absence
+        required: false
+
 permissions: {}
 
 concurrency:
@@ -158,6 +163,7 @@ jobs:
         id: package
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_PACKAGE_OWNER_TOKEN: ${{ secrets.github-package-owner-token }}
           GH_REPO: ${{ github.repository }}
         uses: ./.github/reusable-workflows-runtime/actions/release-restore-resolve-historical-package-identity
         with:
