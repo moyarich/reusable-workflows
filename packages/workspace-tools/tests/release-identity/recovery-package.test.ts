@@ -44,6 +44,17 @@ test("resolves current and historical package metadata and rejects traversal", (
         changelogPath: "packages/core/CHANGELOG.md",
       },
     );
+    rmSync(join(root, "packages", "core"), { recursive: true });
+    expect(resolveRecoveryPackage(root, "@test/core", commit)).toMatchObject({
+      version: "1.0.0",
+      directory: "packages/core",
+    });
+    expect(
+      resolveRecoveryPackage(root, "packages/core", commit).version,
+    ).toBe("1.0.0");
+    expect(() => resolveRecoveryPackage(root, "@test/core")).toThrow(
+      "Expected one package",
+    );
     expect(resolveRecoveryPackage(root, ".").directory).toBe(".");
     expect(() => resolveRecoveryPackage(root, "../outside")).toThrow(
       "Invalid package selector",
