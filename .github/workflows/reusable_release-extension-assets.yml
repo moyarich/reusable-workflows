@@ -122,13 +122,13 @@ jobs:
           fi
       - name: Verify and attach canonical artifact
         id: asset
-        env:
-          NAME: ${{ steps.existing.outputs.name }}
-          VERSION: ${{ steps.existing.outputs.version }}
-          FILE: ${{ steps.existing.outputs.file }}
-          REUSE: ${{ steps.existing.outputs.reuse }}
-          ID: ${{ steps.existing.outputs.id }}
         uses: ./.github/artifact-runtime/actions/release-extension-assets-verify-and-attach-canonical-artifact
+        with:
+          name: ${{ steps.existing.outputs.name }}
+          version: ${{ steps.existing.outputs.version }}
+          file: ${{ steps.existing.outputs.file }}
+          reuse: ${{ steps.existing.outputs.reuse }}
+          id: ${{ steps.existing.outputs.id }}
 
       - uses: actions/upload-artifact@v7
         with:

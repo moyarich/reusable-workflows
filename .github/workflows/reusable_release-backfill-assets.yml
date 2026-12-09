@@ -154,22 +154,23 @@ jobs:
           node --input-type=module -e 'import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const dist=JSON.parse(readFileSync(process.argv[1])); const data=readFileSync(process.argv[2]); if(dist.integrity ? dist.integrity !== "sha512-"+createHash("sha512").update(data).digest("base64") : !dist.shasum || dist.shasum !== createHash("sha1").update(data).digest("hex")) throw Error("Registry integrity mismatch");' "$RUNNER_TEMP/original-npm-dist.json" "$FILENAME"
       - name: Recover published VSIX
         if: ${{ steps.plan.outputs.action == 'attach' && (inputs.recovery-source == 'openvsx' || inputs.recovery-source == 'marketplace') }}
-        env:
-          NAME: ${{ steps.plan.outputs.name }}
-          VERSION: ${{ steps.plan.outputs.version }}
-          FILENAME: ${{ steps.plan.outputs.filename }}
         uses: ./.github/artifact-runtime/actions/release-backfill-assets-recover-published-vsix
+        with:
+          name: ${{ steps.plan.outputs.name }}
+          version: ${{ steps.plan.outputs.version }}
+          filename: ${{ steps.plan.outputs.filename }}
 
       - name: Verify and attach original asset without replacement
         id: attach
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ steps.plan.outputs.commit }}
-          NAME: ${{ steps.plan.outputs.name }}
-          VERSION: ${{ steps.plan.outputs.version }}
-          FILENAME: ${{ steps.plan.outputs.filename }}
-          RELEASE_ID: ${{ steps.plan.outputs.release-id }}
-          ACTION: ${{ steps.plan.outputs.action }}
-          ASSET_ID: ${{ steps.plan.outputs.asset-id }}
         uses: ./.github/artifact-runtime/actions/release-backfill-assets-verify-and-attach-original-asset-without-replacement
+        with:
+          commit: ${{ steps.plan.outputs.commit }}
+          name: ${{ steps.plan.outputs.name }}
+          version: ${{ steps.plan.outputs.version }}
+          filename: ${{ steps.plan.outputs.filename }}
+          release-id: ${{ steps.plan.outputs.release-id }}
+          action: ${{ steps.plan.outputs.action }}
+          asset-id: ${{ steps.plan.outputs.asset-id }}
 

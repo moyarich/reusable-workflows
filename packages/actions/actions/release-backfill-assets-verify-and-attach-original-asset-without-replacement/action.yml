@@ -4,9 +4,39 @@ outputs:
   status:
     description: status
     value: ${{ steps.operation.outputs.status }}
+inputs:
+  commit:
+    description: commit.
+    required: true
+  name:
+    description: name.
+    required: true
+  version:
+    description: version.
+    required: true
+  filename:
+    description: filename.
+    required: true
+  release-id:
+    description: release id.
+    required: true
+  action:
+    description: action.
+    required: true
+  asset-id:
+    description: asset id.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        COMMIT: ${{ inputs.commit }}
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        FILENAME: ${{ inputs.filename }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        ACTION: ${{ inputs.action }}
+        ASSET_ID: ${{ inputs.asset-id }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"
