@@ -85,7 +85,9 @@ describe("release cleanup verification contract", () => {
       "utf8",
     );
     expect(resolve).toContain("workspace-tools release-delete-target");
-    expect(verify).toContain('workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG"');
+    expect(verify).toContain(
+      'workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG"',
+    );
     expect(verify).toContain("!= absent");
     expect(source).toContain(
       "deleted: ${{ steps.verify.outputs.deleted || 'false' }}",

@@ -1,7 +1,11 @@
 import { execFileSync } from "node:child_process";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import { listGitHubReleases } from "./github-releases.js";
-import { lookupGitHubTagRef, requireKnownGitHubTagRef, type GitHubTagRef } from "./github-tag-ref.js";
+import {
+  lookupGitHubTagRef,
+  requireKnownGitHubTagRef,
+  type GitHubTagRef,
+} from "./github-tag-ref.js";
 
 /** Select exact matches before considering case-insensitive substring matches. */
 export function selectReleaseDeleteTags(
@@ -14,20 +18,35 @@ export function selectReleaseDeleteTags(
   const candidates = [...new Set(tags)].sort();
   if (candidates.includes(query)) return [query];
   if (exactOnly) return [];
-  return candidates.filter((tag) => tag.toLowerCase().includes(query.toLowerCase()));
+  return candidates.filter((tag) =>
+    tag.toLowerCase().includes(query.toLowerCase()),
+  );
 }
 
 /** Retrieve the full tag inventory using paginated GitHub API responses. */
 export function listReleaseDeleteTags(repository: string): string[] {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
     throw Error("Invalid GitHub repository");
-  const pages = JSON.parse(execFileSync("gh", [
-    "api", "--paginate", "--slurp", "repos/" + repository + "/tags?per_page=100",
-  ], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+  const pages = JSON.parse(
+    execFileSync(
+      "gh",
+      [
+        "api",
+        "--paginate",
+        "--slurp",
+        "repos/" + repository + "/tags?per_page=100",
+      ],
+      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+    ),
+  );
   if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray))
     throw Error("Invalid GitHub tag inventory");
   return pages.flat().map((record) => {
-    if (typeof record?.name !== "string" || !record.name || /[\r\n\0]/.test(record.name))
+    if (
+      typeof record?.name !== "string" ||
+      !record.name ||
+      /[\r\n\0]/.test(record.name)
+    )
       throw Error("Invalid GitHub tag record");
     return record.name;
   });
@@ -42,7 +61,13 @@ export interface ReleaseDeleteTargetDependencies {
 export type ReleaseDeleteTarget =
   | { state: "absent" }
   | { state: "ambiguous"; matches: string[] }
-  | { state: "resolved"; tag: string; sha: string; release: ReleaseCandidate | null; assets: number };
+  | {
+      state: "resolved";
+      tag: string;
+      sha: string;
+      release: ReleaseCandidate | null;
+      assets: number;
+    };
 
 /** Resolve a deletion target without performing any mutation. */
 export function resolveReleaseDeleteTarget(
@@ -57,7 +82,10 @@ export function resolveReleaseDeleteTarget(
 ): ReleaseDeleteTarget {
   const releases = dependencies.releases(repository);
   const matches = selectReleaseDeleteTags(
-    [...dependencies.tags(repository), ...releases.map((release) => release.tag_name)],
+    [
+      ...dependencies.tags(repository),
+      ...releases.map((release) => release.tag_name),
+    ],
     query,
     exactOnly,
   );
@@ -65,16 +93,28 @@ export function resolveReleaseDeleteTarget(
   if (matches.length > 1) return { state: "ambiguous", matches };
   const tag = matches[0]!;
   const ref = requireKnownGitHubTagRef(dependencies.ref(repository, tag));
-  const records = dependencies.releases(repository).filter((release) => release.tag_name === tag);
+  const records = dependencies
+    .releases(repository)
+    .filter((release) => release.tag_name === tag);
   if (records.length > 1) throw Error("Several release records share " + tag);
   const release = records[0] ?? null;
-  const assets = (release as (ReleaseCandidate & { assets?: unknown }) | null)?.assets;
-  if (release && !Array.isArray(assets)) throw Error("Invalid release asset inventory");
-  return { state: "resolved", tag, sha: ref.state === "present" ? ref.sha : "", release, assets: Array.isArray(assets) ? assets.length : 0 };
+  const assets = (release as (ReleaseCandidate & { assets?: unknown }) | null)
+    ?.assets;
+  if (release && !Array.isArray(assets))
+    throw Error("Invalid release asset inventory");
+  return {
+    state: "resolved",
+    tag,
+    sha: ref.state === "present" ? ref.sha : "",
+    release,
+    assets: Array.isArray(assets) ? assets.length : 0,
+  };
 }
 
 /** Map resolved deletion metadata to action outputs. */
-export function releaseDeleteTargetOutputs(target: Exclude<ReleaseDeleteTarget, { state: "ambiguous" }>): Record<string, string> {
+export function releaseDeleteTargetOutputs(
+  target: Exclude<ReleaseDeleteTarget, { state: "ambiguous" }>,
+): Record<string, string> {
   const resolved = target.state === "resolved" ? target : null;
   return {
     tag: resolved?.tag ?? "",
