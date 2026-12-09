@@ -3,7 +3,10 @@ import { resolve } from "node:path";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
-import { gitReleaseNotes, type GitReleaseBaseline } from "./git-release-notes.ts";
+import {
+  gitReleaseNotes,
+  type GitReleaseBaseline,
+} from "./git-release-notes.ts";
 import { githubReleaseNotes } from "./github-release-notes.ts";
 import {
   finalizeChangelog,
@@ -103,7 +106,12 @@ export async function runWorkspacePrepareRelease(
         },
         values.write === true,
       );
-  return { manifest: result, report, changelogs: generatedChangelogs, warnings };
+  return {
+    manifest: result,
+    report,
+    changelogs: generatedChangelogs,
+    warnings,
+  };
 
   async function prepareWithChangesets() {
     const state = values.changesetsState

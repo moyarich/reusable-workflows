@@ -73,9 +73,17 @@ export function createWorkspacePrepareReleaseCommand(): Command {
       const result = await runWorkspacePrepareRelease(values);
       for (const warning of result.warnings) console.error(warning);
       if (values.manifest)
-        writeFileSync(resolve(values.manifest), JSON.stringify(result.manifest, null, 2) + "\n");
+        writeFileSync(
+          resolve(values.manifest),
+          JSON.stringify(result.manifest, null, 2) + "\n",
+        );
       if (values.report)
-        writeFileSync(resolve(values.report), JSON.stringify(result.report, null, 2) + "\n");
-      process.stdout.write(formatWorkspacePrepareReleaseResult(result, values.changelogOutput));
+        writeFileSync(
+          resolve(values.report),
+          JSON.stringify(result.report, null, 2) + "\n",
+        );
+      process.stdout.write(
+        formatWorkspacePrepareReleaseResult(result, values.changelogOutput),
+      );
     });
 }
