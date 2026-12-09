@@ -231,9 +231,10 @@ jobs:
       - name: Resolve canonical release source
         id: source
         env:
-          ACTION_CONTEXT_1: ${{ inputs.dry-run }}
           TAG: ${{ matrix.releaseTag }}
         uses: ./.github/release/actions/release-workspace-package-resolve-canonical-release-source
+        with:
+          dry-run: ${{ inputs.dry-run }}
 
       - name: Prepare package artifact directory
         shell: bash
@@ -244,13 +245,14 @@ jobs:
       - name: Resolve canonical package artifact
         id: canonical-artifact
         env:
-          ACTION_CONTEXT_1: ${{ steps.source.outputs.tag }}
           PACKAGE_NAME: ${{ matrix.name }}
           PACKAGE_SELECTOR: ${{ matrix.directory }}
           RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
           RELEASE_ID: ${{ steps.source.outputs.id }}
           PACKAGE_VERSION: ${{ matrix.version }}
         uses: ./.github/release/actions/release-workspace-package-resolve-canonical-package-artifact
+        with:
+          tag: ${{ steps.source.outputs.tag }}
 
       - name: Validate packaged CLI entry points
         if: ${{ steps.canonical-artifact.outputs.source != 'release-asset' }}

@@ -164,10 +164,10 @@ fi
 RELEASE_QUERY="$RELEASE_TAG"
 
 TAGS="$(
-  gh api --paginate "repos/$ACTION_CONTEXT_1/tags?per_page=100" --jq '.[].name'
+  gh api --paginate "repos/$ACTION_REPOSITORY/tags?per_page=100" --jq '.[].name'
 )"
 RELEASE_TAGS="$(
-  gh api --paginate "repos/$ACTION_CONTEXT_1/releases?per_page=100" --jq '.[].tag_name'
+  gh api --paginate "repos/$ACTION_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
 )"
 CANDIDATES="$(
   {
@@ -192,7 +192,7 @@ fi
 BACKUP_RELEASE=""
 if [ -n "$MATCHED_RELEASE_TAG" ]; then
   BACKUP_RELEASE="$(
-    gh api --paginate --slurp "repos/$ACTION_CONTEXT_1/releases?per_page=100" |
+    gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100" |
       jq -c --arg tag "$MATCHED_RELEASE_TAG" '
         [.[][] | select(.tag_name == $tag)]
         | sort_by(.updated_at // .created_at)
@@ -219,7 +219,7 @@ if [ -n "$BACKUP_RELEASE" ]; then
   )"
 
   if [ "$(jq -r '.immutable // false' <<< "$BACKUP_RELEASE")" = "true" ]; then
-    if [ "$ACTION_CONTEXT_2" = "true" ] || [ "$ACTION_CONTEXT_3" = "true" ]; then
+    if [ "$ACTION_DRY_RUN" = "true" ] || [ "$ACTION_SKIP_FINALIZED" = "true" ]; then
       AUDIT_FINALIZED=true
       echo "::notice::$RELEASE_TAG is immutable; audit/skip only, no release assets or tags will be changed."
     else

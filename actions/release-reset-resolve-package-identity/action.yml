@@ -46,9 +46,19 @@ outputs:
   tag-prefix:
     description: tag-prefix
     value: ${{ steps.operation.outputs.tag-prefix }}
+inputs:
+  repository:
+    description: repository.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_REPOSITORY: ${{ inputs.repository }}
+        ACTION_DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

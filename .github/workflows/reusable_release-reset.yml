@@ -129,14 +129,15 @@ jobs:
       - name: Resolve package identity
         id: package
         env:
-          ACTION_CONTEXT_2: ${{ github.repository }}
-          ACTION_CONTEXT_1: ${{ inputs.dry-run }}
           PACKAGE_SELECTOR: ${{ inputs.package }}
           GH_TOKEN: ${{ github.token }}
           MATCH_MODE: ${{ inputs.match-mode }}
           EXACT_TAG: ${{ inputs.exact-tag }}
           CUSTOM_TAG_PREFIX: ${{ inputs.tag-prefix }}
         uses: ./.github/reusable-workflows-runtime/actions/release-reset-resolve-package-identity
+        with:
+          repository: ${{ github.repository }}
+          dry-run: ${{ inputs.dry-run }}
 
       - name: Validate selected release marker before recovery
         if: ${{ steps.package.outputs.blocked != 'true' }}

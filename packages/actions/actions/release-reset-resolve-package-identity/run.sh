@@ -107,7 +107,7 @@ done
   echo
 } >> "$GITHUB_STEP_SUMMARY"
 
-if [ "${#PUBLISHED_REGISTRIES[@]}" -gt 0 ] && [ "$ACTION_CONTEXT_1" = "true" ]; then
+if [ "${#PUBLISHED_REGISTRIES[@]}" -gt 0 ] && [ "$ACTION_DRY_RUN" = "true" ]; then
   echo "blocked=true" >> "$GITHUB_OUTPUT"
   {
     echo "## Reset preview blocked"
@@ -129,7 +129,7 @@ fi
 echo "blocked=false" >> "$GITHUB_OUTPUT"
 
 BACKUP_RELEASE="$(
-  gh api --paginate --slurp "repos/$ACTION_CONTEXT_2/releases?per_page=100" |
+  gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100" |
     node .github/reusable-workflows-runtime/actions/release/find-canonical-release.mjs "$RELEASE_TAG"
 )"
 

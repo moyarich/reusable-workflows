@@ -4,7 +4,7 @@ ARTIFACT_DIRECTORY="$RUNNER_TEMP/npm-package-artifacts"
 
 ARTIFACT_SOURCE="canonical-tag"
 if [ -z "$RELEASE_COMMIT" ]; then
-  echo "::error::Cannot resolve the canonical Git tag commit for $ACTION_CONTEXT_1."
+  echo "::error::Cannot resolve the canonical Git tag commit for $ACTION_TAG."
   exit 1
 fi
 
@@ -134,7 +134,7 @@ fi
   echo "| Field | Value |"
   echo "| --- | --- |"
   printf '| Source | **%s** |\n' "$ARTIFACT_SOURCE"
-  printf '| Release tag | `%s` |\n' "$ACTION_CONTEXT_1"
+  printf '| Release tag | `%s` |\n' "$ACTION_TAG"
   printf '| Source commit | `%s` |\n' "$RELEASE_COMMIT"
   printf '| Artifact | `%s` |\n' "$(basename "$ARTIFACT_PATH")"
   printf '| SHA-1 | `%s` |\n' "$(shasum -a 1 "$ARTIFACT_PATH" | awk '{print $1}')"

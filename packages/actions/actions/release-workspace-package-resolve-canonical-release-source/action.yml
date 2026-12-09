@@ -10,9 +10,15 @@ outputs:
   tag:
     description: tag
     value: ${{ steps.operation.outputs.tag }}
+inputs:
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

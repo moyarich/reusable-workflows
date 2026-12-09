@@ -79,9 +79,23 @@ outputs:
   tag-prefix:
     description: tag-prefix
     value: ${{ steps.operation.outputs.tag-prefix }}
+inputs:
+  skip-finalized:
+    description: skip finalized.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+  repository:
+    description: repository.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        ACTION_SKIP_FINALIZED: ${{ inputs.skip-finalized }}
+        ACTION_DRY_RUN: ${{ inputs.dry-run }}
+        ACTION_REPOSITORY: ${{ inputs.repository }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

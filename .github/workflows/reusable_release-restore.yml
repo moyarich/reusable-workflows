@@ -166,9 +166,6 @@ jobs:
       - name: Resolve historical package identity
         id: package
         env:
-          ACTION_CONTEXT_3: ${{ inputs.skip-finalized }}
-          ACTION_CONTEXT_2: ${{ inputs.dry-run }}
-          ACTION_CONTEXT_1: ${{ github.repository }}
           PACKAGE_SELECTOR: ${{ inputs.package }}
           RESTORE_SOURCE: ${{ inputs.restore-source }}
           GH_TOKEN: ${{ github.token }}
@@ -177,6 +174,10 @@ jobs:
           EXACT_TAG: ${{ inputs.exact-tag }}
           CUSTOM_TAG_PREFIX: ${{ inputs.tag-prefix }}
         uses: ./.github/reusable-workflows-identity-runtime/actions/release-restore-resolve-historical-package-identity
+        with:
+          skip-finalized: ${{ inputs.skip-finalized }}
+          dry-run: ${{ inputs.dry-run }}
+          repository: ${{ github.repository }}
 
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
