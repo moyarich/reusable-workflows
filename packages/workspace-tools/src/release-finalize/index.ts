@@ -25,3 +25,6 @@ export * from "./github-tags-cli.js";
 export * from "./recovery-audit.js";
 export * from "./recovery-audit-report.js";
 export * from "./recovery-audit-cli.js";
+export * from "./github-recovery-mutations.js";
+export * from "./release-delete-operation.js";
+export * from "./release-delete-operation-cli.js";

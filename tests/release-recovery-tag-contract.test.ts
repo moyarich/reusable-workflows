@@ -86,10 +86,7 @@ describe("release cleanup verification contract", () => {
       "utf8",
     );
     expect(resolve).toContain("workspace-tools release-delete-target");
-    expect(verify).toContain(
-      'workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG"',
-    );
-    expect(verify).toContain("!= absent");
+    expect(verify).toContain("workspace-tools release-delete-operation verify");
     expect(source).toContain(
       "deleted: ${{ steps.verify.outputs.deleted || 'false' }}",
     );
@@ -134,12 +131,7 @@ describe("live recovery mutation protection", () => {
       ),
       "utf8",
     );
-    expect(deletion).toContain(
-      'workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID"',
-    );
-    expect(deletion).toContain(
-      'workspace-tools recovery-mutation-guard "$RESOLVED_TAG" ""',
-    );
+    expect(deletion).toContain("workspace-tools release-delete-operation execute");
     expect(restore).toContain("exact-only: true");
   });
   it("uses draft-only protection and a ref lease before moving tags", () => {
