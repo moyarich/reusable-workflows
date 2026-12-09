@@ -65,9 +65,9 @@ RELEASES_FILE="$RUNNER_TEMP/native-write-releases.json"
 gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" > "$RELEASES_FILE"
 export RELEASES_FILE
 node --input-type=module <<'NODE'
-const { selectCanonicalRelease } = await import(process.env.GITHUB_ACTION_PATH + "/../release/find-canonical-release.mjs");
+const { selectCanonicalRelease } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release/find-canonical-release"], { encoding: "utf8" }).trim());
 const { writeReleaseMarker } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-marker"], { encoding: "utf8" }).trim());
-const { readPublication } = await import(process.env.GITHUB_ACTION_PATH + "/../release/finalize-staged-releases.mjs");
+const { readPublication } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release/finalize-staged-releases"], { encoding: "utf8" }).trim());
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const e = process.env;

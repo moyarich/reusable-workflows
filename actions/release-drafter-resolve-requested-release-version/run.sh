@@ -1,1 +1,1 @@
-node "$GITHUB_ACTION_PATH/../release/draft-release-version.mjs"
+node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/draft-release-version)"
