@@ -25,20 +25,7 @@ function fixture(run) {
         JSON.stringify({ scripts: { "build:actions": "build" } }),
       );
     }
-    for (const file of [
-      "cli/index.mjs",
-      "release/find-canonical-release.mjs",
-      "release/finalize-staged-releases.mjs",
-      "release/registry-policy.mjs",
-      "release/release-artifact.mjs",
-      "release/check-npm-publication.mjs",
-      "release/release-drafter-config.mjs",
-      "release/bulk-publish-plan.mjs",
-      "release/draft-release-version.mjs",
-      "release/release-package-selection.mjs",
-      "release/recover-vsix.mjs",
-    ])
-      write("packages/runtime/dist/actions/" + file);
+    write("packages/runtime/dist/actions/example/run.sh");
     for (const name of [
       "check-dist-config.schema.json",
       "copy-config.schema.json",
@@ -60,7 +47,7 @@ test("assembly discovers contributors and removes stale output", () => {
   fixture((root) => {
     assembleActions(root);
     expect(existsSync(join(root, "actions/stale.txt"))).toBe(false);
-    expect(readFileSync(join(root, "actions/cli/index.mjs"), "utf8")).toBe(
+    expect(readFileSync(join(root, "actions/example/run.sh"), "utf8")).toBe(
       "generated",
     );
   });
@@ -68,7 +55,7 @@ test("assembly discovers contributors and removes stale output", () => {
 
 test("assembly rejects collisions without replacing existing output", () => {
   fixture((root, write) => {
-    write("packages/metadata/dist/actions/cli/index.mjs");
+    write("packages/metadata/dist/actions/example/run.sh");
     expect(() => assembleActions(root)).toThrow("duplicate action artifact");
     expect(readFileSync(join(root, "actions/stale.txt"), "utf8")).toBe(
       "previous",
@@ -78,7 +65,7 @@ test("assembly rejects collisions without replacing existing output", () => {
 
 test("assembly rejects missing artifacts without replacing existing output", () => {
   fixture((root) => {
-    rmSync(join(root, "packages/runtime/dist/actions/cli/index.mjs"));
+    rmSync(join(root, "packages/metadata/dist/actions/release/action.yml"));
     expect(() => assembleActions(root)).toThrow("Missing action artifact");
     expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
   });

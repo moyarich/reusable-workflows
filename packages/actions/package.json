@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "npm run build:actions",
-    "build:actions": "vite build --app"
+    "build:actions": "node scripts/build-actions.mjs"
   },
   "dependencies": {
     "@moyarich/workspace-tools": "0.3.0"

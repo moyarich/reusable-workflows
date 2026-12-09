@@ -106,18 +106,7 @@ export function assembleActions(root) {
       join(next, "schemas"),
     );
     for (const file of [
-      "cli/index.mjs",
       "release/action.yml",
-      "release/find-canonical-release.mjs",
-      "release/finalize-staged-releases.mjs",
-      "release/registry-policy.mjs",
-      "release/release-artifact.mjs",
-      "release/check-npm-publication.mjs",
-      "release/release-drafter-config.mjs",
-      "release/bulk-publish-plan.mjs",
-      "release/draft-release-version.mjs",
-      "release/release-package-selection.mjs",
-      "release/recover-vsix.mjs",
       "check-dist/action.yml",
       "resolve-workspaces/action.yml",
       "schemas/check-dist-config.schema.json",
