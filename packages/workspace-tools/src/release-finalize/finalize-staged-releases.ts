@@ -15,7 +15,7 @@ import {
 } from "../release-publication/publication.ts";
 export { readPublication, writePublication, verifyRegistryDist };
 
-export interface GitHubRelease {
+export interface StagedGitHubRelease {
   id: number;
   tag_name: string;
   name?: string;
@@ -41,12 +41,12 @@ interface ReleaseAPI {
     info: Publication,
     companions?: ReleaseAsset[],
   ) => ArchiveChecksums | Promise<ArchiveChecksums>;
-  release: (id: number) => GitHubRelease | Promise<GitHubRelease>;
-  listReleases: () => GitHubRelease[] | Promise<GitHubRelease[]>;
+  release: (id: number) => StagedGitHubRelease | Promise<StagedGitHubRelease>;
+  listReleases: () => StagedGitHubRelease[] | Promise<StagedGitHubRelease[]>;
   updateBody: (
     id: number,
     body: string,
-  ) => GitHubRelease | Promise<GitHubRelease>;
+  ) => StagedGitHubRelease | Promise<StagedGitHubRelease>;
   publish: (id: number, tag: string) => unknown;
 }
 type FinalizeAPI = Pick<
@@ -59,7 +59,7 @@ type BackfillAPI = Pick<
 >;
 
 async function verifyReleasePublication(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   info: Publication,
   api: Pick<ReleaseAPI, "commit" | "tagExists" | "archive">,
   query: Query,
@@ -124,7 +124,7 @@ async function verifyReleasePublication(
         report(target, result ? "version available" : "version not available");
         return { target, result };
       } catch (error) {
-        report(target, "blocked: " + errorMessage(error));
+        report(target, "blocked: " + stagedReleaseErrorMessage(error));
         return { target, error };
       }
     }),
@@ -196,7 +196,7 @@ async function verifyReleasePublication(
           : "version verified",
       );
     } catch (error) {
-      report(row.target, "blocked: " + errorMessage(error));
+      report(row.target, "blocked: " + stagedReleaseErrorMessage(error));
       if (row.target.required !== false) throw error;
     }
   }
@@ -204,7 +204,7 @@ async function verifyReleasePublication(
 }
 
 export async function finalizeRelease(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   api: FinalizeAPI,
   query: Query,
   dryRun: boolean,
@@ -259,7 +259,7 @@ export async function finalizeRelease(
   return "published";
 }
 export async function recordPendingPublication(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   info: Publication,
   api: Pick<
     ReleaseAPI,
@@ -300,7 +300,7 @@ export async function recordPendingPublication(
   await api.updateBody(release.id, body);
 }
 
-function assertUniqueDraft(release: GitHubRelease, releases: GitHubRelease[]) {
+function assertUniqueDraft(release: StagedGitHubRelease, releases: StagedGitHubRelease[]) {
   const selection = selectCanonicalRelease(releases, release.tag_name);
   if (selection.action === "skipped")
     throw Error(
@@ -334,8 +334,8 @@ export async function backfillRelease({
   report = () => {},
   progress = () => {},
 }: {
-  release: GitHubRelease;
-  releases: GitHubRelease[];
+  release: StagedGitHubRelease;
+  releases: StagedGitHubRelease[];
   packagePattern: RegExp;
   targets: PublicationTarget[];
   api: BackfillAPI;
@@ -433,6 +433,6 @@ export async function backfillRelease({
   return "updated — publication metadata recorded";
 }
 
-export function errorMessage(error: unknown): string {
+export function stagedReleaseErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

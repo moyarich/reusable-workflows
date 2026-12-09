@@ -20,10 +20,10 @@ import {
 import { queryPublication } from "../release-publication/query-publication.ts";
 import {
   backfillRelease,
-  errorMessage,
+  stagedReleaseErrorMessage,
   finalizeRelease,
   recordPendingPublication,
-  type GitHubRelease,
+  type StagedGitHubRelease,
 } from "./finalize-staged-releases.ts";
 import { loadRegistryPolicy } from "../release-publication/load-registry-policy.js";
 
@@ -34,7 +34,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
   const gh = (...args: string[]) =>
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   const get = (path: string) => JSON.parse(gh("api", path));
-  const paginatedReleases = (): GitHubRelease[] =>
+  const paginatedReleases = (): StagedGitHubRelease[] =>
     JSON.parse(
       gh(
         "api",
@@ -45,7 +45,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     ).flat();
   const api = {
     listReleases: paginatedReleases,
-    updateBody: (id: number, body: string): GitHubRelease =>
+    updateBody: (id: number, body: string): StagedGitHubRelease =>
       JSON.parse(
         gh(
           "api",
@@ -56,7 +56,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
           "body=" + body,
         ),
       ),
-    release: (id: number): GitHubRelease =>
+    release: (id: number): StagedGitHubRelease =>
       get("repos/" + repo + "/releases/" + id),
     commit: (tag: string): string =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
@@ -227,7 +227,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
           progress: (message) => console.log("  " + message),
         });
       } catch (error) {
-        status = "blocked — " + errorMessage(error);
+        status = "blocked — " + stagedReleaseErrorMessage(error);
       }
       const tag = String(release.tag_name).replace(/[\r\n]/g, " ");
       summary.push(
@@ -346,14 +346,14 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     } catch (error) {
       failed = true;
       counts.set("blocked", (counts.get("blocked") ?? 0) + 1);
-      console.error("Release " + release.id + ": " + errorMessage(error));
+      console.error("Release " + release.id + ": " + stagedReleaseErrorMessage(error));
       summary(
         "- " +
           label +
           " (#" +
           release.id +
           "): blocked — " +
-          errorMessage(error) +
+          stagedReleaseErrorMessage(error) +
           "\n" +
           [...rows]
             .map(([alias, value]) => "  - " + alias + ": " + value)
