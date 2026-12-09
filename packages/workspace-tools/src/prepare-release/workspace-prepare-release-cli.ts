@@ -1,5 +1,8 @@
 import { Command, Option } from "commander";
-import { runWorkspacePrepareRelease, type WorkspacePrepareReleaseOptions } from "./workspace-prepare-release-operation.js";
+import {
+  runWorkspacePrepareRelease,
+  type WorkspacePrepareReleaseOptions,
+} from "./workspace-prepare-release-operation.js";
 
 /** Construct the release preparation command without running it. */
 export function createWorkspacePrepareReleaseCommand(): Command {
@@ -63,5 +66,7 @@ export function createWorkspacePrepareReleaseCommand(): Command {
       "--changesets-state <path>",
       "Optional verified publication state and approvedTargets/excludedPending/changelogs",
     )
-    .action((values: WorkspacePrepareReleaseOptions) => runWorkspacePrepareRelease(values));
+    .action((values: WorkspacePrepareReleaseOptions) =>
+      runWorkspacePrepareRelease(values),
+    );
 }
