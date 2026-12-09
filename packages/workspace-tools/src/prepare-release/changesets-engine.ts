@@ -27,7 +27,7 @@ import { applyReleasePlan } from "@changesets/apply-release-plan";
 import { defaultConfig } from "@changesets/config";
 import semver from "semver";
 
-import type { WorkspacePackage } from "../workspace/workspace.ts";
+import { workspaceDependencyFields, type WorkspacePackage } from "../workspace/workspace.js";
 import type { PublishedVersions } from "./publication-state.ts";
 
 const config: Parameters<typeof assembleReleasePlan>[2] = {
@@ -239,12 +239,7 @@ export async function planChangesetsRelease(
       ]),
     );
     for (const { packageJson } of packages) {
-      for (const field of [
-        "dependencies",
-        "devDependencies",
-        "peerDependencies",
-        "optionalDependencies",
-      ] as const) {
+      for (const field of workspaceDependencyFields) {
         if (!packageJson[field]) continue;
         const ranges = { ...packageJson[field] };
         for (const [name, range] of Object.entries(ranges)) {

@@ -1,3 +1,4 @@
+import { workspaceDependencyFields } from "../workspace/workspace.js";
 import type {
   NativeReleasePlan,
   PreparationManifest,
@@ -47,12 +48,10 @@ export function planNativeRelease(
     eligible,
     selected,
     (pkg) => pkg.manifest,
-    (packages) =>
-      new Map(resolveSelection(packages).map((p) => [p.name, p.version])),
+    resolveSelection,
     (pkg) => pkg.manifest.name,
   );
-  const resolved = resolveSelection(expanded.packages);
-  const versions = new Map(resolved.map((p) => [p.name, p.version]));
+  const { resolved, versions } = expanded;
   const updates: ReleaseFileUpdate[] = [];
   for (const pkg of eligible) {
     // Private applications consume local workspace packages; preparing a
@@ -68,12 +67,7 @@ export function planNativeRelease(
       manifest.version = next;
       changed = true;
     }
-    for (const field of [
-      "dependencies",
-      "devDependencies",
-      "optionalDependencies",
-      "peerDependencies",
-    ]) {
+    for (const field of workspaceDependencyFields) {
       for (const [name, version] of versions) {
         const prior = manifest[field]?.[name];
         if (
