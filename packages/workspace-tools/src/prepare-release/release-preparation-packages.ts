@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { workspacePackages, packageInfo, type WorkspacePackage } from "../workspace/workspace.js";
 import { hasReleaseFileChanges } from "./release-package-selection.js";
 
@@ -78,8 +79,8 @@ export function hasChangesSinceRelease(
 /** Discover public packages, including a publishable root package. */
 export function discoverReleasePreparationPackages(root: string): WorkspacePackage[] {
   const packages = workspacePackages(root).filter(pkg => pkg.manifest.private !== true);
-  const rootPackage = packageInfo(root, ".");
-  if (rootPackage.manifest.private !== true) packages.unshift(rootPackage);
+  const rootManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+  if (rootManifest.private !== true) packages.unshift(packageInfo(root, "."));
   return packages;
 }
 
