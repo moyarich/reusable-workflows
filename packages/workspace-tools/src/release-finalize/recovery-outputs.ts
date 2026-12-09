@@ -16,8 +16,10 @@ export interface ResetRecoveryResolution extends RecoveryResolution {
   previousTagCommit: string;
 }
 
-export interface RestoreRecoveryResolution extends RecoveryResolution,
-  Omit<RestoreRecoveryReport, keyof RecoveryResolution | "source"> {
+export interface RestoreRecoveryResolution
+  extends
+    RecoveryResolution,
+    Omit<RestoreRecoveryReport, keyof RecoveryResolution | "source"> {
   source: RestoreSourceResolution;
 }
 
@@ -52,9 +54,10 @@ export function resetRecoveryOutputs(
     throw Error("Invalid recovery match mode");
   return {
     ...recoveryResolutionOutputs(result),
-    "release-query": result.matchMode === "exact"
-      ? result.identity.tag
-      : result.package.version,
+    "release-query":
+      result.matchMode === "exact"
+        ? result.identity.tag
+        : result.package.version,
     "reset-commit": result.commit,
     "previous-tag-commit": result.previousTagCommit,
   };
@@ -85,11 +88,18 @@ export function restoreRecoveryOutputs(
 }
 
 /** Serialize single-line GitHub outputs, rejecting injected output records. */
-export function serializeRecoveryOutputs(outputs: Record<string, string>): string {
-  return Object.entries(outputs).map(([key, value]) => {
-    if (!/^[a-z][a-z0-9-]*$/.test(key) ||
-      typeof value !== "string" || /[\r\n\0]/.test(value))
-      throw Error("Invalid recovery output: " + key);
-    return key + "=" + value + "\n";
-  }).join("");
+export function serializeRecoveryOutputs(
+  outputs: Record<string, string>,
+): string {
+  return Object.entries(outputs)
+    .map(([key, value]) => {
+      if (
+        !/^[a-z][a-z0-9-]*$/.test(key) ||
+        typeof value !== "string" ||
+        /[\r\n\0]/.test(value)
+      )
+        throw Error("Invalid recovery output: " + key);
+      return key + "=" + value + "\n";
+    })
+    .join("");
 }

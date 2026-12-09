@@ -12,8 +12,12 @@ export function createRecoveryOutputsCommand(): Command {
     .addArgument(new Argument("<operation>").choices(["reset", "restore"]))
     .action((operation: "reset" | "restore") => {
       const input = JSON.parse(readFileSync(0, "utf8"));
-      process.stdout.write(serializeRecoveryOutputs(
-        operation === "reset" ? resetRecoveryOutputs(input) : restoreRecoveryOutputs(input),
-      ));
+      process.stdout.write(
+        serializeRecoveryOutputs(
+          operation === "reset"
+            ? resetRecoveryOutputs(input)
+            : restoreRecoveryOutputs(input),
+        ),
+      );
     });
 }
