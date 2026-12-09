@@ -15,7 +15,9 @@ export function createExtensionRegistryPolicyCommand(): Command {
       const file = env.REGISTRIES_FILE || "";
       if (
         file &&
-        (isAbsolute(file) || file.includes("\\") || file.split("/").includes(".."))
+        (isAbsolute(file) ||
+          file.includes("\\") ||
+          file.split("/").includes(".."))
       )
         throw Error("Invalid registries-file path");
       if (file) {
@@ -24,7 +26,9 @@ export function createExtensionRegistryPolicyCommand(): Command {
           throw Error("Registry file outside repository");
       }
       const defaults = parse(readFileSync(defaultsFile, "utf8"));
-      const overrides = file ? parse(readFileSync(file, "utf8")) : { registries: {} };
+      const overrides = file
+        ? parse(readFileSync(file, "utf8"))
+        : { registries: {} };
       const result = resolveExtensionRegistries(
         type,
         defaults?.registries,
@@ -44,7 +48,8 @@ export function createExtensionRegistryPolicyCommand(): Command {
               chrome: String(result.selected.includes("chrome")),
               firefox: String(result.selected.includes("firefox")),
               "required-json": JSON.stringify(result.required),
-              selected: result.selected.length === 2 ? "all" : result.selected[0],
+              selected:
+                result.selected.length === 2 ? "all" : result.selected[0],
             };
       appendFileSync(
         env.GITHUB_OUTPUT,
