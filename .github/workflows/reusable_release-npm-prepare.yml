@@ -187,10 +187,6 @@ jobs:
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-source }}
 
-      - name: Export workspace tools CLI path
-        shell: bash
-        run: echo "WORKSPACE_TOOLS_BIN=${{ steps.workspace-tools.outputs.bin-dir }}" >> "$GITHUB_ENV"
-
       - name: Validate release inputs
         env:
           VERSION_MODE: ${{ inputs.version-mode }}

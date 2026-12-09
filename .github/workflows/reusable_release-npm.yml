@@ -324,10 +324,6 @@ jobs:
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-source || 'auto' }}
 
-      - name: Export workspace tools CLI path
-        shell: bash
-        run: echo "WORKSPACE_TOOLS_BIN=${{ steps.workspace-tools.outputs.bin-dir }}" >> "$GITHUB_ENV"
-
       - name: Restore tracked files after build
         run: git restore --worktree -- .
 

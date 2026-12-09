@@ -1,7 +1,7 @@
 set -euo pipefail
 args=(--package "$SELECTOR" --version-mode "$MODE" --version-bump "$BUMP" --exact-version "$EXACT" --initial-version "$INITIAL" --manifest "$RUNNER_TEMP/prepared.json")
 if [[ "$DRY_RUN" != true ]]; then args+=(--write); fi
-node "$BIN/workspace-prepare-release.mjs" "${args[@]}"
+workspace-prepare-release "${args[@]}"
 git diff --check
 resolved="$(workspace-tools package-release-identity prepared-packages "$RUNNER_TEMP/prepared.json")"
 [[ "$(jq length <<< "$resolved")" -gt 0 ]] || { echo "::error::No packages selected"; exit 1; }

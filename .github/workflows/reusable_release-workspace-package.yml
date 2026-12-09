@@ -143,7 +143,6 @@ jobs:
         id: versions
         uses: ./.github/reusable-workflows-runtime/actions/release-workspace-package-prepare-versions-manifests-and-lockfile
         with:
-          bin: ${{ steps.workspace-tools.outputs.bin-dir }}
           selector: ${{ inputs.package }}
           mode: ${{ inputs.version-mode }}
           bump: ${{ inputs.version-bump }}

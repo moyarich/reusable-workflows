@@ -123,7 +123,7 @@ PLAN="$(
   npm_env=("npm_config_registry=$PLAN_URL" "NODE_AUTH_TOKEN=$plan_token")
   if [[ "$INSTALL_REGISTRY_SCOPE" == @* ]]; then npm_env+=("npm_config_$INSTALL_REGISTRY_SCOPE:registry=$PLAN_URL"); fi
   if [[ "$plan_scope" == @* ]]; then npm_env+=("npm_config_$plan_scope:registry=$PLAN_URL"); fi
-  env "${npm_env[@]}" node "$WORKSPACE_TOOLS_BIN/workspace-publish.mjs" "${PLAN_ARGS[@]}"
+  env "${npm_env[@]}" workspace-publish "${PLAN_ARGS[@]}"
 )"
 
 cleanup_plan_worktree

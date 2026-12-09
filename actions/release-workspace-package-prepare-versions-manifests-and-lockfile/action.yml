@@ -11,9 +11,6 @@ outputs:
     description: target-sha
     value: ${{ steps.operation.outputs.target-sha }}
 inputs:
-  bin:
-    description: bin.
-    required: true
   selector:
     description: selector.
     required: true
@@ -41,7 +38,6 @@ runs:
     - id: operation
       shell: bash
       env:
-        BIN: ${{ inputs.bin }}
         SELECTOR: ${{ inputs.selector }}
         MODE: ${{ inputs.mode }}
         BUMP: ${{ inputs.bump }}

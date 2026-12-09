@@ -6,7 +6,7 @@ if [ -z "$RESTORE_SOURCE" ]; then
 fi
 
 RESOLUTION="$(
-  node "$WORKSPACE_RELEASE_IDENTITY" restore-source --source "$RESTORE_SOURCE" \
+  workspace-release-identity restore-source --source "$RESTORE_SOURCE" \
     --repository "$GH_REPO" \
     --json
 )"
@@ -123,7 +123,7 @@ fi
 
 if [ "${#REGISTRY_ARGS[@]}" -gt 0 ]; then
   EQUIVALENCE="$(
-    GH_TOKEN="$GH_TOKEN" node "$WORKSPACE_RELEASE_IDENTITY" restore-equivalence --package "$PACKAGE_SELECTOR" \
+    GH_TOKEN="$GH_TOKEN" workspace-release-identity restore-equivalence --package "$PACKAGE_SELECTOR" \
       --commit "$RELEASE_COMMIT" \
       "${REGISTRY_ARGS[@]}" \
       --json

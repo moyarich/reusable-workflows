@@ -154,15 +154,6 @@ jobs:
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-version != '' && format('registry:npm:{0}', inputs.workspace-tools-version) || inputs.workspace-tools-source }}
 
-      - name: Set release identity CLI path
-        shell: bash
-        env:
-          BIN_DIR: ${{ steps.workspace-tools.outputs.bin-dir }}
-        run: |
-          set -euo pipefail
-          test -f "$BIN_DIR/workspace-release-identity.mjs"
-          echo "WORKSPACE_RELEASE_IDENTITY=$BIN_DIR/workspace-release-identity.mjs" >> "$GITHUB_ENV"
-
       - name: Resolve historical package identity
         id: package
         env:
