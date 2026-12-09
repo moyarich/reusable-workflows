@@ -49,6 +49,7 @@ export function planNativeRelease(
     (pkg) => pkg.manifest,
     (packages) =>
       new Map(resolveSelection(packages).map((p) => [p.name, p.version])),
+    (pkg) => pkg.manifest.name,
   );
   const resolved = resolveSelection(expanded.packages);
   const versions = new Map(resolved.map((p) => [p.name, p.version]));
