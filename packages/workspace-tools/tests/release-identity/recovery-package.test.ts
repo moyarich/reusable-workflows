@@ -49,9 +49,9 @@ test("resolves current and historical package metadata and rejects traversal", (
       version: "1.0.0",
       directory: "packages/core",
     });
-    expect(
-      resolveRecoveryPackage(root, "packages/core", commit).version,
-    ).toBe("1.0.0");
+    expect(resolveRecoveryPackage(root, "packages/core", commit).version).toBe(
+      "1.0.0",
+    );
     expect(() => resolveRecoveryPackage(root, "@test/core")).toThrow(
       "Expected one package",
     );
