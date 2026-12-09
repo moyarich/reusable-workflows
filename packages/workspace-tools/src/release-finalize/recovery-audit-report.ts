@@ -9,7 +9,7 @@ export function escapeRecoveryAuditCell(value: unknown): string {
   return String(value ?? "")
     .replace(/[\r\n]/g, " ")
     .replace(
-      /[&<>|`*_\[\]\\]/g,
+      /[&<>|`*_[\]\\]/g,
       (character) => "&#" + character.charCodeAt(0) + ";",
     );
 }
