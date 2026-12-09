@@ -39,6 +39,10 @@ RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"
 REGISTRY_STATE="$(workspace-tools recovery-registry-state "$PACKAGE_NAME" "$PACKAGE_VERSION")"
 NPM_REGISTRY_STATE="$(jq -er '.npm' <<< "$REGISTRY_STATE")"
 GITHUB_REGISTRY_STATE="$(jq -er '.github' <<< "$REGISTRY_STATE")"
+if ! jq -e '.eligibility.restoreAllowed == true' <<< "$REGISTRY_STATE" >/dev/null; then
+  echo "::error::Unable to verify both registry states; Restore cannot proceed."
+  exit 1
+fi
 
 ARTIFACT_EQUIVALENCE="not-required"
 MATCHED_REGISTRY=""

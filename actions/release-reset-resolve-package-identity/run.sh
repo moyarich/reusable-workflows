@@ -17,7 +17,7 @@ PREVIOUS_TAG_COMMIT="$(git rev-list -n 1 "$RELEASE_TAG" 2>/dev/null || true)"
 REGISTRY_STATE="$(workspace-tools recovery-registry-state "$PACKAGE_NAME" "$PACKAGE_VERSION")"
 NPM_REGISTRY_STATE="$(jq -er '.npm' <<< "$REGISTRY_STATE")"
 GITHUB_REGISTRY_STATE="$(jq -er '.github' <<< "$REGISTRY_STATE")"
-if [ "$NPM_REGISTRY_STATE" = unknown ] || [ "$GITHUB_REGISTRY_STATE" = unknown ]; then
+if ! jq -e '.eligibility.verified == true' <<< "$REGISTRY_STATE" >/dev/null; then
   echo "::error::Unable to establish registry state for $PACKAGE_NAME@$PACKAGE_VERSION."
   exit 1
 fi
@@ -33,7 +33,7 @@ mapfile -t PUBLISHED_REGISTRIES < <(jq -r '.publishedRegistries[]' <<< "$REGISTR
   echo
 } >> "$GITHUB_STEP_SUMMARY"
 
-if [ "${#PUBLISHED_REGISTRIES[@]}" -gt 0 ] && [ "$ACTION_DRY_RUN" = "true" ]; then
+if [ "$(jq -r '.eligibility.resetAllowed' <<< "$REGISTRY_STATE")" != true ] && [ "$ACTION_DRY_RUN" = "true" ]; then
   echo "blocked=true" >> "$GITHUB_OUTPUT"
   {
     echo "## Reset preview blocked"
@@ -44,7 +44,7 @@ if [ "${#PUBLISHED_REGISTRIES[@]}" -gt 0 ] && [ "$ACTION_DRY_RUN" = "true" ]; th
   } >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
-if [ "${#PUBLISHED_REGISTRIES[@]}" -gt 0 ]; then
+if [ "$(jq -r '.eligibility.resetAllowed' <<< "$REGISTRY_STATE")" != true ]; then
   echo "::error::$PACKAGE_NAME@$PACKAGE_VERSION is already published to one or more supported registries:"
   printf '::error::%s\n' "${PUBLISHED_REGISTRIES[@]}"
   echo "::error::Reset cannot unpublish a version already distributed through a package registry."
