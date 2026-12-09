@@ -6,7 +6,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 
-const runtime = fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/cli"));
+const runtime = fileURLToPath(
+  import.meta.resolve("@moyarich/workspace-tools/cli"),
+);
 
 describe("changed-only release-draft selection", () => {
   it("selects changed and untagged packages, excluding manifest-only changes", () => {
@@ -49,11 +51,15 @@ describe("changed-only release-draft selection", () => {
           directory: "packages/" + name,
         }),
       );
-      const run = spawnSync(process.execPath, [runtime, "release-package-selection"], {
-        cwd: root,
-        encoding: "utf8",
-        env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
-      });
+      const run = spawnSync(
+        process.execPath,
+        [runtime, "release-package-selection"],
+        {
+          cwd: root,
+          encoding: "utf8",
+          env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
+        },
+      );
       expect(run.status, run.stderr).toBe(0);
       expect(JSON.parse(run.stdout).map((p) => p.name)).toEqual([
         "@example/changed",
@@ -69,11 +75,15 @@ describe("changed-only release-draft selection", () => {
       );
       git("add", ".");
       git("commit", "-m", "update dependency");
-      const dependencyRun = spawnSync(process.execPath, [runtime, "release-package-selection"], {
-        cwd: root,
-        encoding: "utf8",
-        env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
-      });
+      const dependencyRun = spawnSync(
+        process.execPath,
+        [runtime, "release-package-selection"],
+        {
+          cwd: root,
+          encoding: "utf8",
+          env: { ...process.env, PACKAGES_JSON: JSON.stringify(packages) },
+        },
+      );
       expect(dependencyRun.status, dependencyRun.stderr).toBe(0);
       expect(JSON.parse(dependencyRun.stdout).map((p) => p.name)).toEqual([
         "@example/changed",
@@ -119,15 +129,19 @@ describe("changed-only release-draft selection", () => {
         name: "@example/" + name,
         directory: "packages/" + name,
       }));
-      const cascadeRun = spawnSync(process.execPath, [runtime, "release-package-selection"], {
-        cwd: root,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          PACKAGES_JSON: JSON.stringify(chainPackages),
-          VERSION_BUMP: "minor",
+      const cascadeRun = spawnSync(
+        process.execPath,
+        [runtime, "release-package-selection"],
+        {
+          cwd: root,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PACKAGES_JSON: JSON.stringify(chainPackages),
+            VERSION_BUMP: "minor",
+          },
         },
-      });
+      );
       expect(cascadeRun.status, cascadeRun.stderr).toBe(0);
       expect(JSON.parse(cascadeRun.stdout).map((p) => p.name)).toEqual([
         "@example/core",

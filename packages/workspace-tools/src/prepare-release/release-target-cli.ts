@@ -8,11 +8,24 @@ export function createReleaseTargetCommand(): Command {
     .addArgument(new Argument("<type>").choices(["browser", "vscode"]))
     .argument("[prefix]", "Tag prefix", "v")
     .argument("[tag]", "Requested tag", "")
-    .action((directory: string, type: "browser" | "vscode", prefix: string, tag: string) => {
-      console.log(
-        JSON.stringify(
-          resolveExtensionReleaseTarget(process.cwd(), directory, type, prefix, tag),
-        ),
-      );
-    });
+    .action(
+      (
+        directory: string,
+        type: "browser" | "vscode",
+        prefix: string,
+        tag: string,
+      ) => {
+        console.log(
+          JSON.stringify(
+            resolveExtensionReleaseTarget(
+              process.cwd(),
+              directory,
+              type,
+              prefix,
+              tag,
+            ),
+          ),
+        );
+      },
+    );
 }

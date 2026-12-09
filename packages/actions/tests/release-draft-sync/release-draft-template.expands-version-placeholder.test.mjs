@@ -8,7 +8,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
-const runtime = fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/cli"));
+const runtime = fileURLToPath(
+  import.meta.resolve("@moyarich/workspace-tools/cli"),
+);
 const template = readFileSync(
   new URL("../../../../.github/release-drafter-template.yml", import.meta.url),
   "utf8",
@@ -20,15 +22,19 @@ function generate(name, source = template, version = "0.2.1") {
     const sourceFile = join(dir, "template.yml");
     const configFile = join(dir, "generated.yml");
     writeFileSync(sourceFile, source);
-    execFileSync(process.execPath, [runtime, "release-drafter-config", sourceFile, configFile], {
-      env: {
-        RELEASE_NAME_INPUT: name,
-        TAG_PREFIX: "@example/pkg@",
-        PACKAGE_NAME: "@example/pkg",
-        TARGET_PATH: "packages/pkg",
-        INPUT_VERSION: version,
+    execFileSync(
+      process.execPath,
+      [runtime, "release-drafter-config", sourceFile, configFile],
+      {
+        env: {
+          RELEASE_NAME_INPUT: name,
+          TAG_PREFIX: "@example/pkg@",
+          PACKAGE_NAME: "@example/pkg",
+          TARGET_PATH: "packages/pkg",
+          INPUT_VERSION: version,
+        },
       },
-    });
+    );
     return parse(readFileSync(configFile, "utf8"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
