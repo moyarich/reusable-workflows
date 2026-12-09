@@ -22,8 +22,8 @@ test("restores existing and removes newly created files when lockfile regenerati
       applyReleaseFileUpdates(
         root,
         [
-          { file: manifest, content: "updated" },
-          { file: changelog, content: "new" },
+          { file: manifest, content: "updated", original: "original" },
+          { file: changelog, content: "new", original: null },
         ],
         () => {
           writeFileSync(lock, "changed");
@@ -37,4 +37,16 @@ test("restores existing and removes newly created files when lockfile regenerati
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("rejects stale and duplicate updates before mutation", () => {
+  const root = mkdtempSync(join(tmpdir(), "release-integrity-"));
+  try {
+    const file = join(root, "package.json");
+    writeFileSync(file, "current");
+    const update = { file, content: "updated", original: "current" };
+    expect(() => applyReleaseFileUpdates(root, [{ ...update, original: "old" }])).toThrow("Stale release update");
+    expect(() => applyReleaseFileUpdates(root, [update, update])).toThrow("Duplicate release update");
+    expect(readFileSync(file, "utf8")).toBe("current");
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

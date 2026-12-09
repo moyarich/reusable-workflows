@@ -76,7 +76,8 @@ export function prepareReleaseChangelogs(
       )
         throw new Error("Invalid reviewed changelog notes: " + pkg.name);
       const file = resolve(root, pkg.directory, "CHANGELOG.md");
-      const original = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const snapshot = existsSync(file) ? readFileSync(file, "utf8") : null;
+      const original = snapshot ?? "";
       const gitNotes = () =>
         sources.git(root, pkg, publishedVersions[pkg.name], (baseline) =>
           baselines.set(pkg.name, baseline),
@@ -124,7 +125,7 @@ export function prepareReleaseChangelogs(
           ...releaseChangelogEntry(content, pkg.version),
         });
       } else if (content !== original) {
-        updates.push({ file, content });
+        updates.push({ file, content, original: snapshot });
       }
     }
   }

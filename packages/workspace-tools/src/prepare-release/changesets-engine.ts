@@ -49,7 +49,7 @@ export interface ChangesetsPlan {
     currentVersion: string;
     version: string;
   }[];
-  updates: { file: string; content: string }[];
+  updates: { file: string; content: string; original: string | null }[];
   pending: string[];
   dependencyNotes: Record<string, string>;
 }
@@ -85,6 +85,7 @@ export async function planChangesetsRelease(
   const initial = options.initialVersion ?? "0.1.0";
   if (!semver.valid(initial) || semver.prerelease(initial))
     throw new Error("Invalid initial stable version");
+  const originalsByFile = new Map<string, string>();
   const firstTargets = new Map<string, string>();
   const scratch = mkdtempSync(resolve(tmpdir(), "workspace-release-plan-"));
   try {
@@ -156,6 +157,7 @@ export async function planChangesetsRelease(
       const dir = resolve(scratch, directory);
       mkdirSync(dir, { recursive: true });
       const original = readFileSync(pkg.file, "utf8");
+      originalsByFile.set(pkg.file, original);
       const packageJson = JSON.parse(original);
       writeFileSync(resolve(dir, "package.json"), original);
       // Prevent Changesets from modifying private manifests or the actual checkout.
@@ -329,8 +331,8 @@ export async function planChangesetsRelease(
         relative(root, resolve(root, pkg.directory)),
       );
       const content = readFileSync(resolve(dir, "package.json"), "utf8");
-      const original = readFileSync(pkg.file, "utf8");
-      if (content !== original) updates.push({ file: pkg.file, content });
+      const original = originalsByFile.get(pkg.file)!;
+      if (content !== original) updates.push({ file: pkg.file, content, original });
     }
     // Report ahead-of-published packages not selected for release. The CLI
     // requires explicit reconciliation before writing; preview stays read-only.

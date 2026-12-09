@@ -1,7 +1,27 @@
-import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync, rmSync, lstatSync, realpathSync } from "node:fs";
+import { resolve, relative, isAbsolute, sep, dirname } from "node:path";
 import { execFileSync } from "node:child_process";
 import type { ChangesetsPlan } from "./changesets-engine.js";
+
+/** Reject stale, duplicate or out-of-workspace updates before any write. */
+export function validateReleaseFileUpdates(root: string, updates: ChangesetsPlan["updates"]): void {
+  const canonicalRoot = realpathSync(root);
+  const seen = new Set<string>();
+  for (const update of updates) {
+    const file = resolve(update.file);
+    const parent = realpathSync(dirname(file));
+    const canonical = resolve(parent, file.slice(dirname(file).length + (dirname(file).endsWith(sep) ? 0 : 1)));
+    const path = relative(canonicalRoot, canonical);
+    if (!path || path === ".." || path.startsWith(".." + sep) || isAbsolute(path))
+      throw new Error("Release update escapes workspace: " + update.file);
+    if (seen.has(canonical)) throw new Error("Duplicate release update: " + update.file);
+    seen.add(canonical);
+    const stat = lstatSync(file, { throwIfNoEntry: false });
+    if (stat && !stat.isFile()) throw new Error("Release update is not a regular file: " + file);
+    const current = stat ? readFileSync(file, "utf8") : null;
+    if (current !== update.original) throw new Error("Stale release update: " + file);
+  }
+}
 
 /** Apply release file updates and restore original files if lockfile regeneration fails. */
 export function applyReleaseFileUpdates(
@@ -9,7 +29,10 @@ export function applyReleaseFileUpdates(
   updates: ChangesetsPlan["updates"],
   regenerateLockfile: (root: string) => void = regenerateReleaseLockfile,
 ): void {
+  validateReleaseFileUpdates(root, updates);
   const lock = resolve(root, "package-lock.json");
+  const lockStat = lstatSync(lock, { throwIfNoEntry: false });
+  if (lockStat && !lockStat.isFile()) throw new Error("Lockfile is not a regular file: " + lock);
   const originals = new Map(
     updates.map(({ file }) => [
       file,
