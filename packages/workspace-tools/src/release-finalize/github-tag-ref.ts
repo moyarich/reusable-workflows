@@ -17,23 +17,36 @@ export function lookupGitHubTagRef(
       stdio: ["ignore", "pipe", "pipe"],
     }),
 ): GitHubTagRef {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || !tag ||
-      /[\r\n\0]/.test(tag))
+  if (
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
+    !tag ||
+    /[\r\n\0]/.test(tag)
+  )
     throw Error("Invalid GitHub tag lookup identity");
   let response: string;
   try {
-    response = request("repos/" + repository + "/git/ref/tags/" + encodeURIComponent(tag));
+    response = request(
+      "repos/" + repository + "/git/ref/tags/" + encodeURIComponent(tag),
+    );
   } catch (error) {
-    const stderr = String((error as { stderr?: unknown } | null)?.stderr ?? "").trimEnd();
+    const stderr = String(
+      (error as { stderr?: unknown } | null)?.stderr ?? "",
+    ).trimEnd();
     if (/\(HTTP 404\)$/.test(stderr)) return { state: "absent" };
     return { state: "unknown", reason: "GitHub tag lookup failed" };
   }
   try {
     const result = JSON.parse(response);
     const sha = result?.object?.sha;
-    if (result?.ref !== "refs/tags/" + tag || typeof sha !== "string" ||
-        !/^[a-f0-9]{40}$/i.test(sha))
-      return { state: "unknown", reason: "Invalid GitHub tag reference response" };
+    if (
+      result?.ref !== "refs/tags/" + tag ||
+      typeof sha !== "string" ||
+      !/^[a-f0-9]{40}$/i.test(sha)
+    )
+      return {
+        state: "unknown",
+        reason: "Invalid GitHub tag reference response",
+      };
     return { state: "present", sha };
   } catch {
     return { state: "unknown", reason: "Invalid GitHub tag reference JSON" };
@@ -44,6 +57,7 @@ export function lookupGitHubTagRef(
 export function requireKnownGitHubTagRef(
   result: GitHubTagRef,
 ): Exclude<GitHubTagRef, { state: "unknown" }> {
-  if (result.state === "unknown") throw Error(result.reason + "; state is unknown");
+  if (result.state === "unknown")
+    throw Error(result.reason + "; state is unknown");
   return result;
 }

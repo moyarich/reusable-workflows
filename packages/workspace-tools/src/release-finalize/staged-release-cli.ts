@@ -1,4 +1,7 @@
-import { requireKnownGitHubTagRef, lookupGitHubTagRef } from "./github-tag-ref.js";
+import {
+  requireKnownGitHubTagRef,
+  lookupGitHubTagRef,
+} from "./github-tag-ref.js";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -62,7 +65,9 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     commit: (tag: string): string =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
     tagExists: (tag: string) =>
-      !!tag && requireKnownGitHubTagRef(lookupGitHubTagRef(repo ?? "", tag)).state === "present",
+      !!tag &&
+      requireKnownGitHubTagRef(lookupGitHubTagRef(repo ?? "", tag)).state ===
+        "present",
     publish: (id: number, tag: string) => {
       const result = JSON.parse(
         gh(
