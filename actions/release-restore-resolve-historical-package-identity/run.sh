@@ -78,7 +78,7 @@ fi
 
 
 TAGS="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/tags?per_page=100" | jq -c '[.[][] | .name]')"
-RELEASES="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100")"
+RELEASES="$(workspace-tools github-releases "$ACTION_REPOSITORY")"
 SELECTION="$(
   jq -cn --argjson tags "$TAGS" --argjson releases "$RELEASES" '{tags: $tags, releases: $releases}' |
     workspace-tools recovery-release-selection "$RELEASE_TAG" "$MATCH_MODE"

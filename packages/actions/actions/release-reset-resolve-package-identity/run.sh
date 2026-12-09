@@ -36,7 +36,7 @@ fi
 echo "blocked=false" >> "$GITHUB_OUTPUT"
 
 BACKUP_RELEASE="$(
-  gh api --paginate --slurp "repos/$ACTION_REPOSITORY/releases?per_page=100" |
+  workspace-tools github-releases "$ACTION_REPOSITORY" |
     workspace-tools find-canonical-release "$RELEASE_TAG"
 )"
 

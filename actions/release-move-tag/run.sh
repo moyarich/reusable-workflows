@@ -11,7 +11,7 @@ if [ "$REQUIRE_BRANCH_HEAD" = "true" ] && [ "$(git rev-parse HEAD)" != "$RELEASE
   echo "::error::Target branch moved since resolution; refusing to move $RELEASE_TAG."
   exit 1
 fi
-gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+workspace-tools github-releases "$GH_REPO" |
   workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft >/dev/null
 PREVIOUS="$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}" 2>/dev/null || true)"
 {
@@ -30,7 +30,7 @@ if [ "$DRY_RUN" = "true" ]; then
 fi
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+workspace-tools github-releases "$GH_REPO" |
   workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft >/dev/null
 EXPECTED_REF="$(git rev-parse --verify "refs/tags/$RELEASE_TAG" 2>/dev/null || true)"
 git push --force-with-lease="refs/tags/$RELEASE_TAG:$EXPECTED_REF" origin "${RELEASE_COMMIT}:refs/tags/${RELEASE_TAG}"

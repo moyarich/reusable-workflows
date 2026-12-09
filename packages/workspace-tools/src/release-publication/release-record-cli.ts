@@ -1,3 +1,4 @@
+import { listGitHubReleases } from "../release-finalize/github-releases.js";
 import { Command } from "commander";
 import { execFileSync } from "node:child_process";
 import { readFileSync, appendFileSync } from "node:fs";
@@ -27,7 +28,7 @@ export function createReleaseRecordCommand(): Command {
         ),
       );
     const api: ReleaseRecordApi = {
-      list: () => gh(["--paginate", "--slurp", path + "?per_page=100"]),
+      list: () => listGitHubReleases(repo) as ReturnType<ReleaseRecordApi["list"]>,
       get: (id) => gh([path + "/" + id]),
       create: (fields) => gh(["--method", "POST", path], fields),
       update: (id, fields) =>

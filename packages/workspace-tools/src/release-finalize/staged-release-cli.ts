@@ -1,3 +1,4 @@
+import { listGitHubReleases } from "./github-releases.js";
 import {
   requireKnownGitHubTagRef,
   lookupGitHubTagRef,
@@ -39,14 +40,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   const get = (path: string) => JSON.parse(gh("api", path));
   const paginatedReleases = (): StagedGitHubRelease[] =>
-    JSON.parse(
-      gh(
-        "api",
-        "--paginate",
-        "--slurp",
-        "repos/" + repo + "/releases?per_page=100",
-      ),
-    ).flat();
+    listGitHubReleases(repo ?? "") as StagedGitHubRelease[];
   const api = {
     listReleases: paginatedReleases,
     updateBody: (id: number, body: string): StagedGitHubRelease =>

@@ -4,7 +4,7 @@ TAGS="$(
   gh api --paginate "repos/$GH_REPO/tags?per_page=100" --jq '.[].name'
 )"
 RELEASES="$(
-  gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name'
+  workspace-tools github-releases "$GH_REPO" | jq -r '.[].tag_name'
 )"
 CANDIDATES="$(
   {
@@ -63,8 +63,8 @@ TAG_EXISTS="$(jq -r '.state == "present"' <<< "$REF")"
 TAG_SHA="$(jq -r '.sha // ""' <<< "$REF")"
 
 MATCHING_RELEASES="$(
-  gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
-    jq -c --arg tag "$RESOLVED_TAG" '[.[][] | select(.tag_name == $tag)]'
+  workspace-tools github-releases "$GH_REPO" |
+    jq -c --arg tag "$RESOLVED_TAG" '[.[] | select(.tag_name == $tag)]'
 )"
 if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
   echo "::error::Several release records share $RESOLVED_TAG; cleanup requires an unambiguous release."

@@ -2,6 +2,7 @@ import { createRecoveryReportCommand } from "../release-finalize/recovery-report
 /** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
+import { createGitHubReleasesCommand } from "../release-finalize/github-releases-cli.js";
 import { createGitHubTagRefCommand } from "../release-finalize/github-tag-ref-cli.js";
 import { createRecoveryMutationGuardCommand } from "../release-finalize/recovery-mutation-guard-cli.js";
 import { createRecoveryOutputsCommand } from "../release-finalize/recovery-outputs-cli.js";
@@ -100,6 +101,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createRecoveryReleaseBackupCommand());
   program.addCommand(createRecoveryMutationGuardCommand());
   program.addCommand(createGitHubTagRefCommand());
+  program.addCommand(createGitHubReleasesCommand());
   program.addCommand(createRecoveryOutputsCommand());
   program.addCommand(createRecoveryReportCommand());
   program.addCommand(createPublicationGuardsCommand());

@@ -2,7 +2,7 @@ set -euo pipefail
 ENCODED_TAG="$(jq -rn --arg value "$RELEASE_TAG" '$value | @uri')"
 RELEASE_REF="repos/$GITHUB_REPOSITORY/git/refs/tags/$ENCODED_TAG"
 RELEASES_API="repos/$GITHUB_REPOSITORY/releases"
-RELEASE="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
+RELEASE="$(workspace-tools github-releases "$GITHUB_REPOSITORY" |
   workspace-tools recovery-mutation-guard "$RELEASE_TAG" "$RELEASE_ID")"
 IS_DRAFT="$(jq -r 'if . == null then "missing" else .draft end' <<< "$RELEASE")"
 
@@ -12,8 +12,8 @@ if [ "$DRY_RUN" = "true" ]; then
 fi
 
 if [ "$IS_DRAFT" = "false" ]; then
-  COMPETING="$(gh api --paginate --slurp "$RELEASES_API?per_page=100" |
-    jq -c '[.[][] | select(.draft)]' |
+  COMPETING="$(workspace-tools github-releases "$GITHUB_REPOSITORY" |
+    jq -c '[.[] | select(.draft)]' |
     workspace-tools find-canonical-release "$RELEASE_TAG")"
   if [ -n "$COMPETING" ]; then
     echo "::error::A matching draft already exists; reset cannot safely recreate this release."
@@ -40,7 +40,7 @@ fi
 # Reset deliberately removes the package's version tag, unlike
 # Restore which moves that tag to a selected historical commit.
 # Recheck the release after recreation and immediately before tag deletion.
-gh api --paginate --slurp "$RELEASES_API?per_page=100" |
+workspace-tools github-releases "$GITHUB_REPOSITORY" |
   workspace-tools recovery-mutation-guard "$RELEASE_TAG" --require-draft >/dev/null
 REF="$(workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$RELEASE_TAG")"
 if [ "$(jq -r '.state' <<< "$REF")" = present ]; then

@@ -1,6 +1,6 @@
 set -euo pipefail
 
-gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+workspace-tools github-releases "$GH_REPO" |
   workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID" >/dev/null
 
 ENCODED_TAG="$(jq -rn --arg value "$RESOLVED_TAG" '$value | @uri')"
@@ -17,7 +17,7 @@ if [ "$RELEASE_EXISTS" = "true" ] && [ -n "$RELEASE_ID" ]; then
 fi
 
 if [ "$TAG_EXISTS" = "true" ]; then
-  gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+  workspace-tools github-releases "$GH_REPO" |
     workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "" >/dev/null
   LIVE_REF="$(workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG")"
   LIVE_SHA="$(jq -r '.sha // ""' <<< "$LIVE_REF")"

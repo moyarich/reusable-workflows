@@ -8,9 +8,9 @@ if [ "$(jq -r '.state' <<< "$REF")" != absent ]; then
 fi
 
 RELEASE_STILL_EXISTS="$(
-  gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+  workspace-tools github-releases "$GH_REPO" |
     jq -r --arg tag "$RESOLVED_TAG" '
-      [.[][] | select(.tag_name == $tag)] | length
+      [.[] | select(.tag_name == $tag)] | length
     '
 )"
 
