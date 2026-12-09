@@ -88,5 +88,4 @@ export function createIssueDependencyTreeCommand(): Command {
         );
       },
     );
-
 }
