@@ -28,3 +28,5 @@ export * from "./recovery-audit-cli.js";
 export * from "./github-recovery-mutations.js";
 export * from "./release-delete-operation.js";
 export * from "./release-delete-operation-cli.js";
+export * from "./release-reset-operation.js";
+export * from "./release-reset-operation-cli.js";
