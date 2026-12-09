@@ -5,7 +5,7 @@ import type {
 } from "./preparation-report-types.js";
 import { readFileSync } from "node:fs";
 import semver from "semver";
-import { hasIncompatibleWorkspaceDependency } from "./release-package-selection.js";
+import { expandIncompatibleReleaseDependents } from "./release-package-selection.js";
 import {
   discoverReleasePreparationPackages,
   selectReleasePreparationPackages,
@@ -34,31 +34,19 @@ export function planNativeRelease(
       updates: [],
     };
 
-  const releaseSet = new Map(selected.map((pkg) => [pkg.manifest.name, pkg]));
-  // Expand the release set until every incompatible workspace dependent is included.
-  // Semver-compatible dependents can continue using their existing range.
-  let resolved: ReturnType<typeof resolveReleaseVersions>;
-  while (true) {
-    resolved = resolveReleaseVersions(
-      [...releaseSet.values()].map((p) => ({
-        name: p.manifest.name,
-        directory: p.directory,
-        version: p.manifest.version,
-      })),
+  const resolveSelection = (packages: typeof eligible) =>
+    resolveReleaseVersions(
+      packages.map(p => ({ name: p.manifest.name, directory: p.directory, version: p.manifest.version })),
       options,
     );
-    const versions = new Map(resolved.map((p) => [p.name, p.version]));
-    let added = false;
-    for (const pkg of eligible) {
-      if (releaseSet.has(pkg.manifest.name)) continue;
-      if (hasIncompatibleWorkspaceDependency(pkg.manifest, versions)) {
-        releaseSet.set(pkg.manifest.name, pkg);
-        added = true;
-      }
-    }
-    if (!added) break;
-  }
-  const versions = new Map(resolved.map((p) => [p.name, p.version]));
+  const expanded = expandIncompatibleReleaseDependents(
+    eligible,
+    selected,
+    pkg => pkg.manifest,
+    packages => new Map(resolveSelection(packages).map(p => [p.name, p.version])),
+  );
+  const resolved = resolveSelection(expanded.packages);
+  const versions = new Map(resolved.map(p => [p.name, p.version]));
   const updates: ReleaseFileUpdate[] = [];
   for (const pkg of eligible) {
     // Private applications consume local workspace packages; preparing a

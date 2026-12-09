@@ -63,6 +63,33 @@ export function hasIncompatibleWorkspaceDependency(
   );
 }
 
+/** Expand a selection to all transitively incompatible dependents.
+ * Version resolution is supplied by the caller and recomputed for each round.
+ * Returns the original selection order followed by newly included candidates.
+ */
+export function expandIncompatibleReleaseDependents<T>(
+  eligible: readonly T[],
+  selected: readonly T[],
+  manifest: (candidate: T) => WorkspaceManifest,
+  resolveVersions: (selection: T[]) => ReadonlyMap<string, string>,
+  nameOf: (candidate: T) => string = candidate => manifest(candidate).name,
+): { packages: T[]; versions: ReadonlyMap<string, string> } {
+  const included = new Map(selected.map(candidate => [nameOf(candidate), candidate]));
+  while (true) {
+    const packages = [...included.values()];
+    const versions = resolveVersions(packages);
+    let added = false;
+    for (const candidate of eligible) {
+      const name = nameOf(candidate);
+      if (!included.has(name) && hasIncompatibleWorkspaceDependency(manifest(candidate), versions)) {
+        included.set(name, candidate);
+        added = true;
+      }
+    }
+    if (!added) return { packages, versions };
+  }
+}
+
 interface DraftCandidate {
   name: string;
   directory: string;
@@ -127,29 +154,22 @@ export function selectChangedDraftPackages<T extends DraftCandidate>(
   );
 
   if (bump === "major" || bump === "minor" || bump === "patch") {
-    const plannedVersions = new Map<string, string>();
-    const rememberVersion = (pkg: T) => {
-      const version = semver.coerce(manifest(pkg).version);
-      const next = version && semver.inc(version, bump);
-      if (next) plannedVersions.set(pkg.name, next);
-    };
-    // Preserve the workflow's fixed-point expansion for transitive dependents.
-    for (const pkg of packages)
-      if (selected.has(pkg.name)) rememberVersion(pkg);
-    let added = true;
-    while (added) {
-      added = false;
-      for (const pkg of packages) {
-        if (
-          !selected.has(pkg.name) &&
-          hasIncompatibleWorkspaceDependency(manifest(pkg), plannedVersions)
-        ) {
-          selected.add(pkg.name);
-          rememberVersion(pkg);
-          added = true;
+    const expanded = expandIncompatibleReleaseDependents(
+      packages,
+      packages.filter(pkg => selected.has(pkg.name)),
+      manifest,
+      candidates => {
+        const versions = new Map<string, string>();
+        for (const pkg of candidates) {
+          const version = semver.coerce(manifest(pkg).version);
+          const next = version && semver.inc(version, bump);
+          if (next) versions.set(pkg.name, next);
         }
-      }
-    }
+        return versions;
+      },
+      pkg => pkg.name,
+    );
+    for (const pkg of expanded.packages) selected.add(pkg.name);
   }
   return packages.filter(({ name }) => selected.has(name));
 }
