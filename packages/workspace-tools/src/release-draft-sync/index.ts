@@ -7,3 +7,4 @@ export * from "./release-body-rules.js";
 export * from "./release-draft-sync.js";
 export * from "./release-note-rules.js";
 export * from "./release-validate-command.js";
+export * from "./release-draft-sync-cli.js";

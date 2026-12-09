@@ -91,27 +91,3 @@ export async function resolveWorkspaces({
   }
   return report;
 }
-
-export async function runResolveWorkspacesAction(): Promise<void> {
-  const args = Object.fromEntries(
-    process.argv
-      .slice(2)
-      .filter((a) => a.startsWith("--") && a.includes("="))
-      .map((a) => {
-        const i = a.indexOf("=");
-        return [a.slice(2, i), a.slice(i + 1)];
-      }),
-  );
-  await resolveWorkspaces({
-    cwd: args.cwd ?? process.cwd(),
-    packageSelector: args.package ?? "all",
-    range: args.range ?? "caret",
-    output: args.output ?? "resolve-workspaces.json",
-    write: process.argv.includes("--write"),
-  })
-    .then((report) => console.log(JSON.stringify(report, null, 2)))
-    .catch((error) => {
-      console.error(error);
-      process.exitCode = 1;
-    });
-}

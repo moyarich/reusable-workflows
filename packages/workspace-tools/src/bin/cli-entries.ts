@@ -34,13 +34,13 @@ import { createFindCanonicalReleaseCommand } from "../release-finalize/canonical
 import { createReleaseRecordCommand } from "../release-publication/release-record-cli.js";
 import { createPublicationContentCommand } from "../release-publication/publication-content-cli.js";
 import { createPublicationGuardsCommand } from "../release-publication/publication-guards-cli.js";
-import { runCheckDistAction } from "../check-dist/select.js";
-import { runCopyAction } from "../copy-files-to-another-repository/copy-files.js";
-import { runReleaseDraftSyncAction } from "../release-draft-sync/release-draft-sync.js";
-import { runValidateReleaseIdentityAction } from "../validate-release-identity/validate-release-identity.js";
-import { runVerifyWorkflowRunsAction } from "../verify-workflow-runs/verify-workflow-runs.js";
-import { runWorkflowDispatchAction } from "../workflow-dispatch/workflow-dispatch.js";
-import { resolveWorkspaces } from "../workspace/resolve-workspaces/index.js";
+import { createCheckDistCommand } from "../check-dist/check-dist-cli.js";
+import { createCopyFilesCommand } from "../copy-files-to-another-repository/copy-files-to-another-repository-cli.js";
+import { createReleaseDraftSyncCommand } from "../release-draft-sync/release-draft-sync-cli.js";
+import { createValidateReleaseIdentityCommand } from "../validate-release-identity/validate-release-identity-cli.js";
+import { createVerifyWorkflowRunsCommand } from "../verify-workflow-runs/verify-workflow-runs-cli.js";
+import { createWorkflowDispatchCommand } from "../workflow-dispatch/workflow-dispatch-cli.js";
+import { createResolveWorkspacesCommand } from "../workspace/resolve-workspaces/resolve-workspaces-cli.js";
 import { createValidateSchemaCommand } from "../validate-schema/validate-schema-command.js";
 
 import { createBrowserCommand } from "../browser-extension-publish/browser-extension-publish-command.js";
@@ -97,38 +97,12 @@ export function createRootCliCommand(): Command {
   program.addCommand(createSyncWorkflowChoicesCommand());
   program.addCommand(createSyncReleaseChoicesCommand());
   program.addCommand(createSyncReleaseSummaryCommand());
-  program.command("check-dist").action(() => runCheckDistAction());
-  program
-    .command("copy-files-to-another-repository")
-    .action(() => runCopyAction());
-  program
-    .command("release-draft-sync")
-    .action(() => runReleaseDraftSyncAction());
-  program
-    .command("validate-release-identity")
-    .action(() => runValidateReleaseIdentityAction());
-  program
-    .command("verify-workflow-runs")
-    .action(() => runVerifyWorkflowRunsAction());
-  program
-    .command("workflow-dispatch")
-    .action(() => runWorkflowDispatchAction());
-  program
-    .command("resolve-workspaces")
-    .option("--cwd <path>")
-    .option("--package <selector>", "Workspace selector", "all")
-    .option("--range <range>", "Dependency range", "caret")
-    .option("--output <file>", "Report file", "resolve-workspaces.json")
-    .option("--write", "Update manifests")
-    .action(async (options) => {
-      const report = await resolveWorkspaces({
-        cwd: options.cwd,
-        packageSelector: options.package,
-        range: options.range,
-        output: options.output,
-        write: options.write,
-      });
-      console.log(JSON.stringify(report, null, 2));
-    });
+  program.addCommand(createCheckDistCommand());
+  program.addCommand(createCopyFilesCommand());
+  program.addCommand(createReleaseDraftSyncCommand());
+  program.addCommand(createValidateReleaseIdentityCommand());
+  program.addCommand(createVerifyWorkflowRunsCommand());
+  program.addCommand(createWorkflowDispatchCommand());
+  program.addCommand(createResolveWorkspacesCommand());
   return program;
 }
