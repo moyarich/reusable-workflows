@@ -8,9 +8,31 @@ export function createRecoveryIdentityCommand(): Command {
     .argument("<package-directory>")
     .argument("<version>")
     .argument("<custom-tag-prefix>")
-    .addArgument(new Argument("<match-mode>").choices(["package-json", "exact"]))
+    .addArgument(
+      new Argument("<match-mode>").choices(["package-json", "exact"]),
+    )
     .argument("<exact-tag>")
-    .action((packageName: string, packageDirectory: string, version: string, customTagPrefix: string, matchMode: string, exactTag: string) => {
-      console.log(JSON.stringify(resolveRecoveryIdentity({ packageName, packageDirectory, version, customTagPrefix, matchMode, exactTag })));
-    });
+    .action(
+      (
+        packageName: string,
+        packageDirectory: string,
+        version: string,
+        customTagPrefix: string,
+        matchMode: string,
+        exactTag: string,
+      ) => {
+        console.log(
+          JSON.stringify(
+            resolveRecoveryIdentity({
+              packageName,
+              packageDirectory,
+              version,
+              customTagPrefix,
+              matchMode,
+              exactTag,
+            }),
+          ),
+        );
+      },
+    );
 }

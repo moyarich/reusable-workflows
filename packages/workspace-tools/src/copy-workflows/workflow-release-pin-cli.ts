@@ -12,7 +12,9 @@ export function createWorkflowReleasePinCommand(): Command {
   return new Command("workflow-release-pin")
     .argument("<tag>")
     .argument("<directory>")
-    .addArgument(new Argument("[mode]").choices(["preview", "write"]).default("preview"))
+    .addArgument(
+      new Argument("[mode]").choices(["preview", "write"]).default("preview"),
+    )
     .action((tag: string, directory: string, mode: string) => {
       if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag))
         throw Error("Invalid repository release tag");
@@ -40,7 +42,9 @@ export function createWorkflowReleasePinCommand(): Command {
         })
         .filter((item) => item.before !== item.after);
       // Validate all rewritten references against the exact resolved release tree before writing.
-      const tree = gh("repos/" + repo + "/git/trees/" + object.sha + "?recursive=1");
+      const tree = gh(
+        "repos/" + repo + "/git/trees/" + object.sha + "?recursive=1",
+      );
       if (tree.truncated || !Array.isArray(tree.tree))
         throw Error("Unable to verify complete release tree");
       const available = new Set<string>(
@@ -60,7 +64,10 @@ export function createWorkflowReleasePinCommand(): Command {
             !available.has(path + "/action.yaml")
           )
             throw Error(
-              "Release " + tag + " is missing referenced workflow or action: " + path,
+              "Release " +
+                tag +
+                " is missing referenced workflow or action: " +
+                path,
             );
         }
       }
