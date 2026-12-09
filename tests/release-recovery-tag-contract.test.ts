@@ -40,12 +40,12 @@ describe("release recovery tag contract", () => {
         ),
         "utf8",
       );
-      expect(action).toContain("workspace-tools recovery-identity");
+      expect(action).toContain(operation === "reset" ? "workspace-tools recovery-identity" : "workspace-tools restore-recovery-resolution");
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
       expect(source).toContain('node-version: "24"');
       expect(action).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
       expect(action).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
-      expect(action).toContain("workspace-tools recovery-release-backup");
+      if (operation === "reset") expect(action).toContain("workspace-tools recovery-release-backup");
       expect(snapshot).toContain('TAG="$EXACT_TAG"');
       const bulk = readFileSync(
         new URL(
