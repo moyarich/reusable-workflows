@@ -36,40 +36,9 @@ TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
 RELEASE_TAG="$(jq -er '.tag' <<< "$IDENTITY")"
 RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"
 
-NPM_REGISTRY_STATE="unknown"
-GITHUB_REGISTRY_STATE="unknown"
-
-for REGISTRY in "https://registry.npmjs.org" "https://npm.pkg.github.com"; do
-  REGISTRY_HOST="$(node -e 'console.log(new URL(process.argv[1]).host)' "$REGISTRY")"
-  NPMRC="$RUNNER_TEMP/restore-release-${REGISTRY_HOST}.npmrc"
-  {
-    printf 'registry=%s\n' "$REGISTRY"
-    if [[ "$PACKAGE_NAME" == @*/* ]]; then
-      printf '%s:registry=%s\n' "${PACKAGE_NAME%%/*}" "$REGISTRY"
-    fi
-    if [ "$REGISTRY_HOST" = "npm.pkg.github.com" ]; then
-      printf '//%s/:_authToken=%s\n' "$REGISTRY_HOST" "$GH_TOKEN"
-    fi
-  } > "$NPMRC"
-
-  REGISTRY_OUTPUT="$(
-    NPM_CONFIG_USERCONFIG="$NPMRC" npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version --registry "$REGISTRY" --prefix "$RUNNER_TEMP" 2>&1
-  )" && REGISTRY_STATUS=published || REGISTRY_STATUS=unknown
-
-  if [ "$REGISTRY_STATUS" != "published" ] &&
-     grep -Eq 'E404|404 Not Found|No match found|is not in this registry' <<< "$REGISTRY_OUTPUT"; then
-    REGISTRY_STATUS=missing
-  fi
-
-  case "$REGISTRY_HOST" in
-    registry.npmjs.org)
-      NPM_REGISTRY_STATE="$REGISTRY_STATUS"
-      ;;
-    npm.pkg.github.com)
-      GITHUB_REGISTRY_STATE="$REGISTRY_STATUS"
-      ;;
-  esac
-done
+REGISTRY_STATE="$(workspace-tools recovery-registry-state "$PACKAGE_NAME" "$PACKAGE_VERSION")"
+NPM_REGISTRY_STATE="$(jq -er '.npm' <<< "$REGISTRY_STATE")"
+GITHUB_REGISTRY_STATE="$(jq -er '.github' <<< "$REGISTRY_STATE")"
 
 ARTIFACT_EQUIVALENCE="not-required"
 MATCHED_REGISTRY=""

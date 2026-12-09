@@ -21,3 +21,5 @@ export * from "./release-record-cli.js";
 export * from "./release-record.js";
 export * from "./release-selection.js";
 export * from "./verify-extension-publication.js";
+export * from "./recovery-registry-state.js";
+export * from "./recovery-registry-state-cli.js";

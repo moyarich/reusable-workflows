@@ -6,11 +6,6 @@ PACKAGE_NAME="$(jq -er '.name' <<< "$PACKAGE")"
 PACKAGE_VERSION="$(jq -er '.version' <<< "$PACKAGE")"
 CHANGELOG_PATH="$(jq -er '.changelogPath' <<< "$PACKAGE")"
 
-# Reset must inspect both supported publication registries.
-PUBLISH_REGISTRIES=(
-  "https://registry.npmjs.org"
-  "https://npm.pkg.github.com"
-)
 
 IDENTITY="$(workspace-tools recovery-identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$PACKAGE_VERSION" "$CUSTOM_TAG_PREFIX" "$MATCH_MODE" "$EXACT_TAG")"
 TAG_PREFIX="$(jq -er '.tagPrefix' <<< "$IDENTITY")"
@@ -19,47 +14,14 @@ RELEASE_NAME="$(jq -er '.releaseName' <<< "$IDENTITY")"
 RESET_COMMIT="$(git rev-parse HEAD)"
 PREVIOUS_TAG_COMMIT="$(git rev-list -n 1 "$RELEASE_TAG" 2>/dev/null || true)"
 
-PUBLISHED_REGISTRIES=()
-NPM_REGISTRY_STATE="missing"
-GITHUB_REGISTRY_STATE="missing"
-
-for REGISTRY in "${PUBLISH_REGISTRIES[@]}"; do
-  REGISTRY_HOST="$(node -e 'console.log(new URL(process.argv[1]).host)' "$REGISTRY")"
-  NPMRC="$RUNNER_TEMP/reset-release-${REGISTRY_HOST}.npmrc"
-  {
-    printf 'registry=%s\n' "$REGISTRY"
-    if [[ "$PACKAGE_NAME" == @*/* ]]; then
-      printf '%s:registry=%s\n' "${PACKAGE_NAME%%/*}" "$REGISTRY"
-    fi
-    if [ "$REGISTRY_HOST" = "npm.pkg.github.com" ]; then
-      printf '//%s/:_authToken=%s\n' "$REGISTRY_HOST" "$GH_TOKEN"
-    fi
-  } > "$NPMRC"
-
-  REGISTRY_OUTPUT="$(
-    NPM_CONFIG_USERCONFIG="$NPMRC" npm view "$PACKAGE_NAME@$PACKAGE_VERSION" version --registry "$REGISTRY" --prefix "$RUNNER_TEMP" 2>&1
-  )" && REGISTRY_STATUS=published || REGISTRY_STATUS=missing
-
-  case "$REGISTRY_HOST" in
-    registry.npmjs.org)
-      NPM_REGISTRY_STATE="$REGISTRY_STATUS"
-      ;;
-    npm.pkg.github.com)
-      GITHUB_REGISTRY_STATE="$REGISTRY_STATUS"
-      ;;
-  esac
-
-  if [ "$REGISTRY_STATUS" = "published" ]; then
-    PUBLISHED_REGISTRIES+=("$REGISTRY")
-    continue
-  fi
-
-  if ! grep -Eq 'E404|404 Not Found|No match found|is not in this registry' <<< "$REGISTRY_OUTPUT"; then
-    echo "::error::Unable to establish registry state for $PACKAGE_NAME@$PACKAGE_VERSION at $REGISTRY."
-    printf '%s\n' "$REGISTRY_OUTPUT"
-    exit 1
-  fi
-done
+REGISTRY_STATE="$(workspace-tools recovery-registry-state "$PACKAGE_NAME" "$PACKAGE_VERSION")"
+NPM_REGISTRY_STATE="$(jq -er '.npm' <<< "$REGISTRY_STATE")"
+GITHUB_REGISTRY_STATE="$(jq -er '.github' <<< "$REGISTRY_STATE")"
+if [ "$NPM_REGISTRY_STATE" = unknown ] || [ "$GITHUB_REGISTRY_STATE" = unknown ]; then
+  echo "::error::Unable to establish registry state for $PACKAGE_NAME@$PACKAGE_VERSION."
+  exit 1
+fi
+mapfile -t PUBLISHED_REGISTRIES < <(jq -r '.publishedRegistries[]' <<< "$REGISTRY_STATE")
 
 {
   echo "# Registry publication state"
