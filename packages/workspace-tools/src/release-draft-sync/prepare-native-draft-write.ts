@@ -1,5 +1,11 @@
-import { selectCanonicalRelease, type ReleaseCandidate } from "../release-finalize/find-canonical-release.js";
-import { writeReleaseMarker, type ReleaseIdentity } from "../release-identity/release-marker.js";
+import {
+  selectCanonicalRelease,
+  type ReleaseCandidate,
+} from "../release-finalize/find-canonical-release.js";
+import {
+  writeReleaseMarker,
+  type ReleaseIdentity,
+} from "../release-identity/release-marker.js";
 import { readPublication } from "../release-publication/publication.js";
 
 export interface NativeDraftCandidate extends ReleaseCandidate {
@@ -21,19 +27,28 @@ export function prepareNativeDraftWrite(
 ) {
   const { identity, name, existingId, readExistingBody, readBody } = options;
   const tag = identity.tag;
-  if (!tag || !identity.version || !name) throw Error("Missing release identity");
+  if (!tag || !identity.version || !name)
+    throw Error("Missing release identity");
   const selection = selectCanonicalRelease(releases, tag);
-  if (selection.action === "skipped") return { eligible: false as const, reason: "already published" };
+  if (selection.action === "skipped")
+    return { eligible: false as const, reason: "already published" };
   const existing = selection.release;
   if (existing && readPublication(existing.body)?.tag === tag)
     return { eligible: false as const, reason: "already staged" };
   if (String(existing?.id ?? "") !== existingId)
     throw Error("Draft identity changed during reconciliation; rerun");
-  if (existing && (existing.body ?? "").trimEnd() !== readExistingBody().trimEnd())
+  if (
+    existing &&
+    (existing.body ?? "").trimEnd() !== readExistingBody().trimEnd()
+  )
     throw Error("Draft notes changed during reconciliation; rerun");
   const body = writeReleaseMarker(readBody(), identity);
-  const reserved = /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;
-  if (reserved.test(body)) throw Error("Curated notes contain a literal Release Drafter version token");
+  const reserved =
+    /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;
+  if (reserved.test(body))
+    throw Error(
+      "Curated notes contain a literal Release Drafter version token",
+    );
   let nonce = "MOYA_LITERAL_DOLLAR";
   while (body.includes(nonce)) nonce += "_";
   const config = {

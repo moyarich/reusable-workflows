@@ -19,7 +19,12 @@ const workflow = readFileSync(
   ),
   "utf8",
 );
-const runtime = fileURLToPath(new URL("./bin/workspace-tools.mjs", import.meta.resolve("@moyarich/workspace-tools")));
+const runtime = fileURLToPath(
+  new URL(
+    "./bin/workspace-tools.mjs",
+    import.meta.resolve("@moyarich/workspace-tools"),
+  ),
+);
 
 const tag = "@example/mdx@0.1.1";
 const body = "# Fixed\n\nPreserve `$CHANGES` and `$HOME` in examples.\n";

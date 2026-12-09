@@ -1,7 +1,10 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
-import { createHasDraftPackageChangesCommand, createPrepareNativeDraftWriteCommand } from "../release-draft-sync/native-draft-write-cli.js";
+import {
+  createHasDraftPackageChangesCommand,
+  createPrepareNativeDraftWriteCommand,
+} from "../release-draft-sync/native-draft-write-cli.js";
 import { createSelectExistingPackageDraftsCommand } from "../prepare-release/select-existing-package-drafts-cli.js";
 import { createDraftReleaseVersionCommand } from "../release-identity/draft-release-version-cli.js";
 import { createReleaseDrafterConfigCommand } from "../prepare-release/release-drafter-config-cli.js";
