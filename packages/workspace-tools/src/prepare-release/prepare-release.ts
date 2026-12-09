@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
 import {
@@ -84,11 +84,10 @@ export function hasChangesSinceRelease(
 }
 
 /** Prepare package manifests without publishing, tagging, or creating releases. */
-export function prepareRelease(
+export function planNativeRelease(
   root: string,
   selector: string,
   options: ReleaseVersionOptions,
-  write = false,
 ) {
   const rootManifest = JSON.parse(
     readFileSync(resolve(root, "package.json"), "utf8"),
@@ -111,7 +110,7 @@ export function prepareRelease(
   if (!selected.length && selector !== "all")
     throw new Error("No publishable package matches " + selector);
   if (!selected.length)
-    return { schemaVersion: 1, packages: [], changedFiles: [] };
+    return { manifest: { schemaVersion: 1, packages: [], changedFiles: [] }, updates: [] };
 
   const releaseSet = new Map(selected.map((pkg) => [pkg.manifest.name, pkg]));
   // Expand the release set until every incompatible workspace dependent is included.
@@ -191,20 +190,5 @@ export function prepareRelease(
       version: p.version,
     })),
   };
-  if (write) {
-    for (const update of updates) writeFileSync(update.file, update.content);
-    if (updates.length)
-      execFileSync(
-        "npm",
-        [
-          "install",
-          "--package-lock-only",
-          "--ignore-scripts",
-          "--no-audit",
-          "--no-fund",
-        ],
-        { cwd: root, stdio: "inherit" },
-      );
-  }
-  return { ...manifest, changedFiles: updates.map((u) => u.file) };
+  return { manifest: { ...manifest, changedFiles: updates.map((u) => u.file) }, updates };
 }

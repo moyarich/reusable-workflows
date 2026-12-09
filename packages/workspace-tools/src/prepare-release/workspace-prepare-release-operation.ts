@@ -5,8 +5,8 @@ import {
   type ReleasePreparationState,
 } from "./release-preparation-state.js";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
-import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
-import { planChangesetsRelease } from "./changesets-engine.ts";
+import { planNativeRelease, hasChangesSinceRelease } from "./prepare-release.ts";
+import { planChangesetsRelease, type ChangesetsPlan } from "./changesets-engine.ts";
 import type { GitReleaseBaseline } from "./git-release-notes.js";
 import {
   prepareReleaseChangelogs,
@@ -45,7 +45,7 @@ export interface WorkspacePrepareReleaseOptions {
 }
 
 /** Execute release preparation with explicit options. */
-export async function runWorkspacePrepareRelease(
+export async function planWorkspacePrepareRelease(
   values: WorkspacePrepareReleaseOptions,
   root = process.cwd(),
 ) {
@@ -70,6 +70,7 @@ export async function runWorkspacePrepareRelease(
       outputNotes)
   )
     throw new Error("Draft scope requires a single read-only automatic plan");
+  let updates: ChangesetsPlan["updates"] = [];
   const warnings: string[] = [];
   const generatedChangelogs: GeneratedReleaseChangelog[] = [];
   let report: {
@@ -91,25 +92,20 @@ export async function runWorkspacePrepareRelease(
     !supportsChangesets
   )
     throw new Error("Changelog flags require the stable Changesets engine");
-  const result = supportsChangesets
-    ? await prepareWithChangesets()
-    : prepareRelease(
-        root,
-        values.package,
-        {
-          mode: values.versionMode,
-          bump: values.versionBump,
-          initialVersion: values.initialVersion,
-          exactVersion: values.exactVersion,
-        },
-        values.write === true,
-      );
-  return {
-    manifest: result,
-    report,
-    changelogs: generatedChangelogs,
-    warnings,
-  };
+  let manifest;
+  if (supportsChangesets) {
+    manifest = await prepareWithChangesets();
+  } else {
+    const native = planNativeRelease(root, values.package, {
+      mode: values.versionMode,
+      bump: values.versionBump,
+      initialVersion: values.initialVersion,
+      exactVersion: values.exactVersion,
+    });
+    manifest = native.manifest;
+    updates = native.updates;
+  }
+  return { manifest, report, changelogs: generatedChangelogs, warnings, updates };
 
   async function prepareWithChangesets() {
     const state: ReleasePreparationState = values.changesetsState
@@ -244,8 +240,9 @@ export async function runWorkspacePrepareRelease(
         throw new Error(
           "Review pending packages before writing: " + unresolved.join(", "),
         );
-      applyReleaseFileUpdates(root, plan.updates);
+
     }
+    updates = plan.updates;
     report = {
       packages: plan.packages.map((pkg) => ({
         name: pkg.name,
@@ -271,4 +268,12 @@ export async function runWorkspacePrepareRelease(
       pending: plan.pending,
     };
   }
+}
+
+/** Plan and optionally apply a release using the shared transactional writer. */
+export async function runWorkspacePrepareRelease(values: WorkspacePrepareReleaseOptions, root = process.cwd()) {
+  const plan = await planWorkspacePrepareRelease(values, root);
+  if (values.write) applyReleaseFileUpdates(root, plan.updates);
+  const { updates, ...result } = plan;
+  return result;
 }
