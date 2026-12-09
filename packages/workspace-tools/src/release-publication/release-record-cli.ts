@@ -28,7 +28,8 @@ export function createReleaseRecordCommand(): Command {
         ),
       );
     const api: ReleaseRecordApi = {
-      list: () => listGitHubReleases(repo) as ReturnType<ReleaseRecordApi["list"]>,
+      list: () =>
+        listGitHubReleases(repo) as ReturnType<ReleaseRecordApi["list"]>,
       get: (id) => gh([path + "/" + id]),
       create: (fields) => gh(["--method", "POST", path], fields),
       update: (id, fields) =>

@@ -7,8 +7,12 @@ export function createGitHubReleasesCommand(): Command {
     .argument("<repository>")
     .option("--allow-unknown")
     .action((repository: string, options: { allowUnknown?: boolean }) => {
-      console.log(JSON.stringify(options.allowUnknown
-        ? queryGitHubReleases(repository)
-        : listGitHubReleases(repository)));
+      console.log(
+        JSON.stringify(
+          options.allowUnknown
+            ? queryGitHubReleases(repository)
+            : listGitHubReleases(repository),
+        ),
+      );
     });
 }
