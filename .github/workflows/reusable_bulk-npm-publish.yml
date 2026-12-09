@@ -109,6 +109,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
+      - name: Install Workspace Tools package
+        uses: ./.github/release/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Plan dependency levels
         id: plan
         uses: ./.github/release/actions/bulk-npm-publish-plan-dependency-levels
