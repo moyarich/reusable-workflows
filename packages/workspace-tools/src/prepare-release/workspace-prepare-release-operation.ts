@@ -4,7 +4,10 @@ import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
 import type { GitReleaseBaseline } from "./git-release-notes.js";
-import { prepareReleaseChangelogs, type GeneratedReleaseChangelog } from "./release-changelog-preparation.js";
+import {
+  prepareReleaseChangelogs,
+  type GeneratedReleaseChangelog,
+} from "./release-changelog-preparation.js";
 import {
   discoverPublishedVersions,
   PublicationLookupError,
@@ -218,9 +221,17 @@ export async function runWorkspacePrepareRelease(
     });
     const selectedNames = new Set(selected.map((p) => p.manifest.name));
     const approved = state.approvedTargets ?? {};
-    const preparedNotes = prepareReleaseChangelogs(root, plan, publishedVersions, {
-      all: allChangelogs, fromGit: values.changelogFromGit, outputNotes, changelogs: state.changelogs,
-    });
+    const preparedNotes = prepareReleaseChangelogs(
+      root,
+      plan,
+      publishedVersions,
+      {
+        all: allChangelogs,
+        fromGit: values.changelogFromGit,
+        outputNotes,
+        changelogs: state.changelogs,
+      },
+    );
     generatedChangelogs.push(...preparedNotes.changelogs);
     plan.updates.push(...preparedNotes.updates);
     const baselines = preparedNotes.baselines;
