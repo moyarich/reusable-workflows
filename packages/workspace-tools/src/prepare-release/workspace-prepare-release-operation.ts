@@ -20,7 +20,10 @@ import {
 } from "./publication-state.ts";
 import semver from "semver";
 import { draftPlanningPackages } from "./draft-planning-packages.ts";
-import { discoverReleasePreparationPackages, selectReleasePreparationPackages } from "./release-preparation-packages.js";
+import {
+  discoverReleasePreparationPackages,
+  selectReleasePreparationPackages,
+} from "./release-preparation-packages.js";
 import { execFileSync } from "node:child_process";
 
 export interface WorkspacePrepareReleaseOptions {
@@ -120,7 +123,12 @@ export async function planWorkspacePrepareRelease(
       ? loadReleasePreparationState(resolve(root, values.changesetsState))
       : {};
     const eligible = discoverReleasePreparationPackages(root);
-    const selected = selectReleasePreparationPackages(root, eligible, values.package, true);
+    const selected = selectReleasePreparationPackages(
+      root,
+      eligible,
+      values.package,
+      true,
+    );
     if (!selected.length && !Object.keys(state.approvedTargets ?? {}).length)
       return { schemaVersion: 1, packages: [], changedFiles: [] };
     const planningPackages = values.draftScope
@@ -267,7 +275,12 @@ export async function runWorkspacePrepareRelease(
 ) {
   const plan = await planWorkspacePrepareRelease(values, root);
   if (values.write) applyWorkspaceReleasePlan(root, plan);
-  return { manifest: plan.manifest, report: plan.report, changelogs: plan.changelogs, warnings: plan.warnings };
+  return {
+    manifest: plan.manifest,
+    report: plan.report,
+    changelogs: plan.changelogs,
+    warnings: plan.warnings,
+  };
 }
 
 /** Apply a reviewed workspace plan only when all pending packages are resolved. */

@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import semver from "semver";
 import { hasIncompatibleWorkspaceDependency } from "./release-package-selection.js";
-import { discoverReleasePreparationPackages, selectReleasePreparationPackages } from "./release-preparation-packages.js";
+import {
+  discoverReleasePreparationPackages,
+  selectReleasePreparationPackages,
+} from "./release-preparation-packages.js";
 import {
   resolveReleaseVersions,
   type ReleaseVersionOptions,
@@ -14,7 +17,12 @@ export function planNativeRelease(
   options: ReleaseVersionOptions,
 ) {
   const eligible = discoverReleasePreparationPackages(root);
-  const selected = selectReleasePreparationPackages(root, eligible, selector, options.mode !== "package-json" && options.mode !== "exact");
+  const selected = selectReleasePreparationPackages(
+    root,
+    eligible,
+    selector,
+    options.mode !== "package-json" && options.mode !== "exact",
+  );
   if (!selected.length)
     return {
       manifest: { schemaVersion: 1, packages: [], changedFiles: [] },

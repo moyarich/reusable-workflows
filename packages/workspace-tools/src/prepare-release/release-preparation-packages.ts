@@ -1,7 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { workspacePackages, packageInfo, type WorkspacePackage } from "../workspace/workspace.js";
+import {
+  workspacePackages,
+  packageInfo,
+  type WorkspacePackage,
+} from "../workspace/workspace.js";
 import { hasReleaseFileChanges } from "./release-package-selection.js";
 
 /** Only release packages whose source changed since their latest package tag.
@@ -75,20 +79,40 @@ export function hasChangesSinceRelease(
   }
 }
 
-
 /** Discover public packages, including a publishable root package. */
-export function discoverReleasePreparationPackages(root: string): WorkspacePackage[] {
-  const packages = workspacePackages(root).filter(pkg => pkg.manifest.private !== true);
-  const rootManifest = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+export function discoverReleasePreparationPackages(
+  root: string,
+): WorkspacePackage[] {
+  const packages = workspacePackages(root).filter(
+    (pkg) => pkg.manifest.private !== true,
+  );
+  const rootManifest = JSON.parse(
+    readFileSync(resolve(root, "package.json"), "utf8"),
+  );
   if (rootManifest.private !== true) packages.unshift(packageInfo(root, "."));
   return packages;
 }
 
 /** Select eligible packages by directory, name or basename; all optionally filters changed packages. */
-export function selectReleasePreparationPackages(root: string, eligible: WorkspacePackage[], selector: string, changedOnly: boolean): WorkspacePackage[] {
-  const selected = selector === "all"
-    ? changedOnly ? eligible.filter(pkg => hasChangesSinceRelease(root, pkg)) : eligible
-    : eligible.filter(pkg => [pkg.directory, pkg.manifest.name, pkg.directory.split("/").at(-1)].includes(selector));
-  if (!selected.length && selector !== "all") throw new Error("No publishable package matches " + selector);
+export function selectReleasePreparationPackages(
+  root: string,
+  eligible: WorkspacePackage[],
+  selector: string,
+  changedOnly: boolean,
+): WorkspacePackage[] {
+  const selected =
+    selector === "all"
+      ? changedOnly
+        ? eligible.filter((pkg) => hasChangesSinceRelease(root, pkg))
+        : eligible
+      : eligible.filter((pkg) =>
+          [
+            pkg.directory,
+            pkg.manifest.name,
+            pkg.directory.split("/").at(-1),
+          ].includes(selector),
+        );
+  if (!selected.length && selector !== "all")
+    throw new Error("No publishable package matches " + selector);
   return selected;
 }
