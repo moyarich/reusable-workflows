@@ -145,6 +145,6 @@ describe("npm registry result identity", () => {
   it("requires one valid publication result per selected registry", () => {
     expect(aggregate).toContain("workspace-tools registry-results");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
-    expect(aggregate).toContain("workspace-tools registry-results");
+    expect(aggregate).toContain('workspace-tools registry-results "${files[@]}"');
   });
 });

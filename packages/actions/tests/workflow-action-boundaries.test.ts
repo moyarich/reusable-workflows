@@ -43,9 +43,10 @@ describe("workflow action boundaries", () => {
       for (const name of readdirSync(directory)) {
         if (name !== "action.yml" && !name.endsWith(".sh")) continue;
         const content = readFileSync(new URL(name, directory), "utf8");
+        const executable = name === "action.yml" ? (parse(content).runs?.steps ?? []).map((step: {run?: string}) => step.run ?? "").join("\n") : content;
         if (
           /WORKSPACE_TOOLS_BIN|\bworkspace-tools (?:[a-z][a-z-]*)\b/.test(
-            content,
+            executable,
           )
         )
           dependent.add(entry.name);
