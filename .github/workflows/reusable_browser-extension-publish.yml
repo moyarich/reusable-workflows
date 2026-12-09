@@ -123,8 +123,10 @@ jobs:
           persist-credentials: false
       - name: Resolve browser registry configuration
         id: registries
-        uses: ./.github/browser-publisher/actions/browser-extension-publish-resolve-browser-registry-configuration
+        uses: ./.github/browser-publisher/actions/resolve-publication-registries
         with:
+          artifact-type: browser
+          defaults-file: .github/browser-publisher/.github/reusable-configurations/browser-registries.yml
           registries-file: ${{ inputs.registries-file }}
           selection: ${{ inputs.registry || 'all' }}
 

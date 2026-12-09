@@ -225,10 +225,12 @@ jobs:
           persist-credentials: false
       - name: Resolve extension registry aliases
         id: registries
-        uses: ./.github/artifact-runtime/actions/vscode-publish-resolve-extension-registry-aliases
+        uses: ./.github/artifact-runtime/actions/resolve-publication-registries
         with:
+          artifact-type: vscode
+          defaults-file: .github/reusable-extension-registry-config/.github/reusable-configurations/vscode-registries.yml
           registries-file: ${{ inputs.registries-file }}
-          registry-selection: ${{ inputs.registry || 'openvsx' }}
+          selection: ${{ inputs.registry || 'openvsx' }}
 
       - name: Download canonical VSIX
         id: vsix
