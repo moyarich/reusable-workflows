@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  validateOptions,
+  validateCopyFilesOptions,
   type CopyOptions,
 } from "../../src/copy-files-to-another-repository/index";
 const subprocess = vi.hoisted(() => vi.fn());
@@ -55,7 +55,7 @@ afterEach(() => {
 describe("copy action publication modes", () => {
   it("rejects unknown modes before running subprocesses", () => {
     expect(() =>
-      validateOptions({ ...options, mode: "invalid" as CopyOptions["mode"] }),
+      validateCopyFilesOptions({ ...options, mode: "invalid" as CopyOptions["mode"] }),
     ).toThrow("Invalid copy mode");
     expect(subprocess).not.toHaveBeenCalled();
   });

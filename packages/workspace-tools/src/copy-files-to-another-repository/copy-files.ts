@@ -43,7 +43,7 @@ export interface CopyOptions {
  * @param o - Source, destination, credentials, and copy options.
  * @throws Error for unsafe paths, invalid references, missing credentials, or invalid modes.
  */
-export function validateOptions(o: CopyOptions): void {
+export function validateCopyFilesOptions(o: CopyOptions): void {
   if (
     !/^[\w.-]+\/[\w.-]+$/.test(o.sourceRepository) ||
     o.sourceRepository.split("/").some((part) => part === "." || part === "..")
@@ -119,7 +119,7 @@ export function copyFiles(options: CopyOptions): {
   pullRequestTitle?: string;
   pullRequestStatus?: "existing" | "created";
 } {
-  validateOptions(options);
+  validateCopyFilesOptions(options);
   const temp = mkdtempSync(join(tmpdir(), "copy-repository-"));
   const destination = join(temp, "destination");
   const auth =

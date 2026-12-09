@@ -11,7 +11,7 @@ const input = (name: string): string => {
 };
 
 /** Run identity validation using GitHub CLI and GitHub Actions outputs. */
-export function runAction(): void {
+export function runValidateReleaseIdentityAction(): void {
   const tag = input("release-tag");
   if (!tag) throw new Error("release-tag is required");
   const repository = process.env.GITHUB_REPOSITORY;

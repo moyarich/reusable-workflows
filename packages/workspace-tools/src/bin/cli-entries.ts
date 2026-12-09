@@ -36,8 +36,8 @@ import { createPublicationContentCommand } from "../release-publication/publicat
 import { createPublicationGuardsCommand } from "../release-publication/publication-guards-cli.js";
 import { runSelection as runCheckDistAction } from "../check-dist/select.js";
 import { runCopyAction } from "../copy-files-to-another-repository/copy-files.js";
-import { runAction as runReleaseDraftSyncAction } from "../release-draft-sync/release-draft-sync.js";
-import { runAction as runValidateReleaseIdentityAction } from "../validate-release-identity/validate-release-identity.js";
+import { runReleaseDraftSyncAction } from "../release-draft-sync/release-draft-sync.js";
+import { runValidateReleaseIdentityAction } from "../validate-release-identity/validate-release-identity.js";
 import { runVerifyWorkflowRunsAction } from "../verify-workflow-runs/verify-workflow-runs.js";
 import { runWorkflowDispatchAction } from "../workflow-dispatch/workflow-dispatch.js";
 import { resolveWorkspaces } from "../workspace/resolve-workspaces/index.js";

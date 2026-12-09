@@ -42,7 +42,7 @@ function setOutput(name: string, value: string): void {
     );
   }
 }
-function runAction(): void {
+function runReleaseDraftSyncAction(): void {
   const existingBodyFile = input("existing-body-file", true);
   const generatedBodyFile = input("generated-body-file", true);
   const outputFile = input("output-file", true);
@@ -83,4 +83,4 @@ function runAction(): void {
   setOutput("body-file", outputFile);
   setOutput("seed-sha", seedSha);
 }
-export { runAction };
+export { runReleaseDraftSyncAction };
