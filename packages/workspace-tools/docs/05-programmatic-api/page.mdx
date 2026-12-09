@@ -92,7 +92,7 @@ if (!result.valid) console.error(result.error);
 
 ## Feature entry points
 
-The following subpaths are relative to `@moyarich/workspace-tools/`. This is a selected reference, not the exhaustive exports map.
+The following subpaths are relative to `@moyarich/workspace-tools/`. These are explicitly supported module paths. Internal modules and executable entrypoints are not importable.
 
 | Capability                  | Subpath                                   |
 | --------------------------- | ----------------------------------------- |
@@ -115,7 +115,7 @@ The following subpaths are relative to `@moyarich/workspace-tools/`. This is a s
 | Package publication         | `publish/publish`                         |
 | JSDoc auditing              | `check-jsdoc/check-jsdoc`                 |
 
-Import modules using their actual compiled feature paths. JSON schemas use `schemas/<filename>`; executable commands are provided by npm `bin`. Short aliases are not supported. The public library modules compile to JavaScript with TypeScript declarations; VS Code can display available JSDoc, argument types and configuration property descriptions without running the CLI.
+Import modules using the explicit public exports map. JSON schemas use `schemas/<filename>`; executable commands are provided by npm `bin`. Short aliases are not supported. The public library modules compile to JavaScript with TypeScript declarations; VS Code can display available JSDoc, argument types and configuration property descriptions without running the CLI.
 
 ## Execution requirements
 

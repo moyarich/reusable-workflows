@@ -70,6 +70,12 @@ jobs:
             assert(existsSync(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools" + subpath))));
           }
           NODE
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          for (const path of ["cli", "bin/cli-entries", "release-publication/release-artifact-cli", "prepare-release/repository-release-plan-cli"]) {
+            assert.throws(() => import.meta.resolve("@moyarich/workspace-tools/" + path), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
+          }
+          NODE
           # Exercise the installed native parser through both public API and CLI.
           cat > jsdoc-smoke.ts <<'TS'
           /** Documented function. */
