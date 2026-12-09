@@ -22,9 +22,23 @@ outputs:
   valid:
     description: valid
     value: ${{ steps.operation.outputs.valid }}
+inputs:
+  release-tag:
+    description: release tag.
+    required: true
+  release-name:
+    description: release name.
+    required: true
+  registry-selection:
+    description: registry selection.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_NAME: ${{ inputs.release-name }}
+        REGISTRY_SELECTION: ${{ inputs.registry-selection }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

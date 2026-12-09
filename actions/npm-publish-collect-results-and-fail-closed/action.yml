@@ -13,9 +13,23 @@ outputs:
   result-json:
     description: result-json
     value: ${{ steps.operation.outputs.result-json }}
+inputs:
+  expected:
+    description: expected.
+    required: true
+  matrix-result:
+    description: matrix result.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        EXPECTED: ${{ inputs.expected }}
+        MATRIX_RESULT: ${{ inputs.matrix-result }}
+        DRY_RUN: ${{ inputs.dry-run }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

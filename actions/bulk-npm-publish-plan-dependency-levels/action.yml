@@ -31,9 +31,19 @@ outputs:
   level-7:
     description: level-7
     value: ${{ steps.operation.outputs.level-7 }}
+inputs:
+  packages-json:
+    description: packages json.
+    required: true
+  selector:
+    description: selector.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        PACKAGES_JSON: ${{ inputs.packages-json }}
+        SELECTOR: ${{ inputs.selector }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

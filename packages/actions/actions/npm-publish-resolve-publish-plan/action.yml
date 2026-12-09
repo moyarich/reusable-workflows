@@ -26,6 +26,18 @@ outputs:
     description: version
     value: ${{ steps.operation.outputs.version }}
 inputs:
+  package-selector:
+    description: package selector.
+    required: true
+  custom-registry-url:
+    description: custom registry url.
+    required: true
+  version-mode:
+    description: version mode.
+    required: true
+  exact-version:
+    description: exact version.
+    required: true
   tag:
     description: tag.
     required: true
@@ -35,5 +47,9 @@ runs:
     - id: operation
       shell: bash
       env:
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        CUSTOM_REGISTRY_URL: ${{ inputs.custom-registry-url }}
+        VERSION_MODE: ${{ inputs.version-mode }}
+        EXACT_VERSION: ${{ inputs.exact-version }}
         ACTION_TAG: ${{ inputs.tag }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

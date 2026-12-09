@@ -214,14 +214,14 @@ jobs:
 
       - name: Create release preparation branch and commit
         id: release
-        env:
-          PACKAGE_SELECTOR: ${{ inputs.package }}
-          TARGET_BRANCH: ${{ inputs.target-branch }}
-          VERSION_MODE: ${{ inputs.version-mode }}
-          VERSION_BUMP: ${{ inputs.version-bump }}
-          EXACT_VERSION: ${{ inputs.exact-version }}
-          RUN_ID: ${{ github.run_id }}
         uses: ./.github/reusable-workflows-runtime/actions/release-npm-prepare-create-release-preparation-branch-and-commit
+        with:
+          package-selector: ${{ inputs.package }}
+          target-branch: ${{ inputs.target-branch }}
+          version-mode: ${{ inputs.version-mode }}
+          version-bump: ${{ inputs.version-bump }}
+          exact-version: ${{ inputs.exact-version }}
+          run-id: ${{ github.run_id }}
 
       - name: Push preparation branch
         env:

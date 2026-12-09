@@ -448,21 +448,19 @@ jobs:
 
       - name: Resolve target release
         id: preview
-        env:
-          VERSION_MODE: ${{ inputs.version-mode || steps.typed.outputs.version-mode }}
-          GIT_REF: ${{ env.TARGET_BRANCH }}
         uses: ./.github/reusable-workflows-runtime/actions/release-npm-resolve-target-release
         with:
+          version-mode: ${{ inputs.version-mode || steps.typed.outputs.version-mode }}
+          git-ref: ${{ env.TARGET_BRANCH }}
           dry-run: ${{ steps.execution.outputs.dry-run }}
           package: ${{ inputs.package }}
 
       - name: Perform release
         id: release
         if: ${{ steps.execution.outputs.dry-run == 'false' }}
-        env:
-          VERSION_MODE: ${{ inputs.version-mode || steps.typed.outputs.version-mode }}
         uses: ./.github/reusable-workflows-runtime/actions/release-npm-perform-release
         with:
+          version-mode: ${{ inputs.version-mode || steps.typed.outputs.version-mode }}
           package: ${{ inputs.package }}
 
       - name: Verify dry run made no repository changes

@@ -29,6 +29,12 @@ outputs:
     description: status
     value: ${{ steps.operation.outputs.status }}
 inputs:
+  version-mode:
+    description: version mode.
+    required: true
+  git-ref:
+    description: git ref.
+    required: true
   dry-run:
     description: dry run.
     required: true
@@ -41,6 +47,8 @@ runs:
     - id: operation
       shell: bash
       env:
+        VERSION_MODE: ${{ inputs.version-mode }}
+        GIT_REF: ${{ inputs.git-ref }}
         ACTION_DRY_RUN: ${{ inputs.dry-run }}
         ACTION_PACKAGE: ${{ inputs.package }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

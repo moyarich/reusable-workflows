@@ -26,6 +26,9 @@ outputs:
     description: status
     value: ${{ steps.operation.outputs.status }}
 inputs:
+  version-mode:
+    description: version mode.
+    required: true
   package:
     description: package.
     required: true
@@ -35,5 +38,6 @@ runs:
     - id: operation
       shell: bash
       env:
+        VERSION_MODE: ${{ inputs.version-mode }}
         ACTION_PACKAGE: ${{ inputs.package }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

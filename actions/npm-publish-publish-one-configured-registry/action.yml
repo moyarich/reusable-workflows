@@ -13,9 +13,43 @@ outputs:
   status:
     description: status
     value: ${{ steps.operation.outputs.status }}
+inputs:
+  registry-alias:
+    description: registry alias.
+    required: true
+  registry-backend:
+    description: registry backend.
+    required: true
+  registry-url:
+    description: registry url.
+    required: true
+  source-name:
+    description: source name.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+  dist-tag:
+    description: dist tag.
+    required: true
+  expected-package-name:
+    description: expected package name.
+    required: true
+  expected-package-version:
+    description: expected package version.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        REGISTRY_ALIAS: ${{ inputs.registry-alias }}
+        REGISTRY_BACKEND: ${{ inputs.registry-backend }}
+        REGISTRY_URL: ${{ inputs.registry-url }}
+        SOURCE_NAME: ${{ inputs.source-name }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        DIST_TAG: ${{ inputs.dist-tag }}
+        EXPECTED_PACKAGE_NAME: ${{ inputs.expected-package-name }}
+        EXPECTED_PACKAGE_VERSION: ${{ inputs.expected-package-version }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

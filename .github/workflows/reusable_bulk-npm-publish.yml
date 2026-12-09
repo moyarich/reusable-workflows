@@ -111,10 +111,10 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Plan dependency levels
         id: plan
-        env:
-          PACKAGES_JSON: ${{ needs.discover.outputs.packages }}
-          SELECTOR: ${{ inputs.package }}
         uses: ./.github/release/actions/bulk-npm-publish-plan-dependency-levels
+        with:
+          packages-json: ${{ needs.discover.outputs.packages }}
+          selector: ${{ inputs.package }}
 
   stage-0:
     name: "Stage 1 · ${{ matrix.name }}"

@@ -7,9 +7,23 @@ outputs:
   targets-json:
     description: targets-json
     value: ${{ steps.operation.outputs.targets-json }}
+inputs:
+  config-file:
+    description: config file.
+    required: true
+  selection:
+    description: selection.
+    required: true
+  url-override:
+    description: url override.
+    required: true
 runs:
   using: composite
   steps:
     - id: operation
       shell: bash
+      env:
+        CONFIG_FILE: ${{ inputs.config-file }}
+        SELECTION: ${{ inputs.selection }}
+        URL_OVERRIDE: ${{ inputs.url-override }}
       run: bash "$GITHUB_ACTION_PATH/run.sh"

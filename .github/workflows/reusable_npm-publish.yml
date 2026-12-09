@@ -236,11 +236,11 @@ jobs:
 
       - name: Resolve registry configuration
         id: registries
-        env:
-          CONFIG_FILE: ${{ inputs.registries-file }}
-          SELECTION: ${{ inputs.registry }}
-          URL_OVERRIDE: ${{ inputs.registry-url }}
         uses: ./.github/reusable-registry-config/actions/npm-publish-resolve-registry-configuration
+        with:
+          config-file: ${{ inputs.registries-file }}
+          selection: ${{ inputs.registry }}
+          url-override: ${{ inputs.registry-url }}
 
       - uses: actions/setup-node@v7 # v7
         with:
@@ -280,16 +280,16 @@ jobs:
       - name: Resolve publish plan
         id: plan
         env:
-          PACKAGE_SELECTOR: ${{ inputs.package-directory }}
-          CUSTOM_REGISTRY_URL: ${{ env.EFFECTIVE_REGISTRY_URL }}
           BASE_CUSTOM_TOKEN: ${{ secrets.custom-registry-token }}
           BASE_NPM_TOKEN: ${{ secrets.npm-token }}
           BASE_GITHUB_TOKEN: ${{ github.token }}
-          VERSION_MODE: ${{ inputs.version-mode }}
-          EXACT_VERSION: ${{ inputs.exact-version }}
           NODE_AUTH_TOKEN: ${{ github.token }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-resolve-publish-plan
         with:
+          package-selector: ${{ inputs.package-directory }}
+          custom-registry-url: ${{ env.EFFECTIVE_REGISTRY_URL }}
+          version-mode: ${{ inputs.version-mode }}
+          exact-version: ${{ inputs.exact-version }}
           tag: ${{ inputs.tag }}
 
       - name: Validate requested version
@@ -306,10 +306,11 @@ jobs:
         id: release-state
         env:
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.plan.outputs.release-tag }}
-          RELEASE_NAME: ${{ steps.plan.outputs.release-name }}
-          REGISTRY_SELECTION: ${{ inputs.registry }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-verify-matching-github-release
+        with:
+          release-tag: ${{ steps.plan.outputs.release-tag }}
+          release-name: ${{ steps.plan.outputs.release-name }}
+          registry-selection: ${{ inputs.registry }}
 
       - name: Validate release identity marker
         if: ${{ steps.release-state.outputs.id != '' }}
@@ -330,14 +331,13 @@ jobs:
 
       - name: Resolve canonical package artifact
         id: canonical-artifact
-        env:
-          PACKAGE_NAME: ${{ steps.plan.outputs.name }}
-          PACKAGE_SELECTOR: ${{ inputs.package-directory }}
-          RELEASE_COMMIT: ${{ steps.plan.outputs.release-commit }}
-          RELEASE_ID: ${{ steps.release-state.outputs.id }}
-          PACKAGE_VERSION: ${{ steps.plan.outputs.version }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-resolve-canonical-package-artifact
         with:
+          package-name: ${{ steps.plan.outputs.name }}
+          package-selector: ${{ inputs.package-directory }}
+          release-commit: ${{ steps.plan.outputs.release-commit }}
+          release-id: ${{ steps.release-state.outputs.id }}
+          package-version: ${{ steps.plan.outputs.version }}
           release-tag: ${{ steps.plan.outputs.release-tag }}
 
       - name: Upload packed npm artifact
@@ -392,16 +392,17 @@ jobs:
       - name: Publish one configured registry
         id: publish
         env:
-          REGISTRY_ALIAS: ${{ matrix.target.alias }}
-          REGISTRY_BACKEND: ${{ matrix.target.registry }}
-          REGISTRY_URL: ${{ matrix.target.url }}
-          SOURCE_NAME: ${{ matrix.target.tokenSource }}
           REGISTRY_TOKEN: ${{ matrix.target.tokenSource == 'github-token' && github.token || secrets[matrix.target.tokenSource] }}
-          DRY_RUN: ${{ inputs.dry-run }}
-          DIST_TAG: ${{ needs.publish-package.outputs.distribution-tag }}
-          EXPECTED_PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}
-          EXPECTED_PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}
         uses: ./.github/release/actions/npm-publish-publish-one-configured-registry
+        with:
+          registry-alias: ${{ matrix.target.alias }}
+          registry-backend: ${{ matrix.target.registry }}
+          registry-url: ${{ matrix.target.url }}
+          source-name: ${{ matrix.target.tokenSource }}
+          dry-run: ${{ inputs.dry-run }}
+          dist-tag: ${{ needs.publish-package.outputs.distribution-tag }}
+          expected-package-name: ${{ needs.publish-package.outputs.package-name }}
+          expected-package-version: ${{ needs.publish-package.outputs.package-version }}
 
       - name: Record registry result
         if: ${{ always() }}
@@ -458,11 +459,11 @@ jobs:
           merge-multiple: false
       - name: Collect results and fail closed
         id: collect
-        env:
-          EXPECTED: ${{ needs.publish-package.outputs.targets-json }}
-          MATRIX_RESULT: ${{ needs.publish-matrix.result }}
-          DRY_RUN: ${{ inputs.dry-run }}
         uses: ./.github/reusable-workflows-runtime/actions/npm-publish-collect-results-and-fail-closed
+        with:
+          expected: ${{ needs.publish-package.outputs.targets-json }}
+          matrix-result: ${{ needs.publish-matrix.result }}
+          dry-run: ${{ inputs.dry-run }}
 
   mark-staged-release:
     name: "job: Record pending publication on release"
