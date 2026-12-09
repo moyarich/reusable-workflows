@@ -9,7 +9,8 @@ import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
 const runtime = fileURLToPath(
-  import.meta.resolve("@moyarich/workspace-tools/release/release-drafter-config"),
+  import.meta
+    .resolve("@moyarich/workspace-tools/release/release-drafter-config"),
 );
 const template = readFileSync(
   new URL("../../../../.github/release-drafter-template.yml", import.meta.url),
