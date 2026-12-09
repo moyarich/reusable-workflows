@@ -23,25 +23,11 @@ if ! jq -e '.eligibility.verified == true' <<< "$REGISTRY_STATE" >/dev/null; the
 fi
 mapfile -t PUBLISHED_REGISTRIES < <(jq -r '.publishedRegistries[]' <<< "$REGISTRY_STATE")
 
-{
-  echo "# Registry publication state"
-  echo
-  echo "| Registry | State | Reset action |"
-  echo "| --- | --- | --- |"
-  printf '| npmjs.org | **%s** | %s |\n' "$NPM_REGISTRY_STATE" "$([ "$NPM_REGISTRY_STATE" = "published" ] && echo "block" || echo "eligible")"
-  printf '| GitHub Packages | **%s** | %s |\n' "$GITHUB_REGISTRY_STATE" "$([ "$GITHUB_REGISTRY_STATE" = "published" ] && echo "block" || echo "eligible")"
-  echo
-} >> "$GITHUB_STEP_SUMMARY"
+printf '%s' "$REGISTRY_STATE" | workspace-tools recovery-report reset-registry >> "$GITHUB_STEP_SUMMARY"
 
 if [ "$(jq -r '.eligibility.resetAllowed' <<< "$REGISTRY_STATE")" != true ] && [ "$ACTION_DRY_RUN" = "true" ]; then
   echo "blocked=true" >> "$GITHUB_OUTPUT"
-  {
-    echo "## Reset preview blocked"
-    echo
-    echo "This package version is already published. Reset is prohibited."
-    echo "No release, Git tag, or registry state was changed."
-    echo "Restore can repair a published version only from its original source."
-  } >> "$GITHUB_STEP_SUMMARY"
+  workspace-tools recovery-report reset-blocked >> "$GITHUB_STEP_SUMMARY"
   exit 0
 fi
 if [ "$(jq -r '.eligibility.resetAllowed' <<< "$REGISTRY_STATE")" != true ]; then

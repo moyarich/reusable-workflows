@@ -1,3 +1,4 @@
+import { createRecoveryReportCommand } from "../release-finalize/recovery-report-cli.js";
 /** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
@@ -94,6 +95,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createFindCanonicalReleaseCommand());
   program.addCommand(createRecoveryReleaseSelectionCommand());
   program.addCommand(createRecoveryReleaseBackupCommand());
+  program.addCommand(createRecoveryReportCommand());
   program.addCommand(createPublicationGuardsCommand());
   program.addCommand(createPublicationContentCommand());
   program.addCommand(createReleaseRecordCommand());

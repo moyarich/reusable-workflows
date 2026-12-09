@@ -76,17 +76,7 @@ if [ "${#REGISTRY_ARGS[@]}" -gt 0 ]; then
 fi
 
 if [ "$ARTIFACT_EQUIVALENCE" = "mismatch" ]; then
-  {
-    echo
-    echo "## Artifact equivalence"
-    echo
-    echo "The candidate commit does not reproduce any published registry copy."
-    echo
-    echo
-    echo '~~~json'
-    jq '.' <<< "$EQUIVALENCE_RESULTS"
-    echo '~~~'
-  } >> "$GITHUB_STEP_SUMMARY"
+  printf '%s' "$EQUIVALENCE_RESULTS" | workspace-tools recovery-report restore-mismatch >> "$GITHUB_STEP_SUMMARY"
 
   jq -r '.[] | "Registry: \(.registry)\nError: \(.error // "none")\nDifferences: \((.result.differences // []) | join(", "))"' <<< "$EQUIVALENCE_RESULTS"
   echo "::error::Restore source does not match any published copy of $PACKAGE_NAME@$PACKAGE_VERSION."
@@ -152,44 +142,15 @@ fi
   echo "equivalence-results=$EQUIVALENCE_RESULTS"
 } >> "$GITHUB_OUTPUT"
 
-{
-  echo "# Restore release"
-  echo
-  echo "| Setting | Value |"
-  echo "| --- | --- |"
-  printf '| Package | `%s` |\n' "$PACKAGE_NAME"
-  printf '| Version | `%s` |\n' "$PACKAGE_VERSION"
-  printf '| Canonical release tag | `%s` |\n' "$RELEASE_TAG"
-  printf '| Matched existing tag | `%s` |\n' "${MATCHED_RELEASE_TAG:-none}"
-  printf '| Source kind | `%s` |\n' "$SOURCE_KIND"
-  printf '| Resolved source kind | `%s` |\n' "$RESOLVED_SOURCE_KIND"
-  printf '| Source value | `%s` |\n' "$SOURCE_VALUE"
-  printf '| Resolved restore commit | `%s` |\n' "$RELEASE_COMMIT"
-  printf '| Existing release backup | `%s` |\n' "${BACKUP_RELEASE_ID:-none}"
-  printf '| Finalized release (audit only) | `%s` |\n' "$AUDIT_FINALIZED"
-  printf '| Existing draft seed SHA | `%s` |\n' "${DRAFT_SEED_SHA:-none}"
-  printf '| Suggested manual seed SHA | `%s` |\n' "$SUGGESTED_SEED_SHA"
-  printf '| Configured package registry | `%s` |\n' "$PACKAGE_REGISTRY"
-  echo
-  echo "## Registry publication state"
-  echo
-  echo "| Registry | State |"
-  echo "| --- | --- |"
-  printf '| npmjs.org | **%s** |\n' "$NPM_REGISTRY_STATE"
-  printf '| GitHub Packages | **%s** |\n' "$GITHUB_REGISTRY_STATE"
-  echo
-  echo "## Artifact equivalence"
-  echo
-  printf 'Status: **%s**\n\n' "$ARTIFACT_EQUIVALENCE"
-  if [ "$ARTIFACT_EQUIVALENCE" = "matched" ]; then
-    printf 'Matched published copy: `%s`\n\n' "$MATCHED_REGISTRY"
-  elif [ "$ARTIFACT_EQUIVALENCE" = "not-required" ]; then
-    echo "No supported registry contains this exact version, so published-artifact equivalence is not required."
-    echo
-  fi
-  if [ "$EQUIVALENCE_RESULTS" != "[]" ]; then
-    echo '~~~json'
-    jq '.' <<< "$EQUIVALENCE_RESULTS"
-    echo '~~~'
-  fi
-} >> "$GITHUB_STEP_SUMMARY"
+jq -cn \
+  --argjson package "$PACKAGE" \
+  --argjson identity "$IDENTITY" \
+  --argjson source "$RESOLUTION" \
+  --argjson backup "$BACKUP" \
+  --argjson registry "$REGISTRY_STATE" \
+  --arg matchedTag "$MATCHED_RELEASE_TAG" \
+  --arg status "$ARTIFACT_EQUIVALENCE" \
+  --arg matchedRegistry "$MATCHED_REGISTRY" \
+  --argjson attempts "$EQUIVALENCE_RESULTS" \
+  '{package: $package, identity: $identity, source: $source, backup: $backup, registry: $registry, matchedTag: $matchedTag, status: $status, matchedRegistry: $matchedRegistry, attempts: $attempts}' |
+  workspace-tools recovery-report restore >> "$GITHUB_STEP_SUMMARY"
