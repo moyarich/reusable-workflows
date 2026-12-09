@@ -34,7 +34,6 @@ describe("workflow action boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-
   it("requires package initialization before actions that resolve installed exports", () => {
     const dependent = new Set<string>();
     for (const entry of readdirSync(source, { withFileTypes: true })) {
