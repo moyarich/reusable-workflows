@@ -8,11 +8,21 @@ export function createRecoveryMutationGuardCommand(): Command {
     .argument("<tag>")
     .argument("[expected-id]")
     .option("--require-draft")
-    .action((tag: string, expectedId: string | undefined, options: { requireDraft?: boolean }) => {
-      const records = JSON.parse(readFileSync(0, "utf8"));
-      console.log(JSON.stringify(verifyRecoveryMutation(records, tag, {
-        expectedId,
-        requireDraft: options.requireDraft,
-      })));
-    });
+    .action(
+      (
+        tag: string,
+        expectedId: string | undefined,
+        options: { requireDraft?: boolean },
+      ) => {
+        const records = JSON.parse(readFileSync(0, "utf8"));
+        console.log(
+          JSON.stringify(
+            verifyRecoveryMutation(records, tag, {
+              expectedId,
+              requireDraft: options.requireDraft,
+            }),
+          ),
+        );
+      },
+    );
 }

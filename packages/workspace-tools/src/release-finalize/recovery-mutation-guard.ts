@@ -15,8 +15,11 @@ export function verifyRecoveryMutation<T extends ReleaseCandidate>(
   )
     throw Error("Recovery release changed since resolution");
   if (release) {
-    if (!Number.isSafeInteger(release.id) || release.id <= 0 ||
-        typeof release.draft !== "boolean")
+    if (
+      !Number.isSafeInteger(release.id) ||
+      release.id <= 0 ||
+      typeof release.draft !== "boolean"
+    )
       throw Error("Invalid live recovery release");
     assertMutableRelease(release);
     if (options.requireDraft && !release.draft)
