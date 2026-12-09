@@ -1,12 +1,11 @@
 set -euo pipefail
-cli="$(node "$WORKSPACE_TOOLS_RESOLVE" release/publication-content)"
 if [[ ! -f "$CHANGELOG_FILE" ]]; then
   echo "::warning title=Missing changelog::No changelog file found. Add the package or repository changelog and review release notes."
 fi
 if [[ -n "$EXISTING_DRAFT_ID" ]]; then
-  gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" | node "$cli"
+  gh api "repos/$GITHUB_REPOSITORY/releases/$EXISTING_DRAFT_ID" | workspace-tools publication-content
 else
-  node "$cli"
+  workspace-tools publication-content
 fi
 if [[ -f "$CHANGELOG_FILE" ]] && ! tail -n +2 "$RUNNER_TEMP/changelog-section.md" | grep -q '[^[:space:]]'; then
   echo "::warning title=Missing versioned changelog data::Add release notes for the selected version to the changelog and review the release content."

@@ -92,14 +92,14 @@ describe("repository release workflow contract", () => {
       );
       if (name === "Inspect release state") {
         expect(action("inspect-release-state")).toContain(
-          'publication-guards)" draft',
+          "workspace-tools publication-guards draft",
         );
         expect(action("inspect-release-state")).toContain(
-          'publication-guards)" branch',
+          "workspace-tools publication-guards branch",
         );
       } else {
         expect(action("ensure-github-release")).toContain(
-          "release/release-record",
+          "workspace-tools release-record",
         );
       }
     }
@@ -107,7 +107,7 @@ describe("repository release workflow contract", () => {
 
   it("uses the version-matched shared input guard before resolving release content", () => {
     expect(action("validate-release-identity")).toContain(
-      'publication-guards)" inputs',
+      "workspace-tools publication-guards inputs",
     );
     expect(
       steps.indexOf(step("Checkout version-matched reusable workflow actions")),

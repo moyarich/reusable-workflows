@@ -99,12 +99,6 @@
     "./release/find-canonical-release": {
       "import": "./dist/release-finalize/canonical-release-cli.js"
     },
-    "./release/publication-content": {
-      "import": "./dist/release-publication/publication-content-cli.js"
-    },
-    "./release/publication-guards": {
-      "import": "./dist/release-publication/publication-guards-cli.js"
-    },
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },
@@ -119,9 +113,6 @@
     },
     "./release/release-package-selection": {
       "import": "./dist/prepare-release/release-package-selection-cli.js"
-    },
-    "./release/release-record": {
-      "import": "./dist/release-publication/release-record-cli.js"
     },
     "./release/release-target": {
       "import": "./dist/prepare-release/release-target-cli.js"

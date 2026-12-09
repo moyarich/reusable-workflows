@@ -1,6 +1,9 @@
 /** Executable root Commander CLI entrypoint. */
 
 import { Command } from "commander";
+import { createReleaseRecordCommand } from "../release-publication/release-record-cli.js";
+import { createPublicationContentCommand } from "../release-publication/publication-content-cli.js";
+import { createPublicationGuardsCommand } from "../release-publication/publication-guards-cli.js";
 import { runSelection as runCheckDistAction } from "../check-dist/select.js";
 import { runCopyAction } from "../copy-files-to-another-repository/copy-files.js";
 import { runAction as runReleaseDraftSyncAction } from "../release-draft-sync/release-draft-sync.js";
@@ -25,6 +28,9 @@ export function createRootCliCommand(): Command {
   const program = new Command()
     .name("workspace-tools")
     .description("Workspace Tools command-line utilities");
+  program.addCommand(createPublicationGuardsCommand());
+  program.addCommand(createPublicationContentCommand());
+  program.addCommand(createReleaseRecordCommand());
   program.addCommand(createValidateSchemaCommand());
   program.addCommand(createReleaseValidateCommand());
   program.addCommand(createBrowserCommand());

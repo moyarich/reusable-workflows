@@ -4,7 +4,7 @@ TAG_COMMIT="$(git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG^{commit}" |
 TARGET_COMMIT="$(git rev-parse HEAD)"
 if [[ -n "$EXPECTED_BRANCH" ]]; then
   live="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$EXPECTED_BRANCH" --jq .object.sha)"
-  node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/publication-guards)" branch "$TARGET_COMMIT" "$live"
+  workspace-tools publication-guards branch "$TARGET_COMMIT" "$live"
 fi
 
 if [ -n "$TAG_COMMIT" ] && [ "$TAG_COMMIT" != "$TARGET_COMMIT" ]; then
@@ -27,7 +27,7 @@ if [ -n "$EXISTING_DRAFT_ID" ] && { [ -z "$RELEASE" ] || [ "$(jq -r '.draft' <<<
 fi
 
 if [[ -n "$EXPECTED_DRAFT_BODY" ]]; then
-  node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/publication-guards)" draft <<< "$RELEASE"
+  workspace-tools publication-guards draft <<< "$RELEASE"
 fi
 
 {
