@@ -27,7 +27,12 @@ test("expands incompatible transitive dependencies and terminates on cycles", ()
     [consumer, addon, core, compatible],
     [core],
     (pkg) => pkg,
-    (packages) => packages.map(pkg => ({name: pkg.name, version: "2.0.0", currentVersion: pkg.version})),
+    (packages) =>
+      packages.map((pkg) => ({
+        name: pkg.name,
+        version: "2.0.0",
+        currentVersion: pkg.version,
+      })),
     (pkg) => pkg.name,
   );
   expect(result.packages.map((pkg) => pkg.name)).toEqual([
@@ -36,7 +41,11 @@ test("expands incompatible transitive dependencies and terminates on cycles", ()
     "consumer",
   ]);
   expect(result.versions.size).toBe(3);
-  expect(result.resolved.map(pkg => pkg.currentVersion)).toEqual(["1.0.0", "1.0.0", "1.0.0"]);
+  expect(result.resolved.map((pkg) => pkg.currentVersion)).toEqual([
+    "1.0.0",
+    "1.0.0",
+    "1.0.0",
+  ]);
 });
 
 test("empty selection remains empty", () => {

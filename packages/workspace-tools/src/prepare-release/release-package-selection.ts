@@ -2,8 +2,10 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
-import { workspaceDependencyFields, type WorkspaceManifest } from "../workspace/workspace.js";
-
+import {
+  workspaceDependencyFields,
+  type WorkspaceManifest,
+} from "../workspace/workspace.js";
 
 /**
  * Determine whether changed files warrant release preparation.
@@ -61,7 +63,10 @@ export function hasIncompatibleWorkspaceDependency(
  * Version resolution is supplied by the caller and recomputed for each round.
  * Returns the original selection order followed by newly included candidates.
  */
-export function expandIncompatibleReleaseDependents<T, R extends { name: string; version: string }>(
+export function expandIncompatibleReleaseDependents<
+  T,
+  R extends { name: string; version: string },
+>(
   eligible: readonly T[],
   selected: readonly T[],
   manifest: (candidate: T) => WorkspaceManifest,
@@ -74,7 +79,9 @@ export function expandIncompatibleReleaseDependents<T, R extends { name: string;
   while (true) {
     const packages = [...included.values()];
     const resolved = resolveVersions(packages);
-    const versions = new Map(resolved.map(record => [record.name, record.version]));
+    const versions = new Map(
+      resolved.map((record) => [record.name, record.version]),
+    );
     let added = false;
     for (const candidate of eligible) {
       const name = nameOf(candidate);

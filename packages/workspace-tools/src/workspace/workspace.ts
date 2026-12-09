@@ -16,8 +16,16 @@ export const workspaceDependencyFields = [
 ] as const;
 
 /** Collect unique names across all workspace dependency declarations. */
-export function workspaceDependencyNames(manifest: WorkspaceManifest): string[] {
-  return [...new Set(workspaceDependencyFields.flatMap(field => Object.keys(manifest[field] ?? {})))];
+export function workspaceDependencyNames(
+  manifest: WorkspaceManifest,
+): string[] {
+  return [
+    ...new Set(
+      workspaceDependencyFields.flatMap((field) =>
+        Object.keys(manifest[field] ?? {}),
+      ),
+    ),
+  ];
 }
 
 /**

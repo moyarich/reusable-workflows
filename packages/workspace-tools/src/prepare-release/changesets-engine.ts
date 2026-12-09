@@ -27,7 +27,10 @@ import { applyReleasePlan } from "@changesets/apply-release-plan";
 import { defaultConfig } from "@changesets/config";
 import semver from "semver";
 
-import { workspaceDependencyFields, type WorkspacePackage } from "../workspace/workspace.js";
+import {
+  workspaceDependencyFields,
+  type WorkspacePackage,
+} from "../workspace/workspace.js";
 import type { PublishedVersions } from "./publication-state.ts";
 
 const config: Parameters<typeof assembleReleasePlan>[2] = {

@@ -1,4 +1,7 @@
-import { workspaceDependencyNames, type WorkspacePackage } from "../workspace/workspace.ts";
+import {
+  workspaceDependencyNames,
+  type WorkspacePackage,
+} from "../workspace/workspace.ts";
 
 /** Keep draft planning within the selected dependency-connected components. */
 export function draftPlanningPackages(
@@ -11,7 +14,9 @@ export function draftPlanningPackages(
   while (changed) {
     changed = false;
     for (const { manifest } of eligible) {
-      const dependencies = workspaceDependencyNames(manifest).filter(name => names.has(name));
+      const dependencies = workspaceDependencyNames(manifest).filter((name) =>
+        names.has(name),
+      );
       if (
         !included.has(manifest.name) &&
         !dependencies.some((name) => included.has(name))
