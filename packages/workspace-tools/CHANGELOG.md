@@ -4,83 +4,44 @@ All notable user-facing changes to the installable `@moyarich/workspace-tools` p
 
 Reusable GitHub workflows and standalone actions are released separately from `moyarich/reusable-workflows`.
 
-## [Unreleased]
-
-### Changed
-
-- Share workspace declaration normalization and matching across tracked and working-tree discovery without changing their selection boundaries.
-- Share persistent draft selection, staged baseline resolution, recovery identity and explicit directory/name tag scope policies.
-- Provide registry result aggregation with exact destination coverage and separate existing-version checksum evidence.
-
-### Fixed
-
-- Reject malformed, duplicate or unsupported publication markers and require at least one mandatory registry in staged publication metadata.
-- Require matching npm archive checksum evidence before release finalization; registry availability alone is insufficient.
-
 ## [0.3.0] - 2026-12-06
 
-### Upgrade notes
+### Breaking changes
 
-- **Workflow compatibility:** Moving shared implementation into Workspace Tools does not by itself require changes to reusable workflow callers. Direct CLI consumers must review the following changes; workflow interface changes are tracked in the repository changelog.
-
-- **Breaking — discovery JSON contract:** `discover-packages --json` and `--pretty-json` return an object containing `included`, `filtered` and `total`, rather than a bare package array. Update scripts to read `.included`; excluded packages include filter reasons and scoped-package access guidance.
-- **New programmatic imports:** Use compiled feature paths such as `@moyarich/workspace-tools/workspace/workspace`, `@moyarich/workspace-tools/release-identity/release-marker`, and `@moyarich/workspace-tools/prepare-release/changesets-engine`. Unlike 0.2.1, which shipped executables without a public export map, the package now exposes compiled feature modules. Import the copy configuration schema from `@moyarich/workspace-tools/schemas/copy-config.schema.json`. Existing npm executable names remain available.
-- **Runtime requirements:** The package declares Node.js >=24.11.0 and npm 11 as its package manager. The JSDoc checker now requires an Oxc native binding for the host platform, installed through npm's optional dependencies.
+- `discover-packages --json` and `--pretty-json` now return an object with `included`, `filtered`, and `total`. Update scripts that previously expected a package array to read `.included`.
+- Requires Node.js 24.11.0 or newer. Install optional npm dependencies to enable the JSDoc checker's native parser.
 
 ### Added
 
-#### Package discovery and release approval
-
-- **npm eligibility reporting:** Discover public candidates without requiring `publishConfig`; exclude `private: true` by default and distinguish scoped access guidance from actual registry permissions. Use `--require-publish-config` for explicit filtering.
-- **Approved release planning:** Run `workspace-approved-release --root . --manifest release-manifest.json --expected-sha <commit>` to validate package names, versions, paths and the exact checked-out commit, then emit dependency-ordered publication stages as JSON. The command does not publish or mutate files.
-
-#### Release preparation
-
-- **Automatic stable release planning:** `workspace-prepare-release --package all` selects changed publishable packages and uses the internal Changesets planner for stable auto/bump requests. No consumer Changesets configuration or separate Changesets CLI installation is required. Exact, package-json and prerelease requests continue to use the native version resolver.
-- **Internal dependency propagation:** Plan dependent package releases and update affected internal dependency ranges alongside selected package versions. Preserve private package protections and distinguish selected releases, approved targets and dependency-driven releases.
-- **Verified release state:** Supply `--changesets-state <path>` with published versions, approved targets, explicitly excluded pending packages and reviewed changelog notes. A null published version denotes a verified first publication, not a failed registry query.
-- **Preparation diagnostics:** Use `--manifest <path>` to export the release plan and `--report <path>` to inspect stable planning diagnostics, including published versions, selection reasons and unresolved pending releases. Without `--write`, preparation previews changes without updating manifests or the lockfile.
-
-- **Release target discovery:** Resolve repository and package release scopes separately from artifact types, including explicitly configured VS Code and browser extension targets. Repository releases do not imply npm publication.
-- **Release review operations:** Reuse preparation branch creation, review PR generation and approval selection across repository and package scopes. Report published, current and prepared versions, including pending declared versions that need review without another bump.
-
-#### Release notes
-
-- **Changelog preparation:** Use `--changelog` to finalize Keep a Changelog entries from existing Unreleased notes, reviewed state, GitHub draft notes and dependency changes. New entries use the UTC preparation date; existing versioned entries and historical sections are preserved.
-- **Git-derived notes:** Use `--changelog-from-git` to include package-scoped commit subjects since the verified published version tag. Routine maintenance-only commits are excluded unless marked breaking. Review generated notes before publication.
-- **Fileless release notes:** Use `--changelog-output stdout` for Markdown or `--changelog-output json` for a release plan with structured changelog entries (name, version, date, Markdown and categorized notes). Neither mode writes physical changelogs, even with `--write`; version and dependency updates can still be applied. These options support stable auto/bump planning.
-
-#### CLI and programmatic APIs
-
-- **JSDoc coverage:** Run `npm exec -- workspace-check-jsdoc src` to identify undocumented TypeScript functions, methods, callbacks and signatures, with file, line and column diagnostics. Use `--json --no-assert` for machine-readable, report-only results. Coverage measures comment presence, not documentation quality.
-- **New combined automation CLI:** Run `npm exec -- workspace-tools --help` to discover commands. Access schema validation, Workspace Tools setup and source selection, release validation, browser extension publishing, workflow copying and workflow/release choice or summary synchronization through `workspace-tools`.
-- **Typed feature APIs:** Publish compiled JavaScript modules, TypeScript declarations and JSON schemas. Reuse workspace discovery, dependency planning, release identity, canonical release lookup, registry verification, release preparation and schema validation directly from the npm package.
-- **Release verification APIs:** Share canonical archive identity, registry publication checks, required/optional registry policy and release finalization logic across consumers. Support metadata-only recovery using verified publication information without treating recovery as a new publication.
+- **Release preparation:** Use `workspace-prepare-release` to preview or prepare stable releases across workspaces, automatically select changed packages, and update affected internal dependency ranges. No separate Changesets installation or configuration is required.
+- **Release planning reports:** Export a proposed release manifest with `--manifest <path>` and inspect publication baselines, selection reasons, and pending releases with `--report <path>`. Changes are applied only with `--write`.
+- **Explicit publication state:** Use `--changesets-state <path>` to provide verified published versions, approved targets, excluded packages, and reviewed release notes. A null published version represents a verified first release.
+- **Changelog generation:** Use `--changelog` to finalize release notes and `--changelog-from-git` to include package-scoped commit subjects. Use `--changelog-output stdout` or `json` to generate notes without writing changelog files.
+- **Approved release planning:** Use `workspace-approved-release` to verify selected package identities, versions, and the reviewed commit, and produce dependency-ordered publication stages without publishing.
+- **Package discovery:** View included and excluded packages with filtering reasons. Discover public packages without requiring `publishConfig`, or enable strict filtering with `--require-publish-config`.
+- **Release targets:** Discover repository, npm package, VS Code extension, and browser extension release targets independently.
+- **Unified CLI:** Run `workspace-tools --help` to discover schema validation, source selection, release validation, browser extension publishing, workflow copying, and workflow synchronization commands.
+- **JSDoc coverage:** Use `workspace-check-jsdoc src` to identify undocumented TypeScript declarations with source locations. Use `--json --no-assert` for machine-readable reporting without enforcing coverage.
+- **Programmatic API:** Import compiled Workspace Tools functions and TypeScript types directly from the npm package. JSON schemas are available through `@moyarich/workspace-tools/schemas/*`.
 
 ### Changed
 
-- **Shared release and registry APIs:** Centralize exact release content resolution, canonical GitHub Release reconciliation, publication guards and registry selection for npm and extension artifacts in Workspace Tools. Resolve registry configuration and validate endpoints consistently across artifact types.
-- **Verified workflow reference pinning:** Resolve caller references against the selected repository release and verify referenced workflow files exist, preserving the bootstrap workflow during synchronization.
-- **Package distribution:** The npm package retains its name and existing eight executable commands, and adds four executable entry points for approved release planning, release preparation, JSDoc checks and combined automation after moving from the original repository to `packages/workspace-tools` in reusable-workflows. The release archive now includes compiled library modules, declarations, README and changelog in addition to CLI binaries.
-- **Safer stable version planning:** Reconcile registry-published versions and approved targets before preparing manifests. Refuse ambiguous registry state, and require explicit review of unresolved pending releases before writing changes.
-- **JSDoc parser:** Use Oxc to parse TypeScript and TSX, report parse failures and calculate diagnostic positions from source offsets. Native parser bindings are runtime dependencies of the compiled CLI rather than embedded in executable bundles.
-- **TypeScript API consistency:** Convert release preparation, publication-state and changelog modules to strict TypeScript; expose typed planning results, Git baselines, changelog links and registry state. Improve JSDoc for public declarations and configuration properties so editor hover and parameter hints are more informative.
-- **Archive portability:** Use JavaScript ZIP and tar libraries for artifact validation and browser extension packaging rather than invoking external ZIP, unzip, tar or Python commands. This reduces operating-system toolchain requirements for npm consumers.
+- Existing executable names remain available alongside `workspace-prepare-release`, `workspace-approved-release`, `workspace-check-jsdoc`, and `workspace-tools`.
+- Release preparation reconciles verified registry versions before applying changes and requires review of unresolved pending releases.
+- Archive validation and browser extension packaging no longer require external ZIP, tar, or Python commands for the supported operations.
+- Public APIs include typed release planning, discovery, identity, publication verification, and schema validation results.
 
 ### Fixed
 
-- **Native TypeScript compatibility:** Use explicit source extensions in workspace discovery and typed preparation reporting so release planning and review helpers can run directly from the checked-out TypeScript source.
-- **Release reconciliation safeguards:** Reject unexpected changes to release record identity and reviewed publication state rather than overwriting a conflicting release.
-- **Automatic version rollback:** Recognize both directory-scoped and package-name-scoped historical tags and avoid resolving an automatic version below the manifest's existing version.
-- **Explicit release selection:** `workspace-prepare-release --package all --version-mode package-json` or `exact` includes all publishable packages, even when unchanged since their last tags. Automatic and bump planning retain change-based selection.
-- **Unchanged packages and private roots:** Avoid unnecessary version and lockfile churn, preserve compatible internal ranges, and skip private workspace manifests, including private roots without versions.
-- **Historical artifact recovery:** When script-free package equivalence fails for a historical package with packaging lifecycle scripts, rebuild using its locked dependencies in the detached historical worktree and compare the resulting files again without bypassing equivalence checks.
-- **GitHub draft identity:** Recognize canonical release metadata even when GitHub returns an opaque `untagged-*` draft identifier. Reuse the matching draft by release ID; prefer an already published canonical release and reject competing ambiguous legacy drafts instead of creating duplicates.
-- **Registry verification:** Accept supported npm registry response shapes, verify canonical tag and archive identity, and compare npm archive checksums before finalizing a staged release. Preserve notes and assets while required publication checks remain pending.
-- **Advanced internal dependency ranges:** Preserve dependency graph edges when an ahead-of-published manifest range excludes the planning baseline; use the synthetic baseline only for planning, not as a replacement for the original manifest range.
-- **Preparation rollback:** Restore original manifests, changelogs and lockfile if applying the stable release plan fails during lockfile regeneration.
-- **Archive verification:** Compare npm companion ZIP entries and file bytes in-process, rejecting unexpected or duplicate entries.
-- **Windows compatibility:** Standalone installation, build, unit tests and installed JSDoc API/CLI smoke tests have passed on Linux, Windows and macOS.
+- Prevent automatic version resolution from rolling back the version declared in a package manifest.
+- Include unchanged publishable packages when explicitly selecting `package-json` or `exact` version modes.
+- Preserve compatible internal dependency ranges and avoid unnecessary manifest or lockfile changes, including for private workspace roots.
+- Restore original manifests, changelogs, and lockfiles if release preparation fails during lockfile regeneration.
+- Recognize existing GitHub release drafts with temporary `untagged-*` identifiers and reject ambiguous or conflicting release identities.
+- Verify npm archive checksums before finalizing releases and reject malformed or conflicting publication metadata.
+- Preserve release notes and assets while required registry publication checks remain pending.
+- Verify historical package contents, including packages that require packaging lifecycle scripts to reproduce their published artifacts.
+- Reject unexpected or duplicate entries when validating companion ZIP archives.
 
 ## [0.2.1] - 2026-10-13
 
