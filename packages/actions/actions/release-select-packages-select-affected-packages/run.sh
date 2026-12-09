@@ -5,7 +5,7 @@ if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
   if [ "$INPUT_PACKAGE" = "all" ]; then
     if [ "$CHANGED_PACKAGES_ONLY" = "true" ]; then
       SELECTED="$(
-        PACKAGES_JSON="$PACKAGES_JSON" node .github/release/actions/release/release-package-selection.mjs
+        PACKAGES_JSON="$PACKAGES_JSON" node "$GITHUB_ACTION_PATH/../release/release-package-selection.mjs"
       )"
     else
       SELECTED="$PACKAGES_JSON"
