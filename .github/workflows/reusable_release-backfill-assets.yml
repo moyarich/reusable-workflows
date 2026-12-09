@@ -99,6 +99,11 @@ jobs:
             actions
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Install version-matched Workspace Tools package
+        uses: ./.github/artifact-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - name: Resolve published release and backfill policy
         id: plan
         env:

@@ -234,6 +234,22 @@ jobs:
             actions
           sparse-checkout-cone-mode: false
 
+      - name: Checkout version-matched reusable workflow actions
+        uses: actions/checkout@v7
+        with:
+          repository: moyarich/reusable-workflows
+          ref: ${{ job.workflow_sha }}
+          path: .github/reusable-workflows-runtime
+          persist-credentials: false
+          sparse-checkout: |
+            actions
+          sparse-checkout-cone-mode: false
+      - name: Resolve workspace tools CLI
+        id: workspace-tools
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Resolve registry configuration
         id: registries
         uses: ./.github/reusable-registry-config/actions/resolve-publication-registries
@@ -258,22 +274,6 @@ jobs:
         run: |
           set -euo pipefail
           npm install --include=optional
-
-      - name: Checkout version-matched reusable workflow actions
-        uses: actions/checkout@v7
-        with:
-          repository: moyarich/reusable-workflows
-          ref: ${{ job.workflow_sha }}
-          path: .github/reusable-workflows-runtime
-          persist-credentials: false
-          sparse-checkout: |
-            actions
-          sparse-checkout-cone-mode: false
-      - name: Resolve workspace tools CLI
-        id: workspace-tools
-        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
-        with:
-          workspace-tools-source: ${{ inputs.workspace-tools-source }}
 
       - name: Export workspace tools CLI path
         shell: bash
