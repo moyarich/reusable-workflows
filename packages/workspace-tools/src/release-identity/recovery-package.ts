@@ -34,7 +34,10 @@ export function validateRecoveryPackageSelector(selector: string): void {
 }
 
 /** Derive package metadata from a manifest independent of its source. */
-export function recoveryPackageIdentity(manifestPath: string, manifest: WorkspaceManifest) {
+export function recoveryPackageIdentity(
+  manifestPath: string,
+  manifest: WorkspaceManifest,
+) {
   const directory = posix.dirname(manifestPath);
   if (
     typeof manifest.name !== "string" ||

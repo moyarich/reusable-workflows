@@ -8,6 +8,8 @@ export function createRemoteRecoveryPackageCommand(): Command {
     .argument("<ref>")
     .argument("<selector>")
     .action((repository: string, ref: string, selector: string) => {
-      console.log(JSON.stringify(resolveRemoteRecoveryPackage(repository, ref, selector)));
+      console.log(
+        JSON.stringify(resolveRemoteRecoveryPackage(repository, ref, selector)),
+      );
     });
 }
