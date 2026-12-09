@@ -9,8 +9,12 @@ export function parseGitHubTagPages(response: string): string[] {
   const names = new Set<string>();
   for (const page of pages) {
     for (const record of page) {
-      if (typeof record?.name !== "string" || !record.name ||
-          /[\r\n\0]/.test(record.name) || names.has(record.name))
+      if (
+        typeof record?.name !== "string" ||
+        !record.name ||
+        /[\r\n\0]/.test(record.name) ||
+        names.has(record.name)
+      )
         throw Error("Invalid or duplicate GitHub tag record");
       names.add(record.name);
     }
@@ -30,7 +34,12 @@ export function listGitHubTags(
 ): string[] {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
     throw Error("Invalid GitHub repository");
-  return parseGitHubTagPages(request([
-    "api", "--paginate", "--slurp", "repos/" + repository + "/tags?per_page=100",
-  ]));
+  return parseGitHubTagPages(
+    request([
+      "api",
+      "--paginate",
+      "--slurp",
+      "repos/" + repository + "/tags?per_page=100",
+    ]),
+  );
 }
