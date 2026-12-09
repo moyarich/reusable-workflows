@@ -11,13 +11,7 @@ export function resolveRecoveryPackage(
   commit?: string,
 ) {
   const base = realpathSync(root);
-  if (
-    !selector ||
-    isAbsolute(selector) ||
-    selector.includes("\\") ||
-    selector.split("/").includes("..")
-  )
-    throw new Error("Invalid package selector: " + selector);
+  validateRecoveryPackageSelector(selector);
   if (commit !== undefined && !/^[a-f0-9]{40}$/i.test(commit))
     throw new Error("Expected a full historical commit SHA");
 
@@ -25,6 +19,22 @@ export function resolveRecoveryPackage(
     commit === undefined
       ? resolveCurrentManifest(base, selector)
       : resolveHistoricalManifest(base, selector, commit);
+  return recoveryPackageIdentity(manifestPath, manifest);
+}
+
+/** Validate package selectors consistently across repository sources. */
+export function validateRecoveryPackageSelector(selector: string): void {
+  if (
+    !selector ||
+    isAbsolute(selector) ||
+    selector.includes("\\") ||
+    selector.split("/").includes("..")
+  )
+    throw new Error("Invalid package selector: " + selector);
+}
+
+/** Derive package metadata from a manifest independent of its source. */
+export function recoveryPackageIdentity(manifestPath: string, manifest: WorkspaceManifest) {
   const directory = posix.dirname(manifestPath);
   if (
     typeof manifest.name !== "string" ||

@@ -27,7 +27,8 @@ describe("release recovery tag contract", () => {
         ),
         "utf8",
       );
-      expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
+      expect(snapshot).toContain("workspace-tools remote-recovery-package");
+      expect(snapshot).toContain("workspace-tools recovery-identity");
       const action = readFileSync(
         new URL(
           "../packages/actions/actions/" +
