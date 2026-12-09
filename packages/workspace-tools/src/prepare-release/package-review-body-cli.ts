@@ -24,6 +24,9 @@ export function createPackageReviewBodyCommand(): Command {
       ? JSON.parse(readFileSync(dir + "/review-publication.json", "utf8"))
       : {};
     const state = env.CHANGESETS_STATE ? JSON.parse(env.CHANGESETS_STATE) : {};
-    writeFileSync(dir + "/pr-body.md", renderPackageReviewBody({ packages, report, published, env, state }));
+    writeFileSync(
+      dir + "/pr-body.md",
+      renderPackageReviewBody({ packages, report, published, env, state }),
+    );
   });
 }

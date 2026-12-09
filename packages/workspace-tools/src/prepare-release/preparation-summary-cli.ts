@@ -54,8 +54,13 @@ export function createPreparationSummaryCommand(): Command {
           .join("\n\n") + "\n",
       );
     }
-    const notes = existsSync(dir + "/release-notes.md") ? readFileSync(dir + "/release-notes.md", "utf8") : undefined;
+    const notes = existsSync(dir + "/release-notes.md")
+      ? readFileSync(dir + "/release-notes.md", "utf8")
+      : undefined;
     if (!env.GITHUB_STEP_SUMMARY) throw Error("Missing GITHUB_STEP_SUMMARY");
-    appendFileSync(env.GITHUB_STEP_SUMMARY, renderPreparationSummary({ manifest, report, env, state, files, notes }));
+    appendFileSync(
+      env.GITHUB_STEP_SUMMARY,
+      renderPreparationSummary({ manifest, report, env, state, files, notes }),
+    );
   });
 }
