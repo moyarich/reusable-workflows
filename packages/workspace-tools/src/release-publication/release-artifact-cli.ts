@@ -17,9 +17,11 @@ export function createReleaseArtifactCommand(): Command {
     .argument("<name>")
     .argument("<version>")
     .argument("<variant>")
-    .action((type: ArtifactType, name: string, version: string, variant: string) => {
-      console.log(artifactName({ type, name, version, variant }));
-    });
+    .action(
+      (type: ArtifactType, name: string, version: string, variant: string) => {
+        console.log(artifactName({ type, name, version, variant }));
+      },
+    );
   command
     .command("verify")
     .addArgument(new Argument("<type>").choices(Object.keys(artifactTypes)))
@@ -28,10 +30,19 @@ export function createReleaseArtifactCommand(): Command {
     .argument("<variant>")
     .argument("<file>")
     .argument("[digest]")
-    .action((type: ArtifactType, name: string, version: string, variant: string, file: string, digest?: string) => {
-      const identity = { type, name, version, variant };
-      artifactName(identity);
-      console.log(verifyArtifact(file, identity, digest));
-    });
+    .action(
+      (
+        type: ArtifactType,
+        name: string,
+        version: string,
+        variant: string,
+        file: string,
+        digest?: string,
+      ) => {
+        const identity = { type, name, version, variant };
+        artifactName(identity);
+        console.log(verifyArtifact(file, identity, digest));
+      },
+    );
   return command;
 }
