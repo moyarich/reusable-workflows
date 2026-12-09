@@ -20,7 +20,10 @@ const workflow = readFileSync(
   "utf8",
 );
 const runtime = fileURLToPath(
-  new URL("../../../workspace-tools/dist/bin/workspace-tools.mjs", import.meta.url),
+  new URL(
+    "../../../workspace-tools/dist/bin/workspace-tools.mjs",
+    import.meta.url,
+  ),
 );
 
 const tag = "@example/mdx@0.1.1";

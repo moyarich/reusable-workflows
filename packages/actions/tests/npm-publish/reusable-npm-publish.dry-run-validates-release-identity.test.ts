@@ -45,7 +45,9 @@ describe("npm publish dry-run release identity validation", () => {
   it("uses version-matched manifest-name identity for both publication paths", () => {
     const plan = action("resolve-publish-plan");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
-    expect(plan).toContain('workspace-tools package-release-identity resolve "$1" "$2" "$3"');
+    expect(plan).toContain(
+      'workspace-tools package-release-identity resolve "$1" "$2" "$3"',
+    );
     expect(plan).toContain(
       'publish_identity "$PACKAGE_NAME" "$PACKAGE_DIRECTORY" "$REQUESTED_VERSION"',
     );

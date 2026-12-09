@@ -12,7 +12,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
-  new URL("../../../workspace-tools/dist/bin/workspace-tools.mjs", import.meta.url),
+  new URL(
+    "../../../workspace-tools/dist/bin/workspace-tools.mjs",
+    import.meta.url,
+  ),
 );
 const packages = [
   { name: "@example/ui", directory: "packages/ui", version: "0.2.0" },
