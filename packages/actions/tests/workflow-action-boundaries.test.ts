@@ -45,7 +45,10 @@ describe("workflow action boundaries", () => {
           ["-n", fileURLToPath(new URL(name, directory))],
           { encoding: "utf8" },
         );
-        expect(result.status, entry.name + "/" + name + ": " + result.stderr).toBe(0);
+        expect(
+          result.status,
+          entry.name + "/" + name + ": " + result.stderr,
+        ).toBe(0);
       }
     }
   });
