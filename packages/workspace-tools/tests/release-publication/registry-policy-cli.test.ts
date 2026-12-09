@@ -10,7 +10,10 @@ test("registry policy command writes selected and required registry targets", as
     const defaults = join(root, "defaults.yml");
     const output = join(root, "output");
     const env = join(root, "env");
-    writeFileSync(defaults, "registries:\n  npm:\n    url: https://registry.npmjs.org\n    backend: npm\n");
+    writeFileSync(
+      defaults,
+      "registries:\n  npm:\n    url: https://registry.npmjs.org\n    backend: npm\n",
+    );
     vi.stubEnv("CONFIG_FILE", "");
     vi.stubEnv("SELECTION", "npm");
     vi.stubEnv("URL_OVERRIDE", "");
