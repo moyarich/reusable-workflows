@@ -4,7 +4,7 @@ gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$R
 node --input-type=module <<'NODE'
 import { readFileSync, appendFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-const { findCanonicalRelease } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release/find-canonical-release"], { encoding: "utf8" }).trim());
+const { findCanonicalRelease } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-finalize/find-canonical-release"], { encoding: "utf8" }).trim());
 const { releaseIdentity } = await import((await import("node:child_process")).execFileSync("node", [process.env.WORKSPACE_TOOLS_RESOLVE, "release-identity/release-identity"], { encoding: "utf8" }).trim());
 const e = process.env;
 const packages = JSON.parse(e.DISCOVERED).included;
