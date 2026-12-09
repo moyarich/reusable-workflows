@@ -92,7 +92,7 @@ if (!result.valid) console.error(result.error);
 
 ## Feature entry points
 
-The following subpaths are relative to `@moyarich/workspace-tools/`. These are explicitly supported module paths. Internal modules and executable entrypoints are not importable.
+The following subpaths are relative to `@moyarich/workspace-tools/`. These are examples, not an exhaustive list. All compiled TypeScript modules, including CLI command factories, are importable by their actual module paths.
 
 | Capability                  | Subpath                                   |
 | --------------------------- | ----------------------------------------- |
@@ -115,7 +115,21 @@ The following subpaths are relative to `@moyarich/workspace-tools/`. These are e
 | Package publication         | `publish/publish`                         |
 | JSDoc auditing              | `check-jsdoc/check-jsdoc`                 |
 
-Import modules using the explicit public exports map. JSON schemas use `schemas/<filename>`; executable commands are provided by npm `bin`. Short aliases are not supported. The public library modules compile to JavaScript with TypeScript declarations; VS Code can display available JSDoc, argument types and configuration property descriptions without running the CLI.
+Import compiled modules using their extensionless package subpaths. JSON schemas use `schemas/<filename>`; executable commands are provided by npm `bin`. Short aliases are not supported. The public library modules compile to JavaScript with TypeScript declarations; VS Code can display available JSDoc, argument types and configuration property descriptions without running the CLI.
+
+## Compose CLI commands programmatically
+
+```ts
+import { createRootCliCommand } from "@moyarich/workspace-tools/bin/cli-entries";
+import { createReleaseArtifactCommand } from "@moyarich/workspace-tools/release-publication/release-artifact-cli";
+
+const program = createRootCliCommand();
+const artifact = createReleaseArtifactCommand();
+// Execute only when explicitly requested:
+// await artifact.parseAsync(["name", "npm", "example", "1.0.0", ""], { from: "user" });
+```
+
+Constructing or importing these command factories does not parse process arguments. Installed npm executables remain the command-line entry points.
 
 ## Execution requirements
 

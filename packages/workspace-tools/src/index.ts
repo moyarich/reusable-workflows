@@ -30,3 +30,4 @@ export * from "./validate-schema/index.js";
 export { runVerifyWorkflowRunsAction } from "./verify-workflow-runs/index.js";
 export * from "./workflow-dispatch/index.js";
 export * from "./workspace/index.js";
+export * from "./bin/cli-entries.js";

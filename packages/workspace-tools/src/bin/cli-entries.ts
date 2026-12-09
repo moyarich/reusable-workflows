@@ -1,4 +1,4 @@
-/** Executable root Commander CLI entrypoint. */
+/** Importable root Commander CLI factory. */
 
 import { Command } from "commander";
 import { createPackageReleaseIdentityCommand } from "../release-identity/package-release-identity-cli.js";
@@ -133,4 +133,3 @@ export function createRootCliCommand(): Command {
   return program;
 }
 
-await createRootCliCommand().parseAsync();
