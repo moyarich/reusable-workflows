@@ -7,3 +7,4 @@ export * from "./recovery-release-selection.js";
 export * from "./recovery-release-selection-cli.js";
 export * from "./recovery-release-backup.js";
 export * from "./recovery-release-backup-cli.js";
+export * from "./immutable-release-policy.js";

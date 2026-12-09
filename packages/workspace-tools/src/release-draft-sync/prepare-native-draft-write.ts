@@ -1,3 +1,4 @@
+import { assertMutableRelease } from "../release-finalize/immutable-release-policy.js";
 import {
   selectCanonicalRelease,
   type ReleaseCandidate,
@@ -42,6 +43,7 @@ export function prepareNativeDraftWrite(
     (existing.body ?? "").trimEnd() !== readExistingBody().trimEnd()
   )
     throw Error("Draft notes changed during reconciliation; rerun");
+  if (existing) assertMutableRelease(existing);
   const body = writeReleaseMarker(readBody(), identity);
   const reserved =
     /\$(?:RESOLVED_(?:VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?|TAG)|NEXT_(?:MAJOR|MINOR|PATCH|PRERELEASE)_VERSION(?:_MAJOR|_MINOR|_PATCH|_PRERELEASE)?)(?![A-Z_])/;

@@ -1,3 +1,4 @@
+import { releaseMutationDisposition, type ReleaseMutationDisposition } from "./immutable-release-policy.js";
 import { validateReleaseMarker } from "../release-identity/release-marker.js";
 
 export interface RecoveryReleaseBackupRecord {
@@ -13,7 +14,7 @@ export interface RecoveryReleaseBackup {
   bodyBase64: string;
   updatedAt: string;
   seedSha: string;
-  disposition: "eligible" | "audit-only" | "blocked";
+  disposition: ReleaseMutationDisposition;
 }
 
 /** Derive backup metadata and mutation eligibility from a release snapshot. */
@@ -37,8 +38,7 @@ export function prepareRecoveryReleaseBackup(
   if (
     !Number.isSafeInteger(release.id) ||
     release.id <= 0 ||
-    (release.body != null && typeof release.body !== "string") ||
-    (release.immutable !== undefined && typeof release.immutable !== "boolean")
+    (release.body != null && typeof release.body !== "string")
   )
     throw Error("Invalid recovery release record");
   const body = release.body ?? "";
@@ -54,10 +54,9 @@ export function prepareRecoveryReleaseBackup(
     bodyBase64: Buffer.from(body, "utf8").toString("base64"),
     updatedAt,
     seedSha,
-    disposition: !release.immutable
-      ? "eligible"
-      : operation === "restore" && (dryRun || skipFinalized)
-        ? "audit-only"
-        : "blocked",
+    disposition: releaseMutationDisposition(
+      release,
+      operation === "restore" && (dryRun || skipFinalized),
+    ),
   };
 }

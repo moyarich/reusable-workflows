@@ -1,3 +1,4 @@
+import { assertMutableRelease } from "./immutable-release-policy.js";
 import { selectCanonicalRelease } from "./find-canonical-release.ts";
 import {
   artifactName,
@@ -213,6 +214,7 @@ export async function finalizeRelease(
 ) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
+  assertMutableRelease(release);
   const selected = selectCanonicalRelease(await api.listReleases(), info.tag);
   if (selected.action === "skipped")
     return "skipped — canonical release already published";
@@ -234,6 +236,7 @@ export async function finalizeRelease(
       throw Error("Published release identity changed");
     return "already published";
   }
+  assertMutableRelease(current);
   if (
     current.id !== release.id ||
     current.tag_name !== release.tag_name ||
@@ -267,6 +270,7 @@ export async function recordPendingPublication(
   >,
 ) {
   if (!release.draft) throw Error("Release is no longer a draft");
+  assertMutableRelease(release);
   validatePublication(info, release);
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
@@ -287,6 +291,7 @@ export async function recordPendingPublication(
   const body = writePublication(release.body ?? "", info);
   if (body === release.body) return;
   const current = await api.release(release.id);
+  assertMutableRelease(current);
   if (
     !current.draft ||
     current.body !== release.body ||
@@ -375,7 +380,7 @@ export async function backfillRelease({
   if (!(await api.tagExists(tag))) throw Error("Canonical Git tag is missing");
   if (!release.assets.length)
     throw Error("Draft has no attached archives to verify");
-  if (release.immutable) throw Error("Draft is immutable");
+  assertMutableRelease(release);
 
   const info = {
     schemaVersion: 1,
@@ -414,12 +419,12 @@ export async function backfillRelease({
   );
   if (
     !current?.draft ||
-    current.immutable ||
     current.tag_name !== tag ||
     current.body !== release.body ||
     assetIdentity(current.assets) !== assetIdentity(release.assets)
   )
     throw Error("Draft changed during verification");
+  assertMutableRelease(current);
   assertUniqueDraft(current, currentReleases);
   if (!(await api.tagExists(tag)) || (await api.commit(tag)) !== info.commit)
     throw Error("Canonical tag changed during verification");
