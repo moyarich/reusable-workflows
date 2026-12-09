@@ -46,18 +46,14 @@ REF_ERROR="$(mktemp)"
 trap 'rm -f "$REF_ERROR"' EXIT
 if gh api "$RELEASE_REF" >/dev/null 2>"$REF_ERROR"; then
   gh api --method DELETE "$RELEASE_REF"
-elif ! grep -Eq '\(HTTP 404\)
-echo "::notice::Reset complete: release is draft (when present), and $RELEASE_TAG is absent."
- "$REF_ERROR"; then
+elif ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
   echo "::error::Cannot verify version tag $RELEASE_TAG before Reset."
   exit 1
 fi
 if gh api "$RELEASE_REF" >/dev/null 2>"$REF_ERROR"; then
   echo "::error::Version tag $RELEASE_TAG still exists after Reset."
   exit 1
-elif ! grep -Eq '\(HTTP 404\)
-echo "::notice::Reset complete: release is draft (when present), and $RELEASE_TAG is absent."
- "$REF_ERROR"; then
+elif ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
   echo "::error::Cannot verify version tag $RELEASE_TAG after Reset."
   exit 1
 fi
