@@ -4,16 +4,11 @@ gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
   workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "$RELEASE_ID" >/dev/null
 
 ENCODED_TAG="$(jq -rn --arg value "$RESOLVED_TAG" '$value | @uri')"
-REF_ERROR="$(mktemp)"
-trap 'rm -f "$REF_ERROR"' EXIT
-if REF="$(gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" 2>"$REF_ERROR")"; then
-  LIVE_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' <<< "$REF")"
-  if [ "$TAG_EXISTS" != "true" ] || [ "$LIVE_SHA" != "$EXPECTED_TAG_SHA" ]; then
-    echo "::error::Tag changed since resolution."
-    exit 1
-  fi
-elif [ "$TAG_EXISTS" = "true" ] || ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
-  echo "::error::Cannot confirm original tag state."
+REF="$(workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG")"
+LIVE_EXISTS="$(jq -r '.state == "present"' <<< "$REF")"
+LIVE_SHA="$(jq -r '.sha // ""' <<< "$REF")"
+if [ "$LIVE_EXISTS" != "$TAG_EXISTS" ] || [ "$LIVE_SHA" != "$EXPECTED_TAG_SHA" ]; then
+  echo "::error::Tag changed since resolution."
   exit 1
 fi
 
@@ -24,7 +19,8 @@ fi
 if [ "$TAG_EXISTS" = "true" ]; then
   gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
     workspace-tools recovery-mutation-guard "$RESOLVED_TAG" "" >/dev/null
-  LIVE_SHA="$(gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" --jq '.object.sha')"
+  LIVE_REF="$(workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG")"
+  LIVE_SHA="$(jq -r '.sha // ""' <<< "$LIVE_REF")"
   if [ "$LIVE_SHA" != "$EXPECTED_TAG_SHA" ]; then
     echo "::error::Tag changed before deletion."
     exit 1

@@ -14,3 +14,5 @@ export * from "./recovery-outputs.js";
 export * from "./recovery-outputs-cli.js";
 export * from "./recovery-mutation-guard.js";
 export * from "./recovery-mutation-guard-cli.js";
+export * from "./github-tag-ref.js";
+export * from "./github-tag-ref-cli.js";

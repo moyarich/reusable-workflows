@@ -58,17 +58,9 @@ else
   fi
 fi
 
-TAG_EXISTS=false
-TAG_SHA=""
-ENCODED_TAG="$(jq -rn --arg value "$RESOLVED_TAG" '$value | @uri')"
-REF_ERROR="$(mktemp)"
-if REF="$(gh api "repos/$GH_REPO/git/ref/tags/$ENCODED_TAG" 2>"$REF_ERROR")"; then
-  TAG_EXISTS=true
-  TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' <<< "$REF")"
-elif ! grep -Eq '\(HTTP 404\)$' "$REF_ERROR"; then
-  echo "::error::Cannot verify existing tag $RESOLVED_TAG; state is unknown."
-  exit 1
-fi
+REF="$(workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG")"
+TAG_EXISTS="$(jq -r '.state == "present"' <<< "$REF")"
+TAG_SHA="$(jq -r '.sha // ""' <<< "$REF")"
 
 MATCHING_RELEASES="$(
   gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |

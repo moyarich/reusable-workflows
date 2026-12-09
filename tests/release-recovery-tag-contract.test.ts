@@ -85,12 +85,9 @@ describe("release cleanup verification contract", () => {
       "utf8",
     );
     for (const step of [resolve, verify]) {
-      expect(step).toContain("HTTP 404");
-      expect(step).toContain('2>"$REF_ERROR"');
-      expect(step).toContain("state is unknown");
-      expect(step).toContain("exit 1");
+      expect(step).toContain('workspace-tools github-tag-ref "$GH_REPO" "$RESOLVED_TAG"');
     }
-    expect(resolve).toContain("jq -er");
+    expect(verify).toContain('!= absent');
     expect(source).toContain(
       "deleted: ${{ steps.verify.outputs.deleted || 'false' }}",
     );
