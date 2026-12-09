@@ -8,7 +8,11 @@ test("plans local build prerequisites from the canonical checkout", () => {
   const root = mkdtempSync(join(tmpdir(), "workspace-build-plan-"));
   try {
     const packages = {
-      app: { name: "app", devDependencies: { adapter: "*" }, dependencies: { external: "*" } },
+      app: {
+        name: "app",
+        devDependencies: { adapter: "*" },
+        dependencies: { external: "*" },
+      },
       adapter: { name: "adapter", peerDependencies: { core: "*" } },
       core: { name: "core" },
       unrelated: { name: "unrelated" },
@@ -17,14 +21,29 @@ test("plans local build prerequisites from the canonical checkout", () => {
       mkdirSync(join(root, name));
       writeFileSync(join(root, name, "package.json"), JSON.stringify(manifest));
     }
-    writeFileSync(join(root, "package-lock.json"), JSON.stringify({
-      packages: Object.fromEntries(Object.keys(packages).map(name => [name, { name }])),
-    }));
-    expect(planWorkspaceBuildDependencies(root, "app")).toEqual(["core", "adapter"]);
+    writeFileSync(
+      join(root, "package-lock.json"),
+      JSON.stringify({
+        packages: Object.fromEntries(
+          Object.keys(packages).map((name) => [name, { name }]),
+        ),
+      }),
+    );
+    expect(planWorkspaceBuildDependencies(root, "app")).toEqual([
+      "core",
+      "adapter",
+    ]);
     expect(planWorkspaceBuildDependencies(root, "core")).toEqual([]);
-    expect(() => planWorkspaceBuildDependencies(root, "missing")).toThrow("not found in lockfile");
-    writeFileSync(join(root, "core", "package.json"), JSON.stringify({ name: "core", optionalDependencies: { app: "*" } }));
-    expect(() => planWorkspaceBuildDependencies(root, "app")).toThrow("Workspace dependency cycle");
+    expect(() => planWorkspaceBuildDependencies(root, "missing")).toThrow(
+      "not found in lockfile",
+    );
+    writeFileSync(
+      join(root, "core", "package.json"),
+      JSON.stringify({ name: "core", optionalDependencies: { app: "*" } }),
+    );
+    expect(() => planWorkspaceBuildDependencies(root, "app")).toThrow(
+      "Workspace dependency cycle",
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
