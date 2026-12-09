@@ -124,7 +124,8 @@ jobs:
             assert.ifError(probe.error);
             assert.equal(probe.status, 0, specifier + ": " + probe.stderr);
             assert.equal(probe.stdout, "", specifier + " emitted stdout during import");
-            assert.equal(probe.stderr, "", specifier + " emitted stderr during import");
+            const stderr = probe.stderr.replace(/^\\(node:\\d+\\) \\[PERM0001\\] SecurityWarning: The flag --allow-addons must be used with extreme caution\\. It could invalidate the permission model\\.\\r?\\n(?:\\(Use `node --trace-warnings \\.\\.\\.` to show where the warning was created\\)\\r?\\n)?/m, "");
+            assert.equal(stderr, "", specifier + " emitted stderr during import");
           }
           console.log("Verified silent native imports:", modules.length);
           NODE
