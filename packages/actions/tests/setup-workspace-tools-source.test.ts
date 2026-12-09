@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 const script = fileURLToPath(
-  new URL("../actions/setup-workspace-tools/resolve-source.sh", import.meta.url),
+  new URL(
+    "../actions/setup-workspace-tools/resolve-source.sh",
+    import.meta.url,
+  ),
 );
 
 test.each([
@@ -25,9 +28,7 @@ test.each([
       encoding: "utf8",
     });
     expect(result.status, result.stderr).toBe(0);
-    expect(readFileSync(output, "utf8")).toBe(
-      `mode=${mode}\nvalue=${value}\n`,
-    );
+    expect(readFileSync(output, "utf8")).toBe(`mode=${mode}\nvalue=${value}\n`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
