@@ -13,10 +13,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
-  new URL(
-    "../../../../actions/release/draft-release-version.mjs",
-    import.meta.url,
-  ),
+  import.meta.resolve("@moyarich/workspace-tools/release/draft-release-version"),
 );
 
 describe("release-draft version selection", () => {
