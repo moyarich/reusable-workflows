@@ -234,8 +234,9 @@ jobs:
         id: vsix
         env:
           GH_TOKEN: ${{ github.token }}
-        uses: ./.github/artifact-runtime/actions/vscode-publish-download-canonical-vsix
+        uses: ./.github/artifact-runtime/actions/download-canonical-extension-artifact
         with:
+          type: vscode
           directory: ${{ inputs.package-directory }}
           version: ${{ steps.identity.outputs.version }}
           requested-tag: ${{ inputs.release-tag }}

@@ -153,7 +153,7 @@ jobs:
         id: archive
         env:
           GH_TOKEN: ${{ github.token }}
-        uses: ./.github/artifact-runtime/actions/browser-extension-publish-download-canonical-browser-archive
+        uses: ./.github/artifact-runtime/actions/download-canonical-extension-artifact
         with:
           type: browser
           name: ${{ steps.identity.outputs.name }}
