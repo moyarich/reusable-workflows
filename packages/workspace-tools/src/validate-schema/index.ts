@@ -1,2 +1,2 @@
-export { validateSchema } from "./validate-schema.js";
-export type { SchemaValidationResult } from "./validate-schema.js";
+export * from "./validate-schema-command.js";
+export * from "./validate-schema.js";
