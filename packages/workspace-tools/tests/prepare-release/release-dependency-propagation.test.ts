@@ -3,22 +3,22 @@ import { expandIncompatibleReleaseDependents } from "../../src/prepare-release/r
 import type { WorkspaceManifest } from "../../src/workspace/workspace.js";
 
 test("expands incompatible transitive dependencies and terminates on cycles", () => {
-  const core: WorkspaceManifest = {
+  const core: WorkspaceManifest & { name: string } = {
     name: "core",
     version: "1.0.0",
     dependencies: { consumer: "^1.0.0" },
   };
-  const addon: WorkspaceManifest = {
+  const addon: WorkspaceManifest & { name: string } = {
     name: "addon",
     version: "1.0.0",
     peerDependencies: { core: "^1.0.0" },
   };
-  const consumer: WorkspaceManifest = {
+  const consumer: WorkspaceManifest & { name: string } = {
     name: "consumer",
     version: "1.0.0",
     dependencies: { addon: "^1.0.0" },
   };
-  const compatible: WorkspaceManifest = {
+  const compatible: WorkspaceManifest & { name: string } = {
     name: "compatible",
     version: "1.0.0",
     dependencies: { core: "*" },
@@ -28,6 +28,7 @@ test("expands incompatible transitive dependencies and terminates on cycles", ()
     [core],
     (pkg) => pkg,
     (packages) => new Map(packages.map((pkg) => [pkg.name, "2.0.0"])),
+    (pkg) => pkg.name,
   );
   expect(result.packages.map((pkg) => pkg.name)).toEqual([
     "core",
@@ -38,13 +39,14 @@ test("expands incompatible transitive dependencies and terminates on cycles", ()
 });
 
 test("empty selection remains empty", () => {
-  const pkg: WorkspaceManifest = { name: "core", version: "1.0.0" };
+  const pkg: WorkspaceManifest & { name: string } = { name: "core", version: "1.0.0" };
   expect(
     expandIncompatibleReleaseDependents(
       [pkg],
       [],
       (candidate) => candidate,
       () => new Map(),
+      (candidate) => candidate.name,
     ).packages,
   ).toEqual([]);
 });
