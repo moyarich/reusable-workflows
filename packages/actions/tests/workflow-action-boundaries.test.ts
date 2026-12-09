@@ -43,7 +43,7 @@ describe("workflow action boundaries", () => {
       for (const name of readdirSync(directory)) {
         if (name !== "action.yml" && !name.endsWith(".sh")) continue;
         const content = readFileSync(new URL(name, directory), "utf8");
-        if (/WORKSPACE_TOOLS_RESOLVE|WORKSPACE_TOOLS_BIN/.test(content))
+        if (/WORKSPACE_TOOLS_RESOLVE|WORKSPACE_TOOLS_BIN|\bworkspace-tools finalize-staged-releases\b/.test(content))
           dependent.add(entry.name);
       }
     }

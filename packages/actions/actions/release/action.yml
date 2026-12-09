@@ -12,7 +12,7 @@ runs:
         RELEASE_OPERATION: ${{ inputs.operation }}
       run: |
         case "$RELEASE_OPERATION" in
-          finalize) node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/finalize-staged-releases)" ;;
+          finalize) workspace-tools finalize-staged-releases finalize ;;
           mark)
             case "${ARTIFACT_TYPE:-npm}" in
               browser)
@@ -22,7 +22,7 @@ runs:
                 export TARGETS="$(jq -c '[.[] | {alias,url,query}]' <<< "$REQUIRED_TARGETS")"
                 ;;
             esac
-            node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/finalize-staged-releases)" mark
+            workspace-tools finalize-staged-releases mark
             ;;
           *) echo "::error::Unknown staged release operation"; exit 1 ;;
         esac

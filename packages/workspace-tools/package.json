@@ -93,9 +93,6 @@
     "./release/extension-registry-policy": {
       "import": "./dist/release-publication/extension-registry-policy-cli.js"
     },
-    "./release/finalize-staged-releases": {
-      "import": "./dist/release-finalize/staged-release-cli.js"
-    },
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },

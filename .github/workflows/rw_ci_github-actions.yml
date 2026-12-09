@@ -82,6 +82,11 @@ jobs:
             cd "$staging/consumer"
             node --input-type=module -e 'import * as api from "@moyarich/workspace-tools"; for (const name of ["resolveWorkspaces", "discoverPackages", "prepareRelease", "publish", "release", "planApprovedRelease", "selectDistributionTargets", "validateSchema", "copyWorkflow", "findCanonicalRelease", "recoverVsix"]) if (typeof api[name] !== "function") throw Error("Missing public function: " + name);'
             ./node_modules/.bin/workspace-tools --help
+            ./node_modules/.bin/workspace-tools finalize-staged-releases --help
+            if ./node_modules/.bin/workspace-tools finalize-staged-releases invalid; then
+              echo 'Invalid staged-release operation accepted' >&2
+              exit 1
+            fi
           )
 
       - name: Verify generated action entrypoints
