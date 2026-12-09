@@ -175,7 +175,7 @@ jobs:
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: main
           path: .github/reusable-workflows-runtime
           persist-credentials: false

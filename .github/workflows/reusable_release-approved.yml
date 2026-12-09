@@ -51,7 +51,7 @@ jobs:
       - name: Checkout version-matched release identity
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/reusable-workflows-runtime
           persist-credentials: false

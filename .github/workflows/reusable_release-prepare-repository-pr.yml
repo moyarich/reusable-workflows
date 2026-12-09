@@ -57,6 +57,8 @@ jobs:
           path: .release-tools
           persist-credentials: false
           fetch-depth: 1
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
       - name: Install version-matched Workspace Tools package
         uses: ./.release-tools/actions/setup-workspace-tools
         with:

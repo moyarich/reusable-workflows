@@ -142,7 +142,7 @@ jobs:
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .github/reusable-workflows-identity-runtime
+          path: .github/reusable-workflows-runtime
           persist-credentials: false
           sparse-checkout: |
             actions
@@ -150,7 +150,7 @@ jobs:
 
       - name: Resolve Workspace Tools CLI
         id: workspace-tools
-        uses: ./.github/reusable-workflows-identity-runtime/actions/setup-workspace-tools
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-version != '' && format('registry:npm:{0}', inputs.workspace-tools-version) || inputs.workspace-tools-source }}
 
@@ -168,7 +168,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        uses: ./.github/reusable-workflows-identity-runtime/actions/release-restore-resolve-historical-package-identity
+        uses: ./.github/reusable-workflows-runtime/actions/release-restore-resolve-historical-package-identity
         with:
           package-selector: ${{ inputs.package }}
           restore-source: ${{ inputs.restore-source }}
@@ -179,15 +179,6 @@ jobs:
           dry-run: ${{ inputs.dry-run }}
           repository: ${{ github.repository }}
 
-      - name: Checkout version-matched reusable workflow actions
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .github/reusable-workflows-runtime
-          persist-credentials: false
-          sparse-checkout: actions
-          sparse-checkout-cone-mode: false
       - name: Validate selected release marker before recovery
         uses: ./.github/reusable-workflows-runtime/actions/validate-release-identity
         env:
