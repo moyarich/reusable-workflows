@@ -27,7 +27,13 @@ export function createPackageReviewBodyCommand(): Command {
     const config = resolvePreparationReportingConfiguration(env, env.BASE);
     writeFileSync(
       dir + "/pr-body.md",
-      renderPackageReviewBody({ packages, report, published, config, runUrl: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` }),
+      renderPackageReviewBody({
+        packages,
+        report,
+        published,
+        config,
+        runUrl: `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`,
+      }),
     );
   });
 }

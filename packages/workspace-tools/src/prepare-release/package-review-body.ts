@@ -63,7 +63,9 @@ export function renderPackageReviewBody({
                 ? d.publishedVersion === null
                   ? "Unpublished"
                   : d.publishedVersion
-                : (Object.hasOwn(published, p.name) ? published[p.name] ?? "Unpublished" : "Not reported"),
+                : Object.hasOwn(published, p.name)
+                  ? (published[p.name] ?? "Unpublished")
+                  : "Not reported",
               p.currentVersion,
               p.version,
               d?.reason ?? "Declared unpublished version",

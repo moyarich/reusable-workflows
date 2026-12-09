@@ -55,10 +55,7 @@ export function renderPreparationSummary({
         ],
         ["Changelog sources", sources],
         ["Changelog output", enabled ? config.changelog.output : "Disabled"],
-        [
-          "Dry run",
-          config.dryRun ? "Yes — no PR" : "No — review PR if needed",
-        ],
+        ["Dry run", config.dryRun ? "Yes — no PR" : "No — review PR if needed"],
       ],
     ),
     "",
