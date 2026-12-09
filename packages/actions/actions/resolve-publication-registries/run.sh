@@ -6,7 +6,7 @@ case "$ARTIFACT_TYPE" in
     ;;
   browser|vscode)
     export REGISTRY_SELECTION="$SELECTION"
-    node "$(node "$WORKSPACE_TOOLS_RESOLVE" release/extension-registry-policy)" "$ARTIFACT_TYPE" "$DEFAULTS_FILE"
+    workspace-tools extension-registry-policy "$ARTIFACT_TYPE" "$DEFAULTS_FILE"
     ;;
   *)
     echo "::error::Unsupported registry artifact type: $ARTIFACT_TYPE"

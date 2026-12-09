@@ -90,9 +90,6 @@
     "./release/draft-release-version": {
       "import": "./dist/release-identity/draft-release-version-cli.js"
     },
-    "./release/extension-registry-policy": {
-      "import": "./dist/release-publication/extension-registry-policy-cli.js"
-    },
     "./release/recover-vsix": {
       "import": "./dist/release-publication/recover-vsix-cli.js"
     },
