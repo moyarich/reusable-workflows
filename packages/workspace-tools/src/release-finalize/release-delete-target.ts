@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { listGitHubTags } from "./github-tags.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import { listGitHubReleases } from "./github-releases.js";
 import {
@@ -21,35 +21,6 @@ export function selectReleaseDeleteTags(
   return candidates.filter((tag) =>
     tag.toLowerCase().includes(query.toLowerCase()),
   );
-}
-
-/** Retrieve the full tag inventory using paginated GitHub API responses. */
-export function listReleaseDeleteTags(repository: string): string[] {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
-    throw Error("Invalid GitHub repository");
-  const pages = JSON.parse(
-    execFileSync(
-      "gh",
-      [
-        "api",
-        "--paginate",
-        "--slurp",
-        "repos/" + repository + "/tags?per_page=100",
-      ],
-      { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-    ),
-  );
-  if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray))
-    throw Error("Invalid GitHub tag inventory");
-  return pages.flat().map((record) => {
-    if (
-      typeof record?.name !== "string" ||
-      !record.name ||
-      /[\r\n\0]/.test(record.name)
-    )
-      throw Error("Invalid GitHub tag record");
-    return record.name;
-  });
 }
 
 export interface ReleaseDeleteTargetDependencies {
@@ -75,7 +46,7 @@ export function resolveReleaseDeleteTarget(
   query: string,
   exactOnly: boolean,
   dependencies: ReleaseDeleteTargetDependencies = {
-    tags: listReleaseDeleteTags,
+    tags: listGitHubTags,
     releases: listGitHubReleases,
     ref: lookupGitHubTagRef,
   },

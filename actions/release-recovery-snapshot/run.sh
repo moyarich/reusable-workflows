@@ -41,28 +41,16 @@ fi
 if [ "$MATCH_MODE" = exact ]; then
   TAG="$EXACT_TAG"
 fi
-RELEASES="$(gh api --paginate --slurp "$REPO/releases?per_page=100")"
-MATCHING_RELEASES="$(jq -c --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)]' <<< "$RELEASES")"
+RELEASES="$(workspace-tools github-releases "$GITHUB_REPOSITORY")"
+MATCHING_RELEASES="$(jq -c --arg tag "$TAG" '[.[] | select(.tag_name == $tag)]' <<< "$RELEASES")"
 if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
   echo "::error::Several release records share $TAG; before-state is ambiguous."
   exit 1
 fi
 RELEASE="$(jq -c 'first // empty' <<< "$MATCHING_RELEASES")"
-TAG_STATE=absent
-TAG_SHA=""
-RESPONSE="$(mktemp)"
-trap 'rm -f "$RESPONSE" "$RESPONSE.err"' EXIT
-ENCODED_TAG="$(jq -rn --arg value "$TAG" '$value | @uri')"
-if gh api "$REPO/git/ref/tags/$ENCODED_TAG" > "$RESPONSE" 2>"$RESPONSE.err"; then
-  TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' < "$RESPONSE")"
-  TAG_STATE=present
-elif grep -Eq '\(HTTP 404\)$' "$RESPONSE.err"; then
-  TAG_STATE=absent
-else
-  echo "::error::Cannot verify existing tag $TAG; state is unknown."
-  cat "$RESPONSE.err" >&2
-  exit 1
-fi
+REF="$(workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$TAG")"
+TAG_STATE="$(jq -r '.state' <<< "$REF")"
+TAG_SHA="$(jq -r '.sha // ""' <<< "$REF")"
 if [ -n "$RELEASE" ]; then
   jq -n --arg tag "$TAG" --arg sha "$TAG_SHA" --arg tagState "$TAG_STATE" --argjson release "$RELEASE" '{tag:$tag,tag_state:$tagState,tag_sha:$sha,release:{id:$release.id,name:$release.name,draft:$release.draft,immutable:$release.immutable,prerelease:$release.prerelease,updated_at:$release.updated_at}}' > before.json
 else

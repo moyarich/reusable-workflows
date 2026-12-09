@@ -77,7 +77,7 @@ if [ "$ARTIFACT_EQUIVALENCE" = "mismatch" ]; then
 fi
 
 
-TAGS="$(gh api --paginate --slurp "repos/$ACTION_REPOSITORY/tags?per_page=100" | jq -c '[.[][] | .name]')"
+TAGS="$(workspace-tools github-tags "$ACTION_REPOSITORY")"
 RELEASES="$(workspace-tools github-releases "$ACTION_REPOSITORY")"
 SELECTION="$(
   jq -cn --argjson tags "$TAGS" --argjson releases "$RELEASES" '{tags: $tags, releases: $releases}' |

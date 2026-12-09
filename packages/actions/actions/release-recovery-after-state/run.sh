@@ -13,8 +13,8 @@ set -euo pipefail
   fi
   RELEASE_STATUS=unknown
   RELEASE=""
-  if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/after-releases.json"; then
-    MATCHING_RELEASES="$(jq -c --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)]' "$RUNNER_TEMP/after-releases.json")"
+  if INVENTORY="$(workspace-tools github-releases "$GITHUB_REPOSITORY" --allow-unknown)" && jq -e '.state == "known"' <<< "$INVENTORY" >/dev/null; then
+    MATCHING_RELEASES="$(jq -c --arg tag "$RELEASE_TAG" '[.releases[] | select(.tag_name == $tag)]' <<< "$INVENTORY")"
     if [ "$(jq length <<< "$MATCHING_RELEASES")" -gt 1 ]; then
       echo "::warning::Several release records share $RELEASE_TAG; after-state is ambiguous."
     else
@@ -26,18 +26,12 @@ set -euo pipefail
   fi
   TAG_STATUS=unknown
   TAG_SHA=""
-  ENCODED_TAG="$(jq -rn --arg value "$RELEASE_TAG" '$value | @uri')"
-  if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$ENCODED_TAG" > "$RUNNER_TEMP/after-tag-response" 2>"$RUNNER_TEMP/after-tag-error"; then
-    if TAG_SHA="$(jq -er '.object.sha | select(type == "string" and test("^[a-fA-F0-9]{40}$"))' "$RUNNER_TEMP/after-tag-response")"; then
-      TAG_STATUS=present
-    else
-      TAG_SHA=""
-      echo "::warning::After-state tag response has no valid object SHA."
-    fi
-  elif grep -Eq '\(HTTP 404\)$' "$RUNNER_TEMP/after-tag-error"; then
-    TAG_STATUS=absent
-  else
-    echo "::warning::Unable to fetch after-state tag."
+  if REF="$(workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$RELEASE_TAG" --allow-unknown)"; then
+    TAG_STATUS="$(jq -r '.state' <<< "$REF")"
+    TAG_SHA="$(jq -r '.sha // ""' <<< "$REF")"
+  fi
+  if [ "$TAG_STATUS" = unknown ]; then
+    echo "::warning::Unable to verify after-state tag."
   fi
   echo "| Field | Value |"
   echo "| --- | --- |"

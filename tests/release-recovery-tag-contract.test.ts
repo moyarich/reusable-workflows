@@ -113,15 +113,15 @@ describe("recovery audit snapshots", () => {
         "uses: ./.github/workflows/reusable_release-recovery-after-state.yml",
       );
       expect(afterState).toContain("after-state is ambiguous");
-      expect(afterState).toContain(
-        "After-state tag response has no valid object SHA",
-      );
+      expect(afterState).toContain("Unable to verify after-state tag");
       expect(afterState).toContain("RELEASE_STATUS=unknown");
       expect(afterState).toContain("TAG_STATUS=unknown");
-      expect(afterState.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(
-        1,
+      expect(afterState).toContain(
+        'workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$RELEASE_TAG" --allow-unknown',
       );
-      expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
+      expect(snapshot).toContain(
+        'workspace-tools github-tag-ref "$GITHUB_REPOSITORY" "$TAG"',
+      );
     });
   }
 });

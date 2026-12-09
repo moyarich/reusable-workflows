@@ -20,3 +20,5 @@ export * from "./github-releases.js";
 export * from "./github-releases-cli.js";
 export * from "./release-delete-target.js";
 export * from "./release-delete-target-cli.js";
+export * from "./github-tags.js";
+export * from "./github-tags-cli.js";

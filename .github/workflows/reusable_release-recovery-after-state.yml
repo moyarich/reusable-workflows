@@ -43,6 +43,11 @@ jobs:
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
 
+      - name: Install version-matched Workspace Tools
+        uses: ./.github/recovery-audit/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - name: Verify after-state and summarize changes
         if: ${{ always() }}
         env:
