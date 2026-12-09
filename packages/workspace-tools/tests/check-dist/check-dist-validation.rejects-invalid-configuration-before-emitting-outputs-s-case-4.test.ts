@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runSelection } from "../../src/check-dist/select.js";
+import { runCheckDistAction } from "../../src/check-dist/select.js";
 const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0))
@@ -26,7 +26,7 @@ describe("check-dist configuration validation", () => {
   it("rejects invalid configuration before emitting outputs: %s (case 4)", () => {
     const config = "";
     const env = fixture(config);
-    expect(() => runSelection(env)).toThrow("Invalid check-dist configuration");
+    expect(() => runCheckDistAction(env)).toThrow("Invalid check-dist configuration");
     expect(existsSync(env.GITHUB_OUTPUT)).toBe(false);
   });
 });
