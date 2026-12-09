@@ -83,3 +83,40 @@ test("assembly rejects missing manifest entrypoints", () => {
     expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
   });
 });
+
+test("assembly rejects missing composite shell runtimes", () => {
+  fixture((root, write) => {
+    write(
+      "packages/metadata/dist/actions/example/action.yml",
+      'runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: bash "$GITHUB_ACTION_PATH/missing.sh"\n',
+    );
+    expect(() => assembleActions(root)).toThrow(
+      "Missing or unsafe action runtime",
+    );
+    expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
+  });
+});
+
+test("assembly accepts composite shell runtimes from package contributors", () => {
+  fixture((root, write) => {
+    write(
+      "packages/metadata/dist/actions/example/action.yml",
+      'runs:\n  using: composite\n  steps:\n    - shell: bash\n      run: bash "$GITHUB_ACTION_PATH/run.sh"\n',
+    );
+    assembleActions(root);
+    expect(existsSync(join(root, "actions/example/run.sh"))).toBe(true);
+  });
+});
+
+test("assembly rejects missing shell runtimes referenced through action environment", () => {
+  fixture((root, write) => {
+    write(
+      "packages/metadata/dist/actions/example/action.yml",
+      'runs:\n  using: composite\n  steps:\n    - shell: bash\n      env:\n        SCRIPT: ${{ github.action_path }}/missing.sh\n      run: bash "$SCRIPT"\n',
+    );
+    expect(() => assembleActions(root)).toThrow(
+      "Missing or unsafe action runtime",
+    );
+    expect(existsSync(join(root, "actions/stale.txt"))).toBe(true);
+  });
+});

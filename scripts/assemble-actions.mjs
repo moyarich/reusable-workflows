@@ -9,7 +9,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { dirname, join, relative, resolve, isAbsolute } from "node:path";
+import { dirname, join, relative, resolve, isAbsolute, sep } from "node:path";
 import { parse } from "yaml";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -45,7 +45,7 @@ function validateManifests(root, directory = root) {
       if (
         isAbsolute(name) ||
         rel === ".." ||
-        rel.startsWith("../") ||
+        rel.startsWith(".." + sep) ||
         !existsSync(target) ||
         !statSync(target).isFile()
       )
@@ -63,13 +63,13 @@ function validateManifests(root, directory = root) {
         throw Error("Missing composite steps: " + file);
       for (const step of runs.steps) {
         for (const match of String(step.run ?? "").matchAll(
-          /\$GITHUB_ACTION_PATH\/([\w./-]+\.mjs)/g,
+          /\$GITHUB_ACTION_PATH\/([\w./-]+\.(?:mjs|cjs|js|sh))/g,
         ))
           requireArtifact(match[1]);
         for (const value of Object.values(step.env ?? {})) {
           if (typeof value !== "string") continue;
           const match = value.match(
-            /^\$\{\{\s*github\.action_path\s*\}\}\/([\w./-]+\.mjs)$/,
+            /^\$\{\{\s*github\.action_path\s*\}\}\/([\w./-]+\.(?:mjs|cjs|js|sh))$/,
           );
           if (match) requireArtifact(match[1]);
         }
