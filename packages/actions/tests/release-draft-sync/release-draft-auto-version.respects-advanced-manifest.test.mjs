@@ -2,13 +2,16 @@ import { test, assert } from "vitest";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
-  import.meta
-    .resolve("@moyarich/workspace-tools/release/draft-release-version"),
+  execFileSync(
+    process.execPath,
+    ["--input-type=module", "-e", "console.log(import.meta.resolve(process.argv[1]))", "@moyarich/workspace-tools/release/draft-release-version"],
+    { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
+  ).trim(),
 );
 
 function resolve(mode, manifest, previous, bump = "patch") {

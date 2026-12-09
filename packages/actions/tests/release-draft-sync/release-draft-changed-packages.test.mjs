@@ -7,8 +7,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
-  import.meta
-    .resolve("@moyarich/workspace-tools/release/release-package-selection"),
+  execFileSync(
+    process.execPath,
+    ["--input-type=module", "-e", "console.log(import.meta.resolve(process.argv[1]))", "@moyarich/workspace-tools/release/release-package-selection"],
+    { cwd: fileURLToPath(new URL(".", import.meta.url)), encoding: "utf8" },
+  ).trim(),
 );
 
 describe("changed-only release-draft selection", () => {
