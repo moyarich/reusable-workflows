@@ -30,7 +30,7 @@ describe("release recovery tag contract", () => {
       expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
       expect(source).toContain("resolveRecoveryIdentity");
       expect(source).toContain(
-        "packages/workspace-tools/src/release-identity/recovery-identity.ts",
+        '"release-identity/recovery-identity"',
       );
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
       expect(source).toContain('node-version: "24"');
