@@ -6,7 +6,7 @@ import process from "node:process";
 
 import { chromePublish } from "./chrome-publish.js";
 import { firefoxPublish } from "./firefox-publish.js";
-import { validate, type Store } from "./manifest.js";
+import { validateBrowserManifest, type Store } from "./manifest.js";
 import { packageExtension } from "./package-extension.js";
 
 export { chromePublish } from "./chrome-publish.js";
@@ -55,7 +55,7 @@ export function createBrowserExtensionProgram(): Command {
     )
     .option("--firefox-addon-id <id>", "Expected Gecko extension ID", "")
     .action((opts: ValidateOptions) => {
-      const result = validate(
+      const result = validateBrowserManifest(
         opts.buildDirectory,
         opts.registry,
         opts.firefoxAddonId,

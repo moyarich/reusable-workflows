@@ -11,7 +11,7 @@ export type { Store } from "./manifest-rules.js";
  * @returns Absolute path within the current workspace (lexical containment).
  * @throws Error when the resolved path is outside the workspace.
  */
-export function safeDir(value: string) {
+export function safeBrowserDirectory(value: string) {
   const root = process.cwd();
   const absolute = resolve(root, value);
   const rel = relative(root, absolute);
@@ -33,8 +33,8 @@ export function safeDir(value: string) {
  * @returns Validated manifest information with the absolute directory path.
  * @throws Error when the directory, manifest, or store-specific metadata is invalid.
  */
-export function validate(directory: string, registry: Store, firefoxId = "") {
-  const dir = safeDir(directory);
+export function validateBrowserManifest(directory: string, registry: Store, firefoxId = "") {
+  const dir = safeBrowserDirectory(directory);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   return { dir, ...validateManifest(manifest, registry, firefoxId) };
 }
