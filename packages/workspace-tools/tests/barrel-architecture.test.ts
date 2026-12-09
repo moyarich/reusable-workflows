@@ -366,25 +366,51 @@ test("root CLI contains only command factory composition", () => {
   );
 });
 
-
 test("importable CLI factories do not provide redundant invocation helpers", () => {
   const violations: string[] = [];
   for (const directory of directories(root)) {
-    for (const name of readdirSync(directory).filter(name => /-(cli|command)\.ts$/.test(name))) {
+    for (const name of readdirSync(directory).filter((name) =>
+      /-(cli|command)\.ts$/.test(name),
+    )) {
       const path = join(directory, name);
-      const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true);
+      const source = ts.createSourceFile(
+        path,
+        readFileSync(path, "utf8"),
+        ts.ScriptTarget.Latest,
+        true,
+      );
       for (const statement of source.statements) {
-        if (!ts.isFunctionDeclaration(statement) || !statement.body || !statement.name) continue;
-        if (!statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.ExportKeyword)) continue;
+        if (
+          !ts.isFunctionDeclaration(statement) ||
+          !statement.body ||
+          !statement.name
+        )
+          continue;
+        if (
+          !statement.modifiers?.some(
+            (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+          )
+        )
+          continue;
         if (statement.body.statements.length !== 1) continue;
         const item = statement.body.statements[0];
         if (!ts.isExpressionStatement(item)) continue;
-        const expression = ts.isAwaitExpression(item.expression) ? item.expression.expression : item.expression;
-        if (!ts.isCallExpression(expression) || !ts.isPropertyAccessExpression(expression.expression)) continue;
-        if (["parse", "parseAsync"].includes(expression.expression.name.text) &&
+        const expression = ts.isAwaitExpression(item.expression)
+          ? item.expression.expression
+          : item.expression;
+        if (
+          !ts.isCallExpression(expression) ||
+          !ts.isPropertyAccessExpression(expression.expression)
+        )
+          continue;
+        if (
+          ["parse", "parseAsync"].includes(expression.expression.name.text) &&
           ts.isCallExpression(expression.expression.expression) &&
           ts.isIdentifier(expression.expression.expression.expression) &&
-          /^create\w+(Command|Program)$/.test(expression.expression.expression.expression.text))
+          /^create\w+(Command|Program)$/.test(
+            expression.expression.expression.expression.text,
+          )
+        )
           violations.push(relative(root, path) + ": " + statement.name.text);
       }
     }
