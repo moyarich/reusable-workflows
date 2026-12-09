@@ -1,17 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { applyReleaseFileUpdates } from "./release-file-updates.js";
 import { prepareRelease, hasChangesSinceRelease } from "./prepare-release.ts";
 import { planChangesetsRelease } from "./changesets-engine.ts";
-import {
-  gitReleaseNotes,
-  type GitReleaseBaseline,
-} from "./git-release-notes.ts";
-import { githubReleaseNotes } from "./github-release-notes.ts";
-import {
-  finalizeChangelog,
-  releaseChangelogEntry,
-} from "./keep-a-changelog.ts";
+import type { GitReleaseBaseline } from "./git-release-notes.js";
+import { prepareReleaseChangelogs, type GeneratedReleaseChangelog } from "./release-changelog-preparation.js";
 import {
   discoverPublishedVersions,
   PublicationLookupError,
@@ -71,9 +64,7 @@ export async function runWorkspacePrepareRelease(
   )
     throw new Error("Draft scope requires a single read-only automatic plan");
   const warnings: string[] = [];
-  const generatedChangelogs: Array<
-    { name: string; version: string } & ReturnType<typeof releaseChangelogEntry>
-  > = [];
+  const generatedChangelogs: GeneratedReleaseChangelog[] = [];
   let report: {
     packages: Array<{
       name: string;
@@ -227,91 +218,12 @@ export async function runWorkspacePrepareRelease(
     });
     const selectedNames = new Set(selected.map((p) => p.manifest.name));
     const approved = state.approvedTargets ?? {};
-    const baselines = new Map<string, GitReleaseBaseline>();
-    // Changelog preparation is explicitly enabled by the supplied state.
-    // Existing consumers keep the manifest-only behavior.
-    if (allChangelogs || state.changelogs !== undefined) {
-      const changelogs = state.changelogs === undefined ? {} : state.changelogs;
-      if (
-        !changelogs ||
-        typeof changelogs !== "object" ||
-        Array.isArray(changelogs)
-      )
-        throw new Error("Invalid changelog state");
-      const releaseNames = new Set(plan.packages.map((p) => p.name));
-      for (const name of Object.keys(changelogs)) {
-        if (!releaseNames.has(name))
-          throw new Error(
-            "Changelog requested for package outside release plan: " + name,
-          );
-      }
-      for (const pkg of plan.packages) {
-        if (!allChangelogs && !Object.hasOwn(changelogs, pkg.name)) continue;
-        const entry = Object.hasOwn(changelogs, pkg.name)
-          ? changelogs[pkg.name]
-          : {};
-        if (
-          !entry ||
-          typeof entry !== "object" ||
-          (entry.notes !== undefined && typeof entry.notes !== "string")
-        )
-          throw new Error("Invalid reviewed changelog notes: " + pkg.name);
-        const file = resolve(root, pkg.directory, "CHANGELOG.md");
-        const original = existsSync(file) ? readFileSync(file, "utf8") : "";
-        const gitNotes = () =>
-          gitReleaseNotes(root, pkg, publishedVersions[pkg.name], (baseline) =>
-            baselines.set(pkg.name, baseline),
-          );
-        const dependencyNotes = plan.dependencyNotes[pkg.name];
-        const combine = (...notes: Array<string | undefined | null>) =>
-          notes.filter(Boolean).join("\n\n");
-        const finalize = (notes: string) =>
-          finalizeChangelog(original, pkg.version, notes, entry.links);
-        const draft = githubReleaseNotes(root, pkg, null, "draft");
-        let sourceNotes = combine(
-          entry.notes,
-          draft,
-          values.changelogFromGit ? gitNotes() : "",
-        );
-        let content;
-        try {
-          content = finalize(sourceNotes);
-        } catch (error) {
-          if (!(error instanceof Error) || error.message !== "No release notes")
-            throw error;
-          // Offline callers with dependency notes need not have a Git history.
-          if (
-            (process.env.GITHUB_REPOSITORY && process.env.GH_TOKEN) ||
-            !dependencyNotes
-          ) {
-            const commits = gitNotes();
-            const prs = githubReleaseNotes(
-              root,
-              pkg,
-              baselines.get(pkg.name) ?? null,
-              "prs",
-            );
-            sourceNotes = prs || commits;
-          }
-          if (!sourceNotes && !dependencyNotes)
-            throw new Error(
-              "Missing release notes: " + pkg.name + "@" + pkg.version,
-              { cause: error },
-            );
-        }
-        if (!content || dependencyNotes)
-          content = finalize(combine(sourceNotes, dependencyNotes));
-        if (outputNotes) {
-          generatedChangelogs.push({
-            name: pkg.name,
-            version: pkg.version,
-            ...releaseChangelogEntry(content, pkg.version),
-          });
-        } else if (content !== original) {
-          plan.updates.push({ file, content });
-        }
-      }
-    }
+    const preparedNotes = prepareReleaseChangelogs(root, plan, publishedVersions, {
+      all: allChangelogs, fromGit: values.changelogFromGit, outputNotes, changelogs: state.changelogs,
+    });
+    generatedChangelogs.push(...preparedNotes.changelogs);
+    plan.updates.push(...preparedNotes.updates);
+    const baselines = preparedNotes.baselines;
     if (values.write) {
       const excluded = new Set(state.excludedPending ?? []);
       const unresolved = plan.pending.filter((name) => !excluded.has(name));
