@@ -1,3 +1,4 @@
+import { parseGitHubResourceId } from "../github-api/resource-id.js";
 import {
   validatePublication,
   type Publication,
@@ -20,8 +21,7 @@ export async function markStagedReleasePending(
     "release" | "commit" | "tagExists" | "archive" | "updateBody"
   >,
 ): Promise<void> {
-  if (!Number.isSafeInteger(input.releaseId) || input.releaseId <= 0)
-    throw Error("Invalid staged release ID");
+  parseGitHubResourceId(input.releaseId);
   const release = await api.release(input.releaseId);
   if (!release.draft || release.id !== input.releaseId)
     throw Error("Release identity changed");

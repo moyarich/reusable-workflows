@@ -17,7 +17,7 @@ test("validates release identity and sends metadata as JSON", () => {
     { input: '{"body":"notes"}' },
   );
   expect(() => api.get(2)).toThrow("Invalid release record response");
-  expect(() => api.get(0)).toThrow("Invalid release ID");
+  expect(() => api.get(0)).toThrow("Invalid GitHub resource ID");
 });
 
 test("requires an exact branch commit reference", () => {

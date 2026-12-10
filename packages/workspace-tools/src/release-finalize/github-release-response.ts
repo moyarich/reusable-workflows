@@ -1,3 +1,4 @@
+import { isGitHubResourceId } from "../github-api/resource-id.js";
 import type { GitHubRelease } from "../release-publication/release-record.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import type { StagedGitHubRelease } from "./finalize-staged-releases.js";
@@ -9,8 +10,7 @@ export function validateGitHubReleaseRecord(value: unknown): ReleaseCandidate {
     throw Error("Invalid GitHub release record");
   const record = value as ReleaseCandidate;
   if (
-    !Number.isSafeInteger(record.id) ||
-    record.id <= 0 ||
+    !isGitHubResourceId(record.id) ||
     typeof record.tag_name !== "string" ||
     !record.tag_name ||
     /[\r\n\0]/.test(record.tag_name) ||
@@ -29,8 +29,7 @@ export function validateGitHubReleaseAsset(value: unknown): ReleaseAsset {
     throw Error("Invalid GitHub release asset");
   const asset = value as ReleaseAsset;
   if (
-    !Number.isSafeInteger(asset.id) ||
-    asset.id <= 0 ||
+    !isGitHubResourceId(asset.id) ||
     typeof asset.name !== "string" ||
     !asset.name ||
     /[\r\n\0]/.test(asset.name) ||

@@ -1,7 +1,7 @@
+import { parseGitHubResourceId } from "../../src/github-api/resource-id.js";
 import { expect, test, vi } from "vitest";
 import {
   readStagedReleaseInput,
-  parseStagedReleaseId,
 } from "../../src/release-finalize/staged-release-input.js";
 import { markStagedReleasePending } from "../../src/release-finalize/staged-release-pending.js";
 
@@ -23,7 +23,7 @@ test("defaults to preview and validates explicit live inputs", () => {
     readStagedReleaseInput("finalize", { ...env, DRY_RUN: "yes" }),
   ).toThrow();
   for (const id of ["0", "-1", "1e3", " 1", "9007199254740992"])
-    expect(() => parseStagedReleaseId(id)).toThrow("Invalid staged release ID");
+    expect(() => parseGitHubResourceId(id)).toThrow("Invalid GitHub resource ID");
 });
 
 test("rejects malformed pending publication inputs before API construction", () => {

@@ -1,3 +1,4 @@
+import { parseGitHubResourceId } from "../github-api/resource-id.js";
 import {
   requireActionEnvironment,
   requireActionBoolean,
@@ -21,14 +22,6 @@ export type StagedReleaseActionInput =
   | ({ operation: "mark"; repository: string } & StagedPendingInput)
   | ({ operation: "finalize" } & StagedReleaseBatchInput);
 
-/** Parse positive numeric release IDs without coercing arbitrary runner strings. */
-export function parseStagedReleaseId(value: string): number {
-  const id = Number(value);
-  if (!/^[1-9][0-9]*$/.test(value) || !Number.isSafeInteger(id))
-    throw Error("Invalid staged release ID");
-  return id;
-}
-
 function parseTargets(value: string): PublicationTarget[] {
   const targets: unknown = JSON.parse(value);
   if (
@@ -51,7 +44,7 @@ export function readStagedReleaseInput(
   const repository = requireActionEnvironment(env, "GITHUB_REPOSITORY");
   githubRepositoryPath(repository);
   if (operation === "mark") {
-    const releaseId = parseStagedReleaseId(env.RELEASE_ID ?? "");
+    const releaseId = parseGitHubResourceId(env.RELEASE_ID ?? "");
     const commit = env.RELEASE_COMMIT ?? "";
     if (!isFullGitSha(commit)) throw Error("Invalid staged release commit");
     const artifactType = env.ARTIFACT_TYPE || "npm";
@@ -78,7 +71,7 @@ export function readStagedReleaseInput(
     env.DRY_RUN === undefined || env.DRY_RUN === ""
       ? true
       : requireActionBoolean(env.DRY_RUN, "dry-run");
-  if (env.RELEASE_ID) parseStagedReleaseId(env.RELEASE_ID);
+  if (env.RELEASE_ID) parseGitHubResourceId(env.RELEASE_ID);
   return {
     operation,
     repository,

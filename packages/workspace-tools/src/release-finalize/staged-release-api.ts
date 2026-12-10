@@ -1,3 +1,5 @@
+import { requestGitHubJson } from "../github-api/json-request.js";
+import { parseGitHubResourceId } from "../github-api/resource-id.js";
 import { validateStagedReleaseRecord } from "./github-release-response.js";
 import { listGitHubReleases } from "./github-releases.js";
 import {
@@ -5,7 +7,6 @@ import {
   lookupGitHubTagRef,
 } from "./github-tag-ref.js";
 import {
-  executeGitHubApi,
   executeGitHubApiBinary,
   githubRepositoryPath,
 } from "../github-api/transport.js";
@@ -21,13 +22,8 @@ export function createStagedReleaseApi(
   progress: (message: string) => void = console.log,
 ) {
   const root = githubRepositoryPath(repository);
-  const gh = (...args: string[]) => executeGitHubApi(args);
-  const get = (path: string) => JSON.parse(gh("api", path));
-  const releasePath = (id: number) => {
-    if (!Number.isSafeInteger(id) || id <= 0)
-      throw Error("Invalid staged release ID");
-    return root + "/releases/" + id;
-  };
+  const get = (path: string) => requestGitHubJson([path]);
+  const releasePath = (id: number) => root + "/releases/" + parseGitHubResourceId(id);
   const paginatedReleases = (): StagedGitHubRelease[] =>
     listGitHubReleases(repository).map((record) =>
       validateStagedReleaseRecord(record),
@@ -36,12 +32,7 @@ export function createStagedReleaseApi(
     listReleases: paginatedReleases,
     updateBody: (id: number, body: string): StagedGitHubRelease => {
       const result = validateStagedReleaseRecord(
-        JSON.parse(
-          executeGitHubApi(
-            ["api", "--method", "PATCH", releasePath(id), "--input", "-"],
-            { input: JSON.stringify({ body }) },
-          ),
-        ),
+        requestGitHubJson(["--method", "PATCH", releasePath(id)], { body }),
         id,
       );
       if (!result.draft || result.body !== body)
@@ -51,7 +42,8 @@ export function createStagedReleaseApi(
     release: (id: number): StagedGitHubRelease =>
       validateStagedReleaseRecord(get(releasePath(id)), id),
     commit: (tag: string): string => {
-      const sha = get(root + "/commits/" + encodeURIComponent(tag))?.sha;
+      const response = get(root + "/commits/" + encodeURIComponent(tag)) as { sha?: unknown } | null;
+      const sha = response?.sha;
       if (!isFullGitSha(sha)) throw Error("Invalid staged release commit");
       return sha;
     },
@@ -61,18 +53,7 @@ export function createStagedReleaseApi(
         "present",
     publish: (id: number, tag: string) => {
       const result = validateStagedReleaseRecord(
-        JSON.parse(
-          gh(
-            "api",
-            "--method",
-            "PATCH",
-            releasePath(id),
-            "-F",
-            "draft=false",
-            "-f",
-            "tag_name=" + tag,
-          ),
-        ),
+        requestGitHubJson(["--method", "PATCH", releasePath(id)], { draft: false, tag_name: tag }),
         id,
       );
       if (result.draft !== false || result.tag_name !== tag)
@@ -88,14 +69,13 @@ export function createStagedReleaseApi(
         asset,
         info,
         (entry) => {
-          if (!Number.isSafeInteger(entry.id) || entry.id <= 0)
-            throw Error("Invalid release asset ID");
+          const id = parseGitHubResourceId(entry.id);
           return executeGitHubApiBinary(
             [
               "api",
               "-H",
               "Accept: application/octet-stream",
-              root + "/releases/assets/" + entry.id,
+              root + "/releases/assets/" + id,
             ],
             { maxBuffer: 128 * 1024 * 1024 },
           );
