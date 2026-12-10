@@ -1,4 +1,7 @@
-import { parseGitHubApiPages, githubApiPaginationArgs } from "../github-api/pagination.js";
+import {
+  parseGitHubApiPages,
+  githubApiPaginationArgs,
+} from "../github-api/pagination.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,
@@ -18,7 +21,8 @@ export function parseGitHubReleasePages(response: string): ReleaseCandidate[] {
   const releases: ReleaseCandidate[] = [];
   for (const page of pages) {
     for (const entry of page) {
-      if (!entry || typeof entry !== "object") throw Error("Invalid GitHub release record");
+      if (!entry || typeof entry !== "object")
+        throw Error("Invalid GitHub release record");
       const record = entry as ReleaseCandidate;
       if (
         !Number.isSafeInteger(record.id) ||

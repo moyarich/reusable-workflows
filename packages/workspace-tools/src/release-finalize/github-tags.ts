@@ -1,4 +1,7 @@
-import { parseGitHubApiPages, githubApiPaginationArgs } from "../github-api/pagination.js";
+import {
+  parseGitHubApiPages,
+  githubApiPaginationArgs,
+} from "../github-api/pagination.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,

@@ -1,4 +1,7 @@
-import { parseGitHubApiPages, githubApiPaginationArgs } from "../github-api/pagination.ts";
+import {
+  parseGitHubApiPages,
+  githubApiPaginationArgs,
+} from "../github-api/pagination.ts";
 import { githubApiHttpStatus } from "../github-api/http-error.ts";
 import { execFileSync } from "node:child_process";
 
@@ -43,13 +46,21 @@ export function verifyGitHubPackageAbsence(
       return false;
     }
     const pages = parseGitHubApiPages(
-      run("gh", githubApiPaginationArgs("user/packages?package_type=npm&per_page=100"), options),
+      run(
+        "gh",
+        githubApiPaginationArgs("user/packages?package_type=npm&per_page=100"),
+        options,
+      ),
     );
     return pages.every((page) =>
       page.every((entry) => {
         const record = entry as { name?: unknown } | null;
-        return typeof record?.name === "string" &&
-          ![name.toLowerCase(), packageName.toLowerCase()].includes(record.name.toLowerCase());
+        return (
+          typeof record?.name === "string" &&
+          ![name.toLowerCase(), packageName.toLowerCase()].includes(
+            record.name.toLowerCase(),
+          )
+        );
       }),
     );
   } catch (error) {

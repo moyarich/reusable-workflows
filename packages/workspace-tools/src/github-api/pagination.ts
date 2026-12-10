@@ -8,7 +8,11 @@ export function githubApiPaginationArgs(path: string): string[] {
 /** Reject malformed or missing page envelopes before interpreting absence. */
 export function parseGitHubApiPages(response: string): unknown[][] {
   const pages: unknown = JSON.parse(response);
-  if (!Array.isArray(pages) || pages.length === 0 || !pages.every(Array.isArray))
+  if (
+    !Array.isArray(pages) ||
+    pages.length === 0 ||
+    !pages.every(Array.isArray)
+  )
     throw Error("Invalid GitHub API page inventory");
   return pages;
 }
