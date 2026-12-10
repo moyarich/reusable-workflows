@@ -1,3 +1,4 @@
+import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.ts";
 import { execFileSync } from "node:child_process";
 
 export type RestoreSourceKind =
@@ -30,6 +31,7 @@ type RestoreSourceResolver = (
 ) => Omit<RestoreSourceResolution, "source" | "kind">;
 
 function defaultCommand(command: string, args: string[]): string {
+  if (command === "gh") return executeGitHubApi(args).trim();
   return execFileSync(command, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
@@ -72,7 +74,7 @@ function resolveRun(
   try {
     return command("gh", [
       "api",
-      `repos/${repository}/actions/runs/${value}`,
+      `${githubRepositoryPath(repository)}/actions/runs/${value}`,
       "--jq",
       ".head_sha",
     ]);
@@ -93,7 +95,7 @@ function resolveArtifact(
   try {
     const sha = command("gh", [
       "api",
-      `repos/${repository}/actions/artifacts/${value}`,
+      `${githubRepositoryPath(repository)}/actions/artifacts/${value}`,
       "--jq",
       ".workflow_run.head_sha // empty",
     ]);

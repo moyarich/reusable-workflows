@@ -1,3 +1,4 @@
+import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
 import { listGitHubReleases } from "../release-finalize/github-releases.js";
 import { Command } from "commander";
 import { execFileSync } from "node:child_process";
@@ -14,17 +15,13 @@ export function createReleaseRecordCommand(): Command {
     const repo = env.GITHUB_REPOSITORY || "";
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) || !env.GITHUB_OUTPUT)
       throw Error("Invalid workflow environment");
-    const path = "repos/" + repo + "/releases";
+    const root = githubRepositoryPath(repo);
+    const path = root + "/releases";
     const gh = (args: string[], fields?: Record<string, string | boolean>) =>
       JSON.parse(
-        execFileSync(
-          "gh",
+        executeGitHubApi(
           ["api", ...args, ...(fields ? ["--input", "-"] : [])],
-          {
-            encoding: "utf8",
-            input: fields ? JSON.stringify(fields) : undefined,
-            maxBuffer: 64 * 1024 * 1024,
-          },
+          fields ? { input: JSON.stringify(fields) } : {},
         ),
       );
     const api: ReleaseRecordApi = {
@@ -35,7 +32,7 @@ export function createReleaseRecordCommand(): Command {
       update: (id, fields) =>
         gh(["--method", "PATCH", path + "/" + id], fields),
       branchCommit: (branch) =>
-        gh(["repos/" + repo + "/git/ref/heads/" + branch]).object.sha,
+        gh([root + "/git/ref/heads/" + encodeURIComponent(branch)]).object.sha,
     };
     const result = ensureReleaseRecord(api, {
       tag: env.RELEASE_TAG || "",

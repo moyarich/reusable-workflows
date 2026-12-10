@@ -3,7 +3,7 @@ import {
   requireKnownGitHubTagRef,
   lookupGitHubTagRef,
 } from "./github-tag-ref.js";
-import { execFileSync } from "node:child_process";
+import { executeGitHubApi, executeGitHubApiBinary, githubRepositoryPath } from "../github-api/transport.js";
 import { appendFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -36,8 +36,8 @@ import { loadRegistryPolicy } from "../release-publication/load-registry-policy.
 export async function runStagedRelease(operation: "finalize" | "mark") {
   const e = process.env,
     repo = e.GITHUB_REPOSITORY;
-  const gh = (...args: string[]) =>
-    execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  const root = githubRepositoryPath(repo ?? "");
+  const gh = (...args: string[]) => executeGitHubApi(args);
   const get = (path: string) => JSON.parse(gh("api", path));
   const paginatedReleases = (): StagedGitHubRelease[] =>
     listGitHubReleases(repo ?? "") as StagedGitHubRelease[];
@@ -49,15 +49,15 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
           "api",
           "--method",
           "PATCH",
-          "repos/" + repo + "/releases/" + id,
+          root + "/releases/" + id,
           "-f",
           "body=" + body,
         ),
       ),
     release: (id: number): StagedGitHubRelease =>
-      get("repos/" + repo + "/releases/" + id),
+      get(root + "/releases/" + id),
     commit: (tag: string): string =>
-      get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
+      get(root + "/commits/" + encodeURIComponent(tag)).sha,
     tagExists: (tag: string) =>
       !!tag &&
       requireKnownGitHubTagRef(lookupGitHubTagRef(repo ?? "", tag)).state ===
@@ -68,7 +68,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
           "api",
           "--method",
           "PATCH",
-          "repos/" + repo + "/releases/" + id,
+          root + "/releases/" + id,
           "-F",
           "draft=false",
           "-f",
@@ -86,13 +86,12 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
       const dir = mkdtempSync(join(tmpdir(), "release-archive-"));
       try {
         const download = (asset: ReleaseAsset) =>
-          execFileSync(
-            "gh",
+          executeGitHubApiBinary(
             [
               "api",
               "-H",
               "Accept: application/octet-stream",
-              "repos/" + repo + "/releases/assets/" + asset.id,
+              root + "/releases/assets/" + asset.id,
             ],
             { maxBuffer: 128 * 1024 * 1024 },
           );
