@@ -1,5 +1,11 @@
-import { validatePublication, type Publication } from "../release-publication/publication.js";
-import { recordPendingPublication, type StagedReleaseApi } from "./finalize-staged-releases.js";
+import {
+  validatePublication,
+  type Publication,
+} from "../release-publication/publication.js";
+import {
+  recordPendingPublication,
+  type StagedReleaseApi,
+} from "./finalize-staged-releases.js";
 
 export interface StagedPendingInput {
   releaseId: number;
@@ -9,7 +15,10 @@ export interface StagedPendingInput {
 /** Record pending publication only for the explicitly selected draft. */
 export async function markStagedReleasePending(
   input: StagedPendingInput,
-  api: Pick<StagedReleaseApi, "release" | "commit" | "tagExists" | "archive" | "updateBody">,
+  api: Pick<
+    StagedReleaseApi,
+    "release" | "commit" | "tagExists" | "archive" | "updateBody"
+  >,
 ): Promise<void> {
   if (!Number.isSafeInteger(input.releaseId) || input.releaseId <= 0)
     throw Error("Invalid staged release ID");
