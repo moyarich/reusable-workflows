@@ -1,4 +1,7 @@
-import { requestGitHubJson, type GitHubApiRequest } from "../github-api/json-request.js";
+import {
+  requestGitHubJson,
+  type GitHubApiRequest,
+} from "../github-api/json-request.js";
 import { parseGitHubResourceId } from "../github-api/resource-id.js";
 import {
   executeGitHubApi,

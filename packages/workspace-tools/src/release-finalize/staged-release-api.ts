@@ -23,7 +23,8 @@ export function createStagedReleaseApi(
 ) {
   const root = githubRepositoryPath(repository);
   const get = (path: string) => requestGitHubJson([path]);
-  const releasePath = (id: number) => root + "/releases/" + parseGitHubResourceId(id);
+  const releasePath = (id: number) =>
+    root + "/releases/" + parseGitHubResourceId(id);
   const paginatedReleases = (): StagedGitHubRelease[] =>
     listGitHubReleases(repository).map((record) =>
       validateStagedReleaseRecord(record),
@@ -42,7 +43,9 @@ export function createStagedReleaseApi(
     release: (id: number): StagedGitHubRelease =>
       validateStagedReleaseRecord(get(releasePath(id)), id),
     commit: (tag: string): string => {
-      const response = get(root + "/commits/" + encodeURIComponent(tag)) as { sha?: unknown } | null;
+      const response = get(root + "/commits/" + encodeURIComponent(tag)) as {
+        sha?: unknown;
+      } | null;
       const sha = response?.sha;
       if (!isFullGitSha(sha)) throw Error("Invalid staged release commit");
       return sha;
@@ -53,7 +56,10 @@ export function createStagedReleaseApi(
         "present",
     publish: (id: number, tag: string) => {
       const result = validateStagedReleaseRecord(
-        requestGitHubJson(["--method", "PATCH", releasePath(id)], { draft: false, tag_name: tag }),
+        requestGitHubJson(["--method", "PATCH", releasePath(id)], {
+          draft: false,
+          tag_name: tag,
+        }),
         id,
       );
       if (result.draft !== false || result.tag_name !== tag)
