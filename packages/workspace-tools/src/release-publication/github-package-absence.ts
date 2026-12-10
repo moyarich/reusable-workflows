@@ -48,7 +48,9 @@ export function verifyGitHubPackageAbsence(
       return false;
     }
     const pages = parseGitHubApiPages(
-      request(githubApiPaginationArgs("user/packages?package_type=npm&per_page=100")),
+      request(
+        githubApiPaginationArgs("user/packages?package_type=npm&per_page=100"),
+      ),
     );
     return pages.every((page) =>
       page.every((entry) => {

@@ -55,7 +55,8 @@ export async function verify({
     );
   }
 
-  const headers = githubApiRequestHeaders(token);  const output: VerifiedRun[] = [];
+  const headers = githubApiRequestHeaders(token);
+  const output: VerifiedRun[] = [];
 
   for (const path of workflows) {
     const runs: VerificationWorkflowRun[] = [];
