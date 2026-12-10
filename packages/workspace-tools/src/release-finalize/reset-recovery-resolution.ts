@@ -1,13 +1,14 @@
+import {
+  createRecoveryDependencies,
+  resolveRecoveryPackageIdentity,
+  type RecoveryDependencies,
+} from "./recovery-dependencies.js";
 import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
 import { execFileSync } from "node:child_process";
-import { resolveRecoveryPackage } from "../release-identity/recovery-package.js";
-import { resolveRecoveryIdentity } from "../release-identity/recovery-identity.js";
 import {
-  createRecoveryRegistryInspector,
   evaluateRecoveryRegistryEligibility,
   type RecoveryRegistryState,
 } from "../release-publication/recovery-registry-state.js";
-import { listGitHubReleases } from "./github-releases.js";
 import {
   lookupGitHubTagRef,
   requireKnownGitHubTagRef,
@@ -19,13 +20,7 @@ import type { ResetRecoveryResolution } from "./recovery-outputs.js";
 
 export type ResetRecoveryInput = RecoveryInput;
 
-export interface ResetRecoveryDependencies {
-  package: typeof resolveRecoveryPackage;
-  registry: (identity: {
-    name: string;
-    version: string;
-  }) => RecoveryRegistryState;
-  releases: typeof listGitHubReleases;
+export interface ResetRecoveryDependencies extends RecoveryDependencies {
   ref: (repository: string, tag: string) => GitHubTagRef;
   git: (args: string[]) => string;
 }
@@ -43,9 +38,7 @@ export function createResetRecoveryDependencies(
   root: string,
 ): ResetRecoveryDependencies {
   return {
-    package: resolveRecoveryPackage,
-    registry: createRecoveryRegistryInspector(root),
-    releases: listGitHubReleases,
+    ...createRecoveryDependencies(root),
     ref: lookupGitHubTagRef,
     git: (args) =>
       execFileSync("git", args, {
@@ -64,15 +57,10 @@ export function resolveResetRecovery(
   ),
 ): ResetRecoveryOutcome {
   validateRecoveryInput(input);
-  const pkg = dependencies.package(input.root, input.selector);
-  const identity = resolveRecoveryIdentity({
-    packageName: pkg.name,
-    packageDirectory: pkg.directory,
-    version: pkg.version,
-    customTagPrefix: input.customTagPrefix,
-    matchMode: input.matchMode,
-    exactTag: input.exactTag,
-  });
+  const { package: pkg, identity } = resolveRecoveryPackageIdentity(
+    input,
+    dependencies.package,
+  );
   const registry = dependencies.registry(pkg);
   const eligibility = evaluateRecoveryRegistryEligibility(registry);
   if (!eligibility.verified)
@@ -89,7 +77,7 @@ export function resolveResetRecovery(
     ref.state === "present"
       ? dependencies.git(["rev-parse", "--verify", ref.sha + "^{commit}"])
       : "";
-  if (previousTagCommit && !/^[a-f0-9]{40}$/i.test(previousTagCommit))
+  if (ref.state === "present" && !/^[a-f0-9]{40}$/i.test(previousTagCommit))
     throw Error("Invalid previous tag commit");
   const { release } = selectRecoveryRelease(
     dependencies.releases(input.repository),

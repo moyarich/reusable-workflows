@@ -1,18 +1,18 @@
+import {
+  createRecoveryDependencies,
+  resolveRecoveryPackageIdentity,
+  type RecoveryDependencies,
+} from "./recovery-dependencies.js";
 import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
-import { resolveRecoveryPackage } from "../release-identity/recovery-package.js";
-import { resolveRecoveryIdentity } from "../release-identity/recovery-identity.js";
 import { resolveRestoreSource } from "../release-identity/restore-source.js";
 import {
   verifyRestoreArtifactEquivalenceAny,
   type RestoreEquivalenceAttempt,
 } from "../release-identity/restore-equivalence.js";
 import {
-  createRecoveryRegistryInspector,
   evaluateRecoveryRegistryEligibility,
-  type RecoveryRegistryState,
 } from "../release-publication/recovery-registry-state.js";
 import { listGitHubTags } from "./github-tags.js";
-import { listGitHubReleases } from "./github-releases.js";
 import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";
 import type { RestoreRecoveryResolution } from "./recovery-outputs.js";
@@ -22,16 +22,10 @@ export interface RestoreRecoveryInput extends RecoveryInput {
   skipFinalized: boolean;
 }
 
-export interface RestoreRecoveryDependencies {
+export interface RestoreRecoveryDependencies extends RecoveryDependencies {
   source: typeof resolveRestoreSource;
-  package: typeof resolveRecoveryPackage;
-  registry: (identity: {
-    name: string;
-    version: string;
-  }) => RecoveryRegistryState;
   equivalence: typeof verifyRestoreArtifactEquivalenceAny;
   tags: typeof listGitHubTags;
-  releases: typeof listGitHubReleases;
 }
 
 export type RestoreRecoveryOutcome =
@@ -44,11 +38,9 @@ export function createRestoreRecoveryDependencies(
 ): RestoreRecoveryDependencies {
   return {
     source: resolveRestoreSource,
-    package: resolveRecoveryPackage,
-    registry: createRecoveryRegistryInspector(root),
+    ...createRecoveryDependencies(root),
     equivalence: verifyRestoreArtifactEquivalenceAny,
     tags: listGitHubTags,
-    releases: listGitHubReleases,
   };
 }
 
@@ -60,18 +52,16 @@ export function resolveRestoreRecovery(
   ),
 ): RestoreRecoveryOutcome {
   validateRecoveryInput(input);
+  if (!input.source || typeof input.skipFinalized !== "boolean")
+    throw Error("Invalid restore source or skip-finalized flag");
   const source = dependencies.source(input.source, input.repository);
   if (!/^[a-f0-9]{40}$/i.test(source.commit))
     throw Error("Invalid restore commit");
-  const pkg = dependencies.package(input.root, input.selector, source.commit);
-  const identity = resolveRecoveryIdentity({
-    packageName: pkg.name,
-    packageDirectory: pkg.directory,
-    version: pkg.version,
-    customTagPrefix: input.customTagPrefix,
-    matchMode: input.matchMode,
-    exactTag: input.exactTag,
-  });
+  const { package: pkg, identity } = resolveRecoveryPackageIdentity(
+    input,
+    dependencies.package,
+    source.commit,
+  );
   const registry = dependencies.registry(pkg);
   const eligibility = evaluateRecoveryRegistryEligibility(registry);
   if (!eligibility.restoreAllowed)
