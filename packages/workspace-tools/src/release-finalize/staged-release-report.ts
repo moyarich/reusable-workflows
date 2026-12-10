@@ -54,3 +54,57 @@ export function renderStagedBackfillReport(
     "",
   ].join("\n");
 }
+
+export interface StagedFinalizationHeader {
+  dryRun: boolean;
+  total: number;
+  published: number;
+  drafts: number;
+}
+
+/** Render the batch header as lines suitable for incremental reporting. */
+export function renderStagedFinalizationHeader(input: StagedFinalizationHeader): string[] {
+  return [
+    "## Staged release finalization",
+    "\nMode: " + (input.dryRun ? "Preview only" : "Publish verified releases") + "\n",
+    "Found " + input.total + " releases: " + input.published + " published; " + input.drafts + " drafts in scope.",
+  ];
+}
+
+export interface StagedSkippedRelease {
+  id: number;
+  label: string;
+  duplicate: boolean;
+  assetCount: number;
+}
+
+/** Render a skipped draft without claiming registry verification occurred. */
+export function renderStagedSkippedRelease(input: StagedSkippedRelease): string {
+  return "- Release #" + input.id + " (" + escapeMarkdownCell(input.label) + "): skipped — " +
+    (input.duplicate
+      ? "version already published (duplicate draft)"
+      : "no publication metadata; " + input.assetCount + " assets; registry destinations unknown; no registry query performed");
+}
+
+export interface StagedFinalizationTotals {
+  inspected: number;
+  eligible: number;
+  skipped: number;
+  counts: ReadonlyMap<string, number>;
+  failed: boolean;
+}
+
+/** Render aggregate counters, retaining the existing batch summary contract. */
+export function renderStagedFinalizationTotals(input: StagedFinalizationTotals): string[] {
+  const { inspected, eligible, skipped, counts, failed } = input;
+  return [
+    "\nDrafts inspected: " + inspected + "; staged releases: " + eligible + "; skipped: " + skipped + ".",
+    "\nDrafts created: 0",
+    "Drafts updated: 0",
+    "Drafts reused and published: " + (counts.get("published") ?? 0),
+    "Drafts skipped: " + (skipped + (counts.get("skipped — canonical release already published") ?? 0)),
+    "Drafts removed: 0",
+    ...Array.from(counts, ([status, count]) => "- " + escapeMarkdownCell(status) + ": " + count),
+    ...(!eligible && !failed ? ["No staged releases require registry verification."] : []),
+  ];
+}

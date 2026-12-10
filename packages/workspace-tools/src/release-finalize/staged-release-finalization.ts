@@ -13,7 +13,7 @@ import {
   finalizeRelease,
   stagedReleaseErrorMessage,
 } from "./finalize-staged-releases.js";
-import { renderStagedReleaseEntry } from "./staged-release-report.js";
+import { renderStagedReleaseEntry, renderStagedFinalizationHeader, renderStagedFinalizationTotals, renderStagedSkippedRelease } from "./staged-release-report.js";
 
 /** Verify and finalize drafts in the requested release scope. */
 export async function runStagedFinalization(
@@ -35,21 +35,12 @@ export async function runStagedFinalization(
     reporter.log(line);
     reporter.summary(line + "\n");
   };
-  summary("## Staged release finalization");
-  summary(
-    "\nMode: " +
-      (!input.dryRun ? "Publish verified releases" : "Preview only") +
-      "\n",
-  );
-  summary(
-    "Found " +
-      releases.length +
-      " releases: " +
-      releases.filter((r) => !r.draft).length +
-      " published; " +
-      drafts.length +
-      " drafts in scope.",
-  );
+  for (const line of renderStagedFinalizationHeader({
+    dryRun: input.dryRun,
+    total: releases.length,
+    published: releases.filter((r) => !r.draft).length,
+    drafts: drafts.length,
+  })) summary(line);
   const counts = new Map<string, number>();
   for (const release of drafts) {
     const display = String(
@@ -73,18 +64,12 @@ export async function runStagedFinalization(
         const duplicate = releases.some(
           (r) => !r.draft && r.tag_name === release.tag_name,
         );
-        summary(
-          "- Release #" +
-            release.id +
-            " (" +
-            display +
-            "): skipped — " +
-            (duplicate
-              ? "version already published (duplicate draft)"
-              : "no publication metadata; " +
-                release.assets.length +
-                " assets; registry destinations unknown; no registry query performed"),
-        );
+        summary(renderStagedSkippedRelease({
+          id: release.id,
+          label: display,
+          duplicate,
+          assetCount: release.assets.length,
+        }));
         continue;
       }
       eligible++;
@@ -139,27 +124,13 @@ export async function runStagedFinalization(
       );
     }
   }
-  summary(
-    "\nDrafts inspected: " +
-      drafts.length +
-      "; staged releases: " +
-      eligible +
-      "; skipped: " +
-      skipped +
-      ".",
-  );
-  summary("\nDrafts created: 0");
-  summary("Drafts updated: 0");
-  summary("Drafts reused and published: " + (counts.get("published") ?? 0));
-  summary(
-    "Drafts skipped: " +
-      (skipped +
-        (counts.get("skipped — canonical release already published") ?? 0)),
-  );
-  summary("Drafts removed: 0");
-  for (const [status, count] of counts) summary("- " + status + ": " + count);
-  if (!eligible && !failed)
-    summary("No staged releases require registry verification.");
+  for (const line of renderStagedFinalizationTotals({
+    inspected: drafts.length,
+    eligible,
+    skipped,
+    counts,
+    failed,
+  })) summary(line);
   if (input.releaseId && !drafts.length) {
     const selected = releases.find((r) => String(r.id) === input.releaseId);
     if (!selected) {
