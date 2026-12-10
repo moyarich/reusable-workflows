@@ -1,3 +1,4 @@
+import { validateGitHubReleaseRecord } from "./github-release-response.js";
 import {
   parseGitHubApiPages,
   githubApiPaginationArgs,
@@ -21,22 +22,8 @@ export function parseGitHubReleasePages(response: string): ReleaseCandidate[] {
   const releases: ReleaseCandidate[] = [];
   for (const page of pages) {
     for (const entry of page) {
-      if (!entry || typeof entry !== "object")
-        throw Error("Invalid GitHub release record");
-      const record = entry as ReleaseCandidate;
-      if (
-        !Number.isSafeInteger(record.id) ||
-        record.id <= 0 ||
-        typeof record.tag_name !== "string" ||
-        !record.tag_name ||
-        /[\r\n\0]/.test(record.tag_name) ||
-        typeof record.draft !== "boolean" ||
-        (record.immutable !== undefined &&
-          typeof record.immutable !== "boolean") ||
-        (record.body != null && typeof record.body !== "string") ||
-        ids.has(record.id)
-      )
-        throw Error("Invalid or duplicate GitHub release record");
+      const record = validateGitHubReleaseRecord(entry);
+      if (ids.has(record.id)) throw Error("Invalid or duplicate GitHub release record");
       ids.add(record.id);
       releases.push(record);
     }

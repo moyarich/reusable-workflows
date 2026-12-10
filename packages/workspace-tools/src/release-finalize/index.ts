@@ -48,3 +48,4 @@ export * from "./staged-release-finalization.js";
 export * from "./staged-release-report.js";
 export * from "./staged-release-input.js";
 export * from "./staged-release-pending.js";
+export * from "./github-release-response.js";
