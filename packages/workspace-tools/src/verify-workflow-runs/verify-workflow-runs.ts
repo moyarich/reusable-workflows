@@ -39,7 +39,12 @@ export async function verify({
   apiRoot,
   request = fetch,
 }: VerifyOptions): Promise<VerifiedRun[]> {
-  const client = createGitHubRestClient({ root: apiRoot, repository, token, request });
+  const client = createGitHubRestClient({
+    root: apiRoot,
+    repository,
+    token,
+    request,
+  });
   if (!SHA_PATTERN.test(sha)) throw new Error("Invalid exact commit SHA");
   if (!branch) throw new Error("Branch is required");
   if (
@@ -59,7 +64,12 @@ export async function verify({
     for (let page = 1; ; page++) {
       const response = await client.get(
         `actions/workflows/${basename(path)}/runs`,
-        { event, head_sha: sha, per_page: String(PAGE_SIZE), page: String(page) },
+        {
+          event,
+          head_sha: sha,
+          per_page: String(PAGE_SIZE),
+          page: String(page),
+        },
       );
       if (!response.ok) {
         throw new Error(`GitHub API returned ${response.status} for ${path}`);
@@ -67,7 +77,8 @@ export async function verify({
       const { workflow_runs } = (await response.json()) as {
         workflow_runs?: VerificationWorkflowRun[];
       };
-      if (!Array.isArray(workflow_runs)) throw Error("Invalid workflow run inventory");
+      if (!Array.isArray(workflow_runs))
+        throw Error("Invalid workflow run inventory");
       runs.push(...workflow_runs);
       if (workflow_runs.length < PAGE_SIZE) break;
     }
