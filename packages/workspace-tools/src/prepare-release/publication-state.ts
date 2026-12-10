@@ -3,7 +3,7 @@ import {
   executeRegistryCommand,
   npmRegistryErrorCode,
   type RegistryCommand,
-} from "../release-publication/registry-command.ts";
+} from "../release-publication/registry-transport.ts";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
 
