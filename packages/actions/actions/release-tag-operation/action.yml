@@ -1,0 +1,18 @@
+name: Manage release tag
+description: Manage release tag through the installed Workspace Tools package.
+inputs:
+  operation:
+    description: Create, verify or move-major.
+    required: true
+  tag:
+    description: Exact release tag.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        OPERATION: ${{ inputs.operation }}
+        TAG: ${{ inputs.tag }}
+      run: workspace-tools release-tag-operation "$OPERATION" "$TAG"

@@ -1,3 +1,4 @@
+import { createReleaseTagOperationCommand } from "../release-finalize/release-tag-operation-cli.js";
 import { createRecoveryReportCommand } from "../release-finalize/recovery-report-cli.js";
 /** Importable root Commander CLI factory. */
 
@@ -120,6 +121,7 @@ export function createRootCliCommand(): Command {
   program.addCommand(createReleaseDeleteOperationCommand());
   program.addCommand(createReleaseResetOperationCommand());
   program.addCommand(createReleaseTagMoveCommand());
+  program.addCommand(createReleaseTagOperationCommand());
   program.addCommand(createRecoveryOutputsCommand());
   program.addCommand(createRecoveryReportCommand());
   program.addCommand(createPublicationGuardsCommand());

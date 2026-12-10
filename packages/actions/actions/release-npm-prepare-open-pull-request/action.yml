@@ -1,0 +1,30 @@
+name: Open npm preparation pull request
+description: Open npm preparation pull request through the installed Workspace Tools package.
+inputs:
+  base:
+    description: Target branch.
+    required: true
+  prepare-branch:
+    description: Committed preparation branch.
+    required: true
+  package-selector:
+    description: Package selector.
+    required: true
+  package-version:
+    description: Prepared version.
+    required: true
+outputs:
+  url:
+    description: Created pull request URL.
+    value: ${{ steps.operation.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        PREPARE_BRANCH: ${{ inputs.prepare-branch }}
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+      run: workspace-tools preparation-pr-operations open-npm
