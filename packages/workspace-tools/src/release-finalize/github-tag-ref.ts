@@ -1,3 +1,4 @@
+import { githubApiHttpStatus } from "../github-api/http-error.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,
@@ -23,10 +24,7 @@ export function lookupGitHubTagRef(
   try {
     response = request(root + "/git/ref/tags/" + encodeURIComponent(tag));
   } catch (error) {
-    const stderr = String(
-      (error as { stderr?: unknown } | null)?.stderr ?? "",
-    ).trimEnd();
-    if (/\(HTTP 404\)$/.test(stderr)) return { state: "absent" };
+    if (githubApiHttpStatus(error) === 404) return { state: "absent" };
     return { state: "unknown", reason: "GitHub tag lookup failed" };
   }
   try {

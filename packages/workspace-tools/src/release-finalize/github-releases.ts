@@ -1,3 +1,4 @@
+import { parseGitHubApiPages, githubApiPaginationArgs } from "../github-api/pagination.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,
@@ -12,20 +13,14 @@ export type GitHubReleaseListResult =
 
 /** Validate every page and release before accepting a complete release inventory. */
 export function parseGitHubReleasePages(response: string): ReleaseCandidate[] {
-  const pages: unknown = JSON.parse(response);
-  if (
-    !Array.isArray(pages) ||
-    pages.length === 0 ||
-    !pages.every(Array.isArray)
-  )
-    throw Error("Invalid GitHub release pages");
+  const pages = parseGitHubApiPages(response);
   const ids = new Set<number>();
   const releases: ReleaseCandidate[] = [];
   for (const page of pages) {
-    for (const record of page) {
+    for (const entry of page) {
+      if (!entry || typeof entry !== "object") throw Error("Invalid GitHub release record");
+      const record = entry as ReleaseCandidate;
       if (
-        !record ||
-        typeof record !== "object" ||
         !Number.isSafeInteger(record.id) ||
         record.id <= 0 ||
         typeof record.tag_name !== "string" ||
@@ -53,12 +48,7 @@ export function queryGitHubReleases(
   const root = githubRepositoryPath(repository);
   try {
     const releases = parseGitHubReleasePages(
-      request([
-        "api",
-        "--paginate",
-        "--slurp",
-        root + "/releases?per_page=100",
-      ]),
+      request(githubApiPaginationArgs(root + "/releases?per_page=100")),
     );
     return { state: "known", releases };
   } catch {

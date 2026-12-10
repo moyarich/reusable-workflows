@@ -1,3 +1,5 @@
+import { parseGitHubApiPages, githubApiPaginationArgs } from "../github-api/pagination.ts";
+import { githubApiHttpStatus } from "../github-api/http-error.ts";
 import { execFileSync } from "node:child_process";
 
 /** Injectable npm command runner for registry discovery. */
@@ -40,36 +42,18 @@ export function verifyGitHubPackageAbsence(
       );
       return false;
     }
-    const pages = JSON.parse(
-      run(
-        "gh",
-        [
-          "api",
-          "--paginate",
-          "--slurp",
-          "user/packages?package_type=npm&per_page=100",
-        ],
-        options,
-      ),
+    const pages = parseGitHubApiPages(
+      run("gh", githubApiPaginationArgs("user/packages?package_type=npm&per_page=100"), options),
     );
-    return (
-      Array.isArray(pages) &&
-      pages.length > 0 &&
-      pages.every(
-        (page) =>
-          Array.isArray(page) &&
-          page.every(
-            (entry) =>
-              typeof entry?.name === "string" &&
-              ![name.toLowerCase(), packageName.toLowerCase()].includes(
-                entry.name.toLowerCase(),
-              ),
-          ),
-      )
+    return pages.every((page) =>
+      page.every((entry) => {
+        const record = entry as { name?: unknown } | null;
+        return typeof record?.name === "string" &&
+          ![name.toLowerCase(), packageName.toLowerCase()].includes(record.name.toLowerCase());
+      }),
     );
   } catch (error) {
-    const failure = error as { status?: number; stderr?: string | Buffer };
-    const status = String(failure.stderr ?? "").match(/HTTP (\d{3})/)?.[1];
+    const status = githubApiHttpStatus(error);
     console.error(
       "GitHub package inventory verification failed" +
         (status ? " (HTTP " + status + ")" : "") +
