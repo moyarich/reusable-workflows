@@ -139,7 +139,9 @@ export async function runWorkflowDispatchAction(): Promise<void> {
       pollSeconds: Number(env("DISPATCH_POLL_INTERVAL") || 15),
     });
     if (env("GITHUB_OUTPUT"))
-      appendActionOutputs(env("GITHUB_OUTPUT"), { "workflow-results": JSON.stringify(results) });
+      appendActionOutputs(env("GITHUB_OUTPUT"), {
+        "workflow-results": JSON.stringify(results),
+      });
     if (env("GITHUB_STEP_SUMMARY"))
       appendActionSummary(
         "## Required workflow runs\n\n" +

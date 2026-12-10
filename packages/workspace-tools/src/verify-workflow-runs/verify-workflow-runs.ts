@@ -118,14 +118,19 @@ export async function runVerifyWorkflowRunsAction(): Promise<void> {
     });
 
     if (env.GITHUB_OUTPUT) {
-      appendActionOutputs(env.GITHUB_OUTPUT, { "result-json": JSON.stringify(results) });
+      appendActionOutputs(env.GITHUB_OUTPUT, {
+        "result-json": JSON.stringify(results),
+      });
     }
     if (env.GITHUB_STEP_SUMMARY) {
       const lines = results.map(
         (r) =>
           `- [${r.path}](${r.url}): **${r.conclusion}** on \`${r.head_sha}\`\n`,
       );
-      appendActionSummary(`## Required workflow verification\n\n${lines.join("")}`, env);
+      appendActionSummary(
+        `## Required workflow verification\n\n${lines.join("")}`,
+        env,
+      );
     }
   } catch (error) {
     console.error(

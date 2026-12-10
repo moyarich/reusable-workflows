@@ -5,11 +5,7 @@ import {
 } from "./release-note-rules.js";
 import { reconcileReleaseBody } from "./release-body-rules.js";
 /** Commander-powered CLI command and feature implementation. @module */
-import {
-  existsSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { createGitCommand } from "../git/command.js";
 import { readActionInput } from "../github-actions/environment.js";
@@ -61,6 +57,9 @@ function runReleaseDraftSyncAction(): void {
 `,
   );
   if (process.env.GITHUB_OUTPUT)
-    appendActionOutputs(process.env.GITHUB_OUTPUT, { "body-file": outputFile, "seed-sha": seedSha });
+    appendActionOutputs(process.env.GITHUB_OUTPUT, {
+      "body-file": outputFile,
+      "seed-sha": seedSha,
+    });
 }
 export { runReleaseDraftSyncAction };

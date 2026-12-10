@@ -10,11 +10,7 @@ export function createRegistryPolicyCommand(): Command {
     .description("Resolve npm registry policy from YAML")
     .argument("<defaults>", "Default registry policy file")
     .action((defaults: string) => {
-      const {
-        CONFIG_FILE,
-        SELECTION,
-        URL_OVERRIDE,
-      } = process.env;
+      const { CONFIG_FILE, SELECTION, URL_OVERRIDE } = process.env;
       const { targets, requiredTargets, installRegistry, installScope } =
         loadRegistryPolicy(defaults, CONFIG_FILE, SELECTION, URL_OVERRIDE);
       const single = targets.length === 1 ? targets[0] : null;
