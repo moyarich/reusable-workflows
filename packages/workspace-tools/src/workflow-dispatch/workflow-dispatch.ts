@@ -1,3 +1,4 @@
+import { formatActionAnnotation } from "../github-actions/annotations.js";
 import { createGitHubRestClient } from "../github-api/rest-client.js";
 import type { DispatchWorkflowRun } from "./dispatch-rules.js";
 import {
@@ -150,9 +151,7 @@ export async function runWorkflowDispatchAction(): Promise<void> {
             .join(""),
       );
   } catch (error) {
-    console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error(formatActionAnnotation("error", error));
     process.exitCode = 1;
   }
 }

@@ -72,7 +72,7 @@ test("recovery features delegate Git and GitHub execution to shared infrastructu
 
 test("shared infrastructure does not depend on release orchestration or CLI barrels", () => {
   const violations: string[] = [];
-  for (const feature of ["git", "github-api", "markdown"]) {
+  for (const feature of ["git", "github-api", "github-actions", "markdown"]) {
     for (const source of sources(join(root, feature))) {
       for (const statement of source.statements) {
         if (
@@ -85,7 +85,7 @@ test("shared infrastructure does not depend on release orchestration or CLI barr
         const name = specifier.text;
         if (
           name.startsWith("../") &&
-          !/^\.\.\/(git|github-api|markdown)\//.test(name)
+          !/^\.\.\/(git|github-api|github-actions|markdown)\//.test(name)
         )
           violations.push(relative(root, source.fileName) + ": " + name);
       }

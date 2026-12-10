@@ -1,3 +1,4 @@
+import { formatActionAnnotation } from "../github-actions/annotations.js";
 import { createGitHubRestClient } from "../github-api/rest-client.js";
 /** GitHub API and runner output adapter for workflow verification. */
 import { appendActionOutputs } from "../github-actions/outputs.js";
@@ -133,9 +134,7 @@ export async function runVerifyWorkflowRunsAction(): Promise<void> {
       );
     }
   } catch (error) {
-    console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error(formatActionAnnotation("error", error));
     process.exitCode = 1;
   }
 }

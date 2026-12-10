@@ -1,5 +1,6 @@
 import { Command } from "commander";
-import { appendFileSync } from "node:fs";
+import { appendActionSummary } from "../github-actions/summary.js";
+import { requireActionBoolean } from "../github-actions/environment.js";
 import {
   createReleaseTagMoveApi,
   executeReleaseTagMove,
@@ -25,26 +26,16 @@ export function createReleaseTagMoveCommand(): Command {
         commit: string,
         options: { dryRun: string; requireBranchHead: string },
       ) => {
-        if (
-          ![options.dryRun, options.requireBranchHead].every((value) =>
-            ["true", "false"].includes(value),
-          )
-        )
-          throw Error("Invalid tag movement flags");
         const result = executeReleaseTagMove(
           createReleaseTagMoveApi(repository),
           {
             tag,
             commit,
-            dryRun: options.dryRun === "true",
-            requireBranchHead: options.requireBranchHead === "true",
+            dryRun: requireActionBoolean(options.dryRun, "dry-run"),
+            requireBranchHead: requireActionBoolean(options.requireBranchHead, "require-branch-head"),
           },
         );
-        if (process.env.GITHUB_STEP_SUMMARY)
-          appendFileSync(
-            process.env.GITHUB_STEP_SUMMARY,
-            renderReleaseTagMoveReport(tag, result),
-          );
+        appendActionSummary(renderReleaseTagMoveReport(tag, result));
         console.log(
           result.dryRun
             ? "Preview only. No tag changes were made."

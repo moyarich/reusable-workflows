@@ -1,5 +1,6 @@
 import { Command } from "commander";
-import { appendFileSync } from "node:fs";
+import { appendActionSummary } from "../github-actions/summary.js";
+import { escapeMarkdownCell } from "../markdown/render.js";
 import {
   resolveReleaseDeleteTarget,
   releaseDeleteTargetOutputs,
@@ -20,12 +21,10 @@ export function createReleaseDeleteTargetCommand(): Command {
           options.exactOnly === true,
         );
         if (target.state === "ambiguous") {
-          if (process.env.GITHUB_STEP_SUMMARY)
-            appendFileSync(
-              process.env.GITHUB_STEP_SUMMARY,
+          appendActionSummary(
               "## Ambiguous release search\n\n" +
                 target.matches
-                  .map((tag) => "- " + JSON.stringify(tag))
+                  .map((tag) => "- " + escapeMarkdownCell(tag))
                   .join("\n") +
                 "\n",
             );

@@ -1,7 +1,7 @@
 import { appendActionOutputs } from "../github-actions/outputs.js";
 import { requireActionBoolean } from "../github-actions/environment.js";
 import { Command } from "commander";
-import { appendFileSync } from "node:fs";
+import { appendActionSummary } from "../github-actions/summary.js";
 import { repositoryRoot } from "../workspace/workspace.js";
 import { readRecoveryActionInput } from "./recovery-input.js";
 import { resolveRestoreRecovery } from "./restore-recovery-resolution.js";
@@ -15,7 +15,7 @@ import {
 export function createRestoreRecoveryResolutionCommand(): Command {
   return new Command("restore-recovery-resolution").action(() => {
     const env = process.env;
-    const { input, output, summary } = readRecoveryActionInput(
+    const { input, output } = readRecoveryActionInput(
       env,
       repositoryRoot(),
     );
@@ -28,10 +28,10 @@ export function createRestoreRecoveryResolutionCommand(): Command {
       ),
     });
     if (outcome.state === "mismatch") {
-      appendFileSync(summary, renderRestoreMismatchReport(outcome.attempts));
+      appendActionSummary(renderRestoreMismatchReport(outcome.attempts), env);
       throw Error("Restore source does not match any published copy");
     }
     appendActionOutputs(output, restoreRecoveryOutputs(outcome.result));
-    appendFileSync(summary, renderRestoreRecoveryReport(outcome.result));
+    appendActionSummary(renderRestoreRecoveryReport(outcome.result), env);
   });
 }

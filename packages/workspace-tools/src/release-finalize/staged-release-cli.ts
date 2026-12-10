@@ -1,3 +1,4 @@
+import { appendActionSummary } from "../github-actions/summary.js";
 import { listGitHubReleases } from "./github-releases.js";
 import {
   requireKnownGitHubTagRef,
@@ -8,7 +9,7 @@ import {
   executeGitHubApiBinary,
   githubRepositoryPath,
 } from "../github-api/transport.js";
-import { appendFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -227,7 +228,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
     if (summary.length === 2) summary.push("No drafts found.");
     const report = summary.join("\n") + "\n";
     console.log(report);
-    if (e.GITHUB_STEP_SUMMARY) appendFileSync(e.GITHUB_STEP_SUMMARY, report);
+    appendActionSummary(report, e);
     return;
   }
   let failed = false;
@@ -238,8 +239,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
   );
   const summary = (line: string) => {
     console.log(line);
-    if (e.GITHUB_STEP_SUMMARY)
-      appendFileSync(e.GITHUB_STEP_SUMMARY, line + "\n");
+    appendActionSummary(line + "\n", e);
   };
   summary("## Staged release finalization");
   summary(
