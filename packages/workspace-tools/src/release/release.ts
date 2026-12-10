@@ -763,7 +763,7 @@ ${plan.changelog.section}`);
 
     applyReleaseChangelog(plan.changelog);
 
-    createGitCommand(root)(["add", ...plan.files], {
+    executeGitMutation(["add", ...plan.files], {
       cwd: root,
       ...operationRunOptions,
     });
@@ -789,7 +789,7 @@ ${plan.changelog.section}`);
       name: plan.identity.tagName,
       exists: true,
       atHead: true,
-      commit: executeGitMutation( ["rev-parse", "HEAD"]),
+      commit: createGitCommand(root)(["rev-parse", "HEAD"]),
     },
     changelog: plan.changelog.section,
     changelogSource: plan.changelog.source,
