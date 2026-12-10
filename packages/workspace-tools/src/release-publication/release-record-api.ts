@@ -40,7 +40,11 @@ export function createReleaseRecordApi(
         throw Error("Invalid release branch");
       const value = gh([root + "/git/ref/heads/" + encodeURIComponent(branch)]);
       try {
-        return validateGitHubReferenceResponse(value, "refs/heads/" + branch, "commit").sha;
+        return validateGitHubReferenceResponse(
+          value,
+          "refs/heads/" + branch,
+          "commit",
+        ).sha;
       } catch {
         throw Error("Invalid release branch response");
       }

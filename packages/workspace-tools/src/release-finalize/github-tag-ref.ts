@@ -38,7 +38,10 @@ export function lookupGitHubTagRef(
     const { sha } = validateGitHubReferenceResponse(value, "refs/tags/" + tag);
     return { state: "present", sha };
   } catch {
-    return { state: "unknown", reason: "Invalid GitHub tag reference response" };
+    return {
+      state: "unknown",
+      reason: "Invalid GitHub tag reference response",
+    };
   }
 }
 

@@ -41,7 +41,11 @@ export function assertReleaseDeleteRef(
 ): void {
   const known = requireKnownGitHubTagRef(ref);
   const actual = known.state === "present" ? known.sha : "";
-  if ((known.state === "present" && !isFullGitSha(known.sha)) || actual !== expectedSha) throw Error("Tag changed since resolution");
+  if (
+    (known.state === "present" && !isFullGitSha(known.sha)) ||
+    actual !== expectedSha
+  )
+    throw Error("Tag changed since resolution");
 }
 
 /** Delete only the exact release and reference selected during resolution. */
@@ -50,11 +54,7 @@ export function executeReleaseDelete(
   expected: ReleaseDeleteExpectation,
 ): void {
   const { tag, releaseId, tagSha } = expected;
-  if (
-    !tag ||
-    /[\r\n\0]/.test(tag) ||
-    (tagSha && !isFullGitSha(tagSha))
-  )
+  if (!tag || /[\r\n\0]/.test(tag) || (tagSha && !isFullGitSha(tagSha)))
     throw Error("Invalid deletion expectation");
   if (releaseId) parseGitHubResourceId(releaseId);
   verifyRecoveryMutation(api.releases(), tag, { expectedId: releaseId });
