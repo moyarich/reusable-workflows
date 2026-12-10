@@ -1,5 +1,11 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.ts";
-import { githubApiPaginationArgs, parseGitHubApiPages } from "../github-api/pagination.ts";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.ts";
+import {
+  githubApiPaginationArgs,
+  parseGitHubApiPages,
+} from "../github-api/pagination.ts";
 import { execFileSync } from "node:child_process";
 import type { GitReleaseBaseline, NotesPackage } from "./git-release-notes.ts";
 
@@ -44,9 +50,9 @@ export function githubReleaseNotes(
         prefix + "@v" + pkg.version,
       ]),
     );
-    const drafts = gh<GitHubDraft>(
-      apiRoot + "/releases?per_page=100",
-    ).filter((release) => release.draft && tags.has(release.tag_name));
+    const drafts = gh<GitHubDraft>(apiRoot + "/releases?per_page=100").filter(
+      (release) => release.draft && tags.has(release.tag_name),
+    );
     if (drafts.length > 1)
       throw new Error("Multiple matching drafts: " + pkg.name);
     return draftNotes(drafts[0]?.body ?? "");

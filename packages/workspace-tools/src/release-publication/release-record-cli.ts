@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import { listGitHubReleases } from "../release-finalize/github-releases.js";
 import { Command } from "commander";
 import { execFileSync } from "node:child_process";

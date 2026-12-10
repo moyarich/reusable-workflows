@@ -13,7 +13,11 @@ function apiOptions(args: string[], options: GitHubApiExecutionOptions) {
     ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
     ...(options.env !== undefined ? { env: options.env } : {}),
     ...(options.input !== undefined ? { input: options.input } : {}),
-    stdio: [options.input === undefined ? "ignore" : "pipe", "pipe", "pipe"] as ["ignore" | "pipe", "pipe", "pipe"],
+    stdio: [
+      options.input === undefined ? "ignore" : "pipe",
+      "pipe",
+      "pipe",
+    ] as ["ignore" | "pipe", "pipe", "pipe"],
     maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024,
   };
 }

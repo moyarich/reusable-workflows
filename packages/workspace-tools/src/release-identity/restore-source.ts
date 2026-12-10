@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.ts";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.ts";
 import { execFileSync } from "node:child_process";
 
 export type RestoreSourceKind =

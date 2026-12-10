@@ -3,7 +3,11 @@ import {
   requireKnownGitHubTagRef,
   lookupGitHubTagRef,
 } from "./github-tag-ref.js";
-import { executeGitHubApi, executeGitHubApiBinary, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  executeGitHubApiBinary,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import { appendFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -54,8 +58,7 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
           "body=" + body,
         ),
       ),
-    release: (id: number): StagedGitHubRelease =>
-      get(root + "/releases/" + id),
+    release: (id: number): StagedGitHubRelease => get(root + "/releases/" + id),
     commit: (tag: string): string =>
       get(root + "/commits/" + encodeURIComponent(tag)).sha,
     tagExists: (tag: string) =>

@@ -12,17 +12,34 @@ vi.mock("node:child_process", () => ({
 }));
 
 test("supports JSON request bodies and repository working directories", () => {
-  const args = ["api", "--method", "POST", "repos/o/r/releases", "--input", "-"];
+  const args = [
+    "api",
+    "--method",
+    "POST",
+    "repos/o/r/releases",
+    "--input",
+    "-",
+  ];
   expect(executeGitHubApi(args, { cwd: "/repo", input: "{}" })).toBe("{}");
-  expect(execFileSync).toHaveBeenCalledWith("gh", args, expect.objectContaining({
-    cwd: "/repo", input: "{}", stdio: ["pipe", "pipe", "pipe"], encoding: "utf8",
-  }));
+  expect(execFileSync).toHaveBeenCalledWith(
+    "gh",
+    args,
+    expect.objectContaining({
+      cwd: "/repo",
+      input: "{}",
+      stdio: ["pipe", "pipe", "pipe"],
+      encoding: "utf8",
+    }),
+  );
 });
 
 test("preserves raw asset bytes and caller buffer limits", () => {
   const args = ["api", "repos/o/r/releases/assets/1"];
-  expect(executeGitHubApiBinary(args, { maxBuffer: 128 * 1024 * 1024 })).toEqual(Buffer.from([0, 255, 128]));
+  expect(
+    executeGitHubApiBinary(args, { maxBuffer: 128 * 1024 * 1024 }),
+  ).toEqual(Buffer.from([0, 255, 128]));
   expect(execFileSync).toHaveBeenCalledWith("gh", args, {
-    stdio: ["ignore", "pipe", "pipe"], maxBuffer: 128 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 128 * 1024 * 1024,
   });
 });
