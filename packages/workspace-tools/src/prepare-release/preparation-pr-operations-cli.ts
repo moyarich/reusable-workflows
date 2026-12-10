@@ -46,6 +46,7 @@ export function createPreparationPrOperationsCommand(): Command {
     });
   program.command("open-npm").action(() => {
     const env = process.env;
+    const output = requireActionEnvironment(env, "GITHUB_OUTPUT");
     const url = openNpmPreparationPullRequest(runPreparationCommand, {
       repository: env.GITHUB_REPOSITORY || "",
       base: env.BASE || "",
@@ -54,7 +55,7 @@ export function createPreparationPrOperationsCommand(): Command {
       version: env.PACKAGE_VERSION || "",
       runUrl: (env.GITHUB_SERVER_URL || "") + "/" + env.GITHUB_REPOSITORY + "/actions/runs/" + env.GITHUB_RUN_ID,
     });
-    appendActionOutputs(requireActionEnvironment(env, "GITHUB_OUTPUT"), { url });
+    appendActionOutputs(output, { url });
   });
   return program;
 }

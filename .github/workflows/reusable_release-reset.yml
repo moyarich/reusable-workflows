@@ -215,29 +215,23 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Checkout version-matched recovery actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
+      - name: Install version-matched Workspace Tools package
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Reset result
-        shell: bash
-        run: |
-          if [ "${{ inputs.dry-run }}" = "true" ] &&
-             [ "${{ needs.resolve.outputs.blocked }}" = "true" ] &&
-             [ "${{ needs.resolve.result }}" = "success" ]; then
-            echo "**Reset preview blocked:** version already published." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ needs.resolve.result }}" = "success" ] &&
-               [ "${{ needs.reset-release.result }}" = "success" ]; then
-            if [ "${{ inputs.dry-run }}" = "true" ]; then
-              echo "**Reset preview completed.**" >> "$GITHUB_STEP_SUMMARY"
-            else
-              echo "**Reset stage completed successfully.**" >> "$GITHUB_STEP_SUMMARY"
-            fi
-          else
-            echo "**Reset incomplete:** review failed or skipped jobs." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ "${{ inputs.dry-run }}" = "true" ] &&
-             [ "${{ needs.resolve.outputs.blocked }}" = "true" ] &&
-             [ "${{ needs.resolve.result }}" = "success" ]; then
-            exit 0
-          fi
-          if [ "${{ needs.resolve.result }}" != "success" ] ||
-             [ "${{ needs.reset-release.result }}" != "success" ]; then
-            exit 1
-          fi
+        uses: ./actions/release-recovery-result
+        with:
+          operation: reset-result
+          dry-run: ${{ inputs.dry-run }}
+          resolve-result: ${{ needs.resolve.result }}
+          blocked: ${{ needs.resolve.outputs.blocked }}
+          reset-result: ${{ needs.reset-release.result }}

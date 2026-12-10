@@ -274,44 +274,28 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Checkout version-matched recovery actions
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
+      - name: Install version-matched Workspace Tools package
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
       - name: Restore result
-        shell: bash
-        run: |
-          {
-            echo "# Release restore result"
-            echo
-            echo "| Stage | Result |"
-            echo "| --- | --- |"
-            echo "| Resolve historical release | **${{ needs.resolve.result }}** |"
-            echo "| Delete current release + tag | **${{ needs.delete-release.result }}** |"
-            echo "| Restore canonical tag | **${{ needs.restore-tag.result }}** |"
-            echo "| Restore release draft | **${{ needs.create-draft.result }}** |"
-            echo
-            echo "## Draft seed marker"
-            echo
-            if [ -n "${{ needs.resolve.outputs.draft-seed-sha }}" ] &&
-               [ "${{ needs.resolve.outputs.draft-seed-sha }}" != "${{ needs.resolve.outputs.suggested-seed-sha }}" ]; then
-              echo "> Restore preserves the existing release-draft-sync seed marker. If you want the draft baseline to align with the restored release source, manually change seed-sha to the suggested value."
-              echo
-            fi
-            if [ "${{ needs.resolve.outputs.audit-finalized }}" = "true" ]; then
-              echo "> Finalized release left untouched. Recovery stages intentionally skipped; no published release was rewritten."
-            elif [ "${{ inputs.dry-run }}" = "true" ]; then
-              echo '> Preview only. Re-run with dry-run=false to restore this historical release identity.'
-            else
-              echo "> Recovery completed. The canonical tag and release draft now point to the requested historical commit."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ "${{ needs.resolve.outputs.audit-finalized }}" = "true" ] &&
-             { [ "${{ inputs.dry-run }}" = "true" ] || [ "${{ inputs.skip-finalized }}" = "true" ]; } &&
-             [ "${{ needs.resolve.result }}" = "success" ]; then
-            # Finalized releases are audit-only. Skipped mutation stages are expected.
-            exit 0
-          fi
-          if [ "${{ needs.resolve.result }}" != "success" ] ||
-             [ "${{ needs.delete-release.result }}" != "success" ] ||
-             [ "${{ needs.restore-tag.result }}" != "success" ] ||
-             [ "${{ needs.create-draft.result }}" != "success" ]; then
-            exit 1
-          fi
+        uses: ./actions/release-recovery-result
+        with:
+          operation: restore-result
+          dry-run: ${{ inputs.dry-run }}
+          resolve-result: ${{ needs.resolve.result }}
+          audit-finalized: ${{ needs.resolve.outputs.audit-finalized }}
+          skip-finalized: ${{ inputs.skip-finalized }}
+          delete-result: ${{ needs.delete-release.result }}
+          restore-result: ${{ needs.restore-tag.result }}
+          draft-result: ${{ needs.create-draft.result }}
+          seed-sha: ${{ needs.resolve.outputs.draft-seed-sha }}
+          suggested-seed-sha: ${{ needs.resolve.outputs.suggested-seed-sha }}

@@ -10,6 +10,16 @@ const source = new URL("packages/actions/actions/", root);
 const distribution = new URL("actions/", root);
 
 describe("workflow action boundaries", () => {
+  it("delegates release tag and preparation PR mutations to package-owned actions", () => {
+    for (const file of ["reusable_release.yml", "reusable_release-npm-prepare.yml"]) {
+      const workflow = parse(readFileSync(new URL(file, workflows), "utf8"));
+      for (const job of Object.values(workflow.jobs ?? {}) as { steps?: { run?: string }[] }[]) {
+        for (const step of job.steps ?? []) {
+          expect(step.run ?? "").not.toMatch(/\bgit\s+(?:tag|push)\b|\bgh\s+pr\s+create\b/);
+        }
+      }
+    }
+  });
   it("keeps direct Workspace Tools execution out of production workflow scripts", () => {
     const violations: string[] = [];
     for (const file of readdirSync(workflows)) {
