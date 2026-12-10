@@ -51,3 +51,5 @@ export * from "./staged-release-pending.js";
 export * from "./github-release-response.js";
 export * from "./release-tag-operation.js";
 export * from "./release-tag-operation-cli.js";
+export * from "./release-workflow-summary.js";
+export * from "./release-workflow-summary-cli.js";

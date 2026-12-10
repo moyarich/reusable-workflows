@@ -36,3 +36,5 @@ export * from "./preparation-report-markdown.js";
 export * from "./package-review-body.js";
 export * from "./preparation-summary.js";
 export * from "./preparation-reporting-configuration.js";
+export * from "./npm-preparation-input.js";
+export * from "./npm-preparation-input-cli.js";

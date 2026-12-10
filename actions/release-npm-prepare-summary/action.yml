@@ -1,0 +1,39 @@
+name: Render npm preparation summary
+description: Render npm preparation summary using installed Workspace Tools.
+inputs:
+  package-selector:
+    description: package selector.
+    required: false
+    default: ""
+  target-branch:
+    description: target branch.
+    required: false
+    default: ""
+  prepare-branch:
+    description: prepare branch.
+    required: false
+    default: ""
+  package-version:
+    description: package version.
+    required: false
+    default: ""
+  pull-request-url:
+    description: pull request url.
+    required: false
+    default: ""
+  job-result:
+    description: job result.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        TARGET_BRANCH: ${{ inputs.target-branch }}
+        PREPARE_BRANCH: ${{ inputs.prepare-branch }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+        PULL_REQUEST_URL: ${{ inputs.pull-request-url }}
+        JOB_RESULT: ${{ inputs.job-result }}
+      run: workspace-tools release-workflow-summary npm-prepare

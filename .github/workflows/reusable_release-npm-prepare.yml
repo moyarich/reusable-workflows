@@ -188,25 +188,11 @@ jobs:
           workspace-tools-source: ${{ inputs.workspace-tools-source }}
 
       - name: Validate release inputs
-        env:
-          VERSION_MODE: ${{ inputs.version-mode }}
-          VERSION_BUMP: ${{ inputs.version-bump }}
-          EXACT_VERSION: ${{ inputs.exact-version }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$VERSION_MODE" in
-            bump|exact) ;;
-            *) echo "::error::Prepare Release supports bump or exact version selection."; exit 1 ;;
-          esac
-          case "$VERSION_BUMP" in
-            patch|minor|major|prepatch|preminor|premajor|prerelease) ;;
-            *) echo "::error::Invalid version bump: $VERSION_BUMP"; exit 1 ;;
-          esac
-          if [ "$VERSION_MODE" = "exact" ] && [ -z "$EXACT_VERSION" ]; then
-            echo "::error::Exact version is required when version selection is exact."
-            exit 1
-          fi
+        uses: ./.github/reusable-workflows-runtime/actions/release-npm-prepare-validate-input
+        with:
+          version-mode: ${{ inputs.version-mode }}
+          version-bump: ${{ inputs.version-bump }}
+          exact-version: ${{ inputs.exact-version }}
 
       - name: Create release preparation branch and commit
         id: release
@@ -229,26 +215,15 @@ jobs:
           package-version: ${{ steps.release.outputs.version }}
 
       - name: Prepare release summary
-        if: ${{ always() }}
-        shell: bash
-        env:
-          SUMMARY_PACKAGE: ${{ inputs.package }}
-          SUMMARY_TARGET_BRANCH: ${{ inputs.target-branch }}
-          SUMMARY_PREPARE_BRANCH: ${{ steps.release.outputs.branch || 'not created' }}
-          SUMMARY_VERSION: ${{ steps.release.outputs.version || 'unresolved' }}
-        run: |
-          {
-            echo "## Prepare release"
-            echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            printf '| Package | `%s` |\n' "$SUMMARY_PACKAGE"
-            printf '| Target branch | `%s` |\n' "$SUMMARY_TARGET_BRANCH"
-            printf '| Preparation branch | `%s` |\n' "$SUMMARY_PREPARE_BRANCH"
-            printf '| Version | `%s` |\n' "$SUMMARY_VERSION"
-            echo "| Pull request | ${{ steps.pr.outputs.url || 'not created' }} |"
-            echo "| Result | **${{ job.status }}** |"
-          } >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ always() && steps.workspace-tools.outcome == 'success' }}
+        uses: ./.github/reusable-workflows-runtime/actions/release-npm-prepare-summary
+        with:
+          package-selector: ${{ inputs.package }}
+          target-branch: ${{ inputs.target-branch }}
+          prepare-branch: ${{ steps.release.outputs.branch }}
+          package-version: ${{ steps.release.outputs.version }}
+          pull-request-url: ${{ steps.pr.outputs.url }}
+          job-result: ${{ job.status }}
 
   registry-status:
     name: "job: Registry publication status"
