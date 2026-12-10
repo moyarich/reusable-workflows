@@ -261,7 +261,8 @@ export function verifyRestoreArtifactEquivalence(
   commit: string,
   registry: string,
 ): RestoreEquivalenceResult {
-  if (!isFullGitSha(commit)) throw Error("Expected a full historical commit SHA");
+  if (!isFullGitSha(commit))
+    throw Error("Expected a full historical commit SHA");
   const git = createGitCommand(repositoryRoot);
   const temporaryRoot = mkdtempSync(
     join(tmpdir(), "workspace-restore-equivalence-"),
