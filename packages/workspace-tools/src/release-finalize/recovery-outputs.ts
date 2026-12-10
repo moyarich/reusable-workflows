@@ -86,4 +86,3 @@ export function restoreRecoveryOutputs(
     "equivalence-results": JSON.stringify(result.attempts),
   };
 }
-

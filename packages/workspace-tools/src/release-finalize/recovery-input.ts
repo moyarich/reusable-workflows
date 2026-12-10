@@ -1,4 +1,7 @@
-import { requireActionBoolean, requireActionEnvironment } from "../github-actions/environment.js";
+import {
+  requireActionBoolean,
+  requireActionEnvironment,
+} from "../github-actions/environment.js";
 import { githubRepositoryPath } from "../github-api/transport.js";
 import { validateRecoveryPackageSelector } from "../release-identity/recovery-package.js";
 

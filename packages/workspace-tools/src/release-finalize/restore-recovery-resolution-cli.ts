@@ -3,13 +3,9 @@ import { requireActionBoolean } from "../github-actions/environment.js";
 import { Command } from "commander";
 import { appendFileSync } from "node:fs";
 import { repositoryRoot } from "../workspace/workspace.js";
-import {
-  readRecoveryActionInput,
-} from "./recovery-input.js";
+import { readRecoveryActionInput } from "./recovery-input.js";
 import { resolveRestoreRecovery } from "./restore-recovery-resolution.js";
-import {
-  restoreRecoveryOutputs,
-} from "./recovery-outputs.js";
+import { restoreRecoveryOutputs } from "./recovery-outputs.js";
 import {
   renderRestoreMismatchReport,
   renderRestoreRecoveryReport,

@@ -4,9 +4,7 @@ import { appendFileSync } from "node:fs";
 import { repositoryRoot } from "../workspace/workspace.js";
 import { readRecoveryActionInput } from "./recovery-input.js";
 import { resolveResetRecovery } from "./reset-recovery-resolution.js";
-import {
-  resetRecoveryOutputs,
-} from "./recovery-outputs.js";
+import { resetRecoveryOutputs } from "./recovery-outputs.js";
 import {
   renderRecoveryRegistryReport,
   renderResetBlockedReport,
