@@ -18,7 +18,8 @@ type DispatchOptions = {
   pause?: (ms: number) => Promise<void>;
   root?: string;
 };
-import { appendFileSync } from "node:fs";
+import { appendActionOutputs } from "../github-actions/outputs.js";
+import { appendActionSummary } from "../github-actions/summary.js";
 
 const env = (name: string) => process.env[name] ?? "";
 const apiRoot = "https://api.github.com";
@@ -72,8 +73,8 @@ export async function dispatchAndWait({
     try {
       const response = await client.get(`actions/runs/${id}`);
       if (!response.ok) throw new Error(`Run lookup HTTP ${response.status}`);
-      failures = 0;
       run = (await response.json()) as DispatchWorkflowRun;
+      failures = 0;
     } catch (error) {
       if (++failures >= 3) throw error;
     }
@@ -138,13 +139,9 @@ export async function runWorkflowDispatchAction(): Promise<void> {
       pollSeconds: Number(env("DISPATCH_POLL_INTERVAL") || 15),
     });
     if (env("GITHUB_OUTPUT"))
-      appendFileSync(
-        env("GITHUB_OUTPUT"),
-        `workflow-results=${JSON.stringify(results)}\n`,
-      );
+      appendActionOutputs(env("GITHUB_OUTPUT"), { "workflow-results": JSON.stringify(results) });
     if (env("GITHUB_STEP_SUMMARY"))
-      appendFileSync(
-        env("GITHUB_STEP_SUMMARY"),
+      appendActionSummary(
         "## Required workflow runs\n\n" +
           results
             .map((r) => `- [${r.workflow}](${r.url}): **${r.conclusion}**\n`)

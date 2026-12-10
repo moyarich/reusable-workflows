@@ -9,48 +9,28 @@ import {
   existsSync,
   readFileSync,
   writeFileSync,
-  appendFileSync,
 } from "node:fs";
 import process from "node:process";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
+import { readActionInput } from "../github-actions/environment.js";
+import { appendActionOutputs } from "../github-actions/outputs.js";
 function commitFallback(targetPath: string): string {
   const args = ["log", "--reverse", "--format=%s%x09%h", "HEAD"];
   if (targetPath && targetPath !== ".") {
     args.push("--", targetPath);
   }
-  const output = execFileSync("git", args, { encoding: "utf8" }).trim();
+  const output = createGitCommand()(args);
   return formatReleaseCommits(output);
 }
-function input(name: string, required = false): string {
-  const suffix = name.toUpperCase();
-  const value =
-    process.env[`INPUT_${suffix}`] ??
-    process.env[`INPUT_${suffix.replaceAll("-", "_")}`] ??
-    "";
-  if (required && !value) {
-    throw new Error(`Missing required input: ${name}`);
-  }
-  return value;
-}
-function setOutput(name: string, value: string): void {
-  const outputFile = process.env.GITHUB_OUTPUT;
-  if (outputFile) {
-    appendFileSync(
-      outputFile,
-      `${name}=${value}
-`,
-    );
-  }
-}
 function runReleaseDraftSyncAction(): void {
-  const existingBodyFile = input("existing-body-file", true);
-  const generatedBodyFile = input("generated-body-file", true);
-  const outputFile = input("output-file", true);
-  const changelogPath = input("changelog-path") || "CHANGELOG.md";
-  const version = input("version");
-  const targetKey = input("target-key") || "root";
-  const seedSha = input("seed-sha");
-  const targetPath = input("target-path");
+  const existingBodyFile = readActionInput("existing-body-file", true);
+  const generatedBodyFile = readActionInput("generated-body-file", true);
+  const outputFile = readActionInput("output-file", true);
+  const changelogPath = readActionInput("changelog-path") || "CHANGELOG.md";
+  const version = readActionInput("version");
+  const targetKey = readActionInput("target-key") || "root";
+  const seedSha = readActionInput("seed-sha");
+  const targetPath = readActionInput("target-path");
   const existingBody = existsSync(existingBodyFile)
     ? readFileSync(existingBodyFile, "utf8")
     : "";
@@ -80,7 +60,7 @@ function runReleaseDraftSyncAction(): void {
     `${result.trim()}
 `,
   );
-  setOutput("body-file", outputFile);
-  setOutput("seed-sha", seedSha);
+  if (process.env.GITHUB_OUTPUT)
+    appendActionOutputs(process.env.GITHUB_OUTPUT, { "body-file": outputFile, "seed-sha": seedSha });
 }
 export { runReleaseDraftSyncAction };

@@ -18,3 +18,15 @@ export function requireActionBoolean(
     throw Error("Invalid action flag: " + name);
   return value === "true";
 }
+
+/** Read action inputs using either runner environment naming convention. */
+export function readActionInput(
+  name: string,
+  required = false,
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const key = "INPUT_" + name.toUpperCase();
+  const value = env[key] ?? env[key.replaceAll("-", "_")] ?? "";
+  if (required && !value) throw Error("Missing required input: " + name);
+  return value;
+}

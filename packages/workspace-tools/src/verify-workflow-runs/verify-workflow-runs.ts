@@ -1,6 +1,7 @@
 import { createGitHubRestClient } from "../github-api/rest-client.js";
 /** GitHub API and runner output adapter for workflow verification. */
-import { appendFileSync } from "node:fs";
+import { appendActionOutputs } from "../github-actions/outputs.js";
+import { appendActionSummary } from "../github-actions/summary.js";
 import { basename } from "node:path";
 import type { VerificationWorkflowRun } from "./select-run.js";
 import { selectRun, validateRun } from "./select-run.js";
@@ -117,20 +118,14 @@ export async function runVerifyWorkflowRunsAction(): Promise<void> {
     });
 
     if (env.GITHUB_OUTPUT) {
-      appendFileSync(
-        env.GITHUB_OUTPUT,
-        `result-json=${JSON.stringify(results)}\n`,
-      );
+      appendActionOutputs(env.GITHUB_OUTPUT, { "result-json": JSON.stringify(results) });
     }
     if (env.GITHUB_STEP_SUMMARY) {
       const lines = results.map(
         (r) =>
           `- [${r.path}](${r.url}): **${r.conclusion}** on \`${r.head_sha}\`\n`,
       );
-      appendFileSync(
-        env.GITHUB_STEP_SUMMARY,
-        `## Required workflow verification\n\n${lines.join("")}`,
-      );
+      appendActionSummary(`## Required workflow verification\n\n${lines.join("")}`, env);
     }
   } catch (error) {
     console.error(
