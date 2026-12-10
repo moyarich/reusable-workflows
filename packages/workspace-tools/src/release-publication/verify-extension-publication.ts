@@ -17,7 +17,10 @@ export async function verifyExtensionPublication(
   const request = options.fetch ?? globalThis.fetch;
   const version = info.version;
   const enc = encodeURIComponent;
-  async function json(url: string, init: RequestInit = {}) {
+  async function json<T>(
+    url: string,
+    init: RequestInit = {},
+  ): Promise<T | null> {
     const response = await request(url, {
       ...init,
       redirect: "error",
@@ -28,14 +31,19 @@ export async function verifyExtensionPublication(
       throw Error(
         "Store query failed: " + target.alias + " (" + response.status + ")",
       );
-    return response.json();
+    return (await response.json()) as T;
   }
   const type = target.query?.type;
   if (type === "openvsx") {
     const [publisher, name, extra] = info.package.split(".");
     if (!publisher || !name || extra)
       throw Error("Invalid VS Code extension ID");
-    const data = await json(
+    const data = await json<{
+      error?: unknown;
+      namespace?: string;
+      name?: string;
+      version?: string;
+    }>(
       "https://open-vsx.org/api/" +
         enc(publisher) +
         "/" +
@@ -52,7 +60,7 @@ export async function verifyExtensionPublication(
     );
   }
   if (type === "marketplace") {
-    const data = await json(
+    const data = await json<{ results?: MarketplaceResult[] }>(
       "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
       {
         method: "POST",
@@ -93,7 +101,7 @@ export async function verifyExtensionPublication(
   if (type === "firefox") {
     const id = target.query?.addonId;
     if (!id || typeof id !== "string") throw Error("Missing Firefox add-on ID");
-    const data = await json(
+    const data = await json<{ version?: string; file?: { status?: string } }>(
       "https://addons.mozilla.org/api/v5/addons/addon/" +
         enc(id) +
         "/versions/" +
@@ -113,18 +121,28 @@ export async function verifyExtensionPublication(
       !env.CHROME_REFRESH_TOKEN
     )
       throw Error("Missing Chrome status credentials");
-    const token = await json("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        client_id: env.CHROME_CLIENT_ID,
-        client_secret: env.CHROME_CLIENT_SECRET,
-        refresh_token: env.CHROME_REFRESH_TOKEN,
-        grant_type: "refresh_token",
-      }),
-    });
+    const token = await json<{ access_token?: string }>(
+      "https://oauth2.googleapis.com/token",
+      {
+        method: "POST",
+        body: new URLSearchParams({
+          client_id: env.CHROME_CLIENT_ID,
+          client_secret: env.CHROME_CLIENT_SECRET,
+          refresh_token: env.CHROME_REFRESH_TOKEN,
+          grant_type: "refresh_token",
+        }),
+      },
+    );
     if (!token?.access_token)
       throw Error("Chrome OAuth response missing access token");
-    const data = await json(
+    const data = await json<{
+      publishedItemRevisionStatus?: {
+        distributionChannels?: {
+          crxVersion: string;
+          deployPercentage: number;
+        }[];
+      };
+    }>(
       "https://chromewebstore.googleapis.com/v2/publishers/" +
         enc(publisherId) +
         "/items/" +

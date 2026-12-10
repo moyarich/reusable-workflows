@@ -7,7 +7,7 @@ import { join } from "node:path";
  * Query a specific package version from an npm-compatible registry using an isolated temporary npm configuration.
  * @param identity - Package name and exact version.
  * @param registry - Registry URL and optional authentication token.
- * @param field - Version existence or distribution metadata to query.
+ * @param field - Exact version, distribution metadata, or package version inventory to query.
  * @returns True for a successful version query, parsed distribution metadata for dist, or null for a not-found response.
  * @throws Error for other npm failures or invalid distribution JSON.
  * @remarks Requires npm on PATH. Authentication is supplied through the subprocess environment.
@@ -15,7 +15,7 @@ import { join } from "node:path";
 export function queryNpmField(
   identity: { name: string; version: string },
   registry: { url: string; token?: string },
-  field: "version" | "dist",
+  field: "version" | "dist" | "versions",
 ): unknown {
   const directory = mkdtempSync(join(tmpdir(), "workspace-publish-registry-"));
   const npmrc = join(directory, "npmrc");
@@ -43,25 +43,31 @@ export function queryNpmField(
     writeFileSync(npmrc, config.join("\n") + "\n", { mode: 0o600 });
     const args = [
       "view",
-      identity.name + "@" + identity.version,
+      field === "versions"
+        ? identity.name
+        : identity.name + "@" + identity.version,
       field,
       "--registry",
       registry.url,
       "--json",
     ];
-    if (field === "dist")
-      args.push(
-        "--prefer-online",
-        "--fetch-retries=1",
-        "--fetch-timeout=20000",
-      );
+    args.push("--prefer-online", "--fetch-retries=1", "--fetch-timeout=20000");
     const output = execFileSync("npm", args, {
       cwd: directory,
       env,
       stdio: "pipe",
     });
-    if (field === "version") return true;
     const response = JSON.parse(output.toString());
+    if (field === "version") {
+      if (
+        response === identity.version ||
+        (Array.isArray(response) &&
+          response.length === 1 &&
+          response[0] === identity.version)
+      )
+        return true;
+      throw new Error("Unexpected exact version response");
+    }
     return Array.isArray(response) && !response.length ? null : response;
   } catch (error) {
     const failure = error as Error & {

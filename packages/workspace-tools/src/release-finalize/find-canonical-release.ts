@@ -10,6 +10,8 @@ export interface ReleaseCandidate {
   tag_name: string;
   /** Whether the release is unpublished. */
   draft: boolean;
+  /** Whether GitHub protects this release from mutation. */
+  immutable?: boolean;
   /** Release notes, optionally containing canonical identity metadata. */
   body?: string | null;
 }

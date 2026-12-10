@@ -175,7 +175,7 @@ jobs:
       - name: Checkout version-matched reusable workflow actions
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: main
           path: .github/reusable-workflows-runtime
           persist-credentials: false
@@ -186,10 +186,6 @@ jobs:
         uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
           workspace-tools-source: ${{ inputs.workspace-tools-source }}
-
-      - name: Export workspace tools CLI path
-        shell: bash
-        run: echo "WORKSPACE_TOOLS_BIN=${{ steps.workspace-tools.outputs.bin-dir }}" >> "$GITHUB_ENV"
 
       - name: Validate release inputs
         env:
@@ -214,47 +210,14 @@ jobs:
 
       - name: Create release preparation branch and commit
         id: release
-        env:
-          PACKAGE_SELECTOR: ${{ inputs.package }}
-          TARGET_BRANCH: ${{ inputs.target-branch }}
-          VERSION_MODE: ${{ inputs.version-mode }}
-          VERSION_BUMP: ${{ inputs.version-bump }}
-          EXACT_VERSION: ${{ inputs.exact-version }}
-          RUN_ID: ${{ github.run_id }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          case "$VERSION_MODE" in
-            bump) VERSION_REQUEST="$VERSION_BUMP" ;;
-            exact) VERSION_REQUEST="$EXACT_VERSION" ;;
-          esac
-
-          SAFE_TARGET="${TARGET_BRANCH//\//-}"
-          SAFE_RELEASE="${VERSION_REQUEST:-package-json}"
-          PREPARE_BRANCH="prepare-${SAFE_TARGET}-${SAFE_RELEASE}-${RUN_ID}"
-          git switch -c "$PREPARE_BRANCH"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          RELEASE_ARGS=(
-            "--package=${PACKAGE_SELECTOR}"
-            "--mode=${VERSION_MODE}"
-            "--version=${VERSION_REQUEST}"
-            "--json"
-          )
-
-          RELEASE_JSON="$(node "$WORKSPACE_TOOLS_BIN/workspace-release.mjs" "${RELEASE_ARGS[@]}")"
-          PACKAGE_VERSION="$(jq -r .nextVersion <<< "$RELEASE_JSON")"
-          TAG="$(jq -r '.tag.name // .tag' <<< "$RELEASE_JSON")"
-
-          if [ -n "$TAG" ] && [ "$TAG" != "null" ]; then
-            git tag -d "$TAG" >/dev/null 2>&1 || true
-          fi
-
-          echo "branch=$PREPARE_BRANCH" >> "$GITHUB_OUTPUT"
-          echo "version=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        uses: ./.github/reusable-workflows-runtime/actions/release-npm-prepare-create-release-preparation-branch-and-commit
+        with:
+          package-selector: ${{ inputs.package }}
+          target-branch: ${{ inputs.target-branch }}
+          version-mode: ${{ inputs.version-mode }}
+          version-bump: ${{ inputs.version-bump }}
+          exact-version: ${{ inputs.exact-version }}
+          run-id: ${{ github.run_id }}
 
       - name: Push preparation branch
         env:

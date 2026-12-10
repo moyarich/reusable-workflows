@@ -1,0 +1,45 @@
+name: match existing draft by exact tag
+description: match existing draft by exact tag using Workspace Tools.
+outputs:
+  existing-body-file:
+    description: existing-body-file
+    value: ${{ steps.operation.outputs.existing-body-file }}
+  existing-id:
+    description: existing-id
+    value: ${{ steps.operation.outputs.existing-id }}
+  existing-tag:
+    description: existing-tag
+    value: ${{ steps.operation.outputs.existing-tag }}
+  existing-url:
+    description: existing-url
+    value: ${{ steps.operation.outputs.existing-url }}
+  expected-tag:
+    description: expected-tag
+    value: ${{ steps.operation.outputs.expected-tag }}
+  seed-sha:
+    description: seed-sha
+    value: ${{ steps.operation.outputs.seed-sha }}
+inputs:
+  resolved-version:
+    description: resolved version.
+    required: true
+  target-key:
+    description: target key.
+    required: true
+  native-tag:
+    description: native tag.
+    required: true
+  native-name:
+    description: native name.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        RESOLVED_VERSION: ${{ inputs.resolved-version }}
+        TARGET_KEY: ${{ inputs.target-key }}
+        NATIVE_TAG: ${{ inputs.native-tag }}
+        NATIVE_NAME: ${{ inputs.native-name }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

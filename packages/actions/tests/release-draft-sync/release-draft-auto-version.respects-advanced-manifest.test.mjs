@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
   new URL(
-    "../../../../actions/release/draft-release-version.mjs",
+    "../../../workspace-tools/dist/bin/workspace-tools.mjs",
     import.meta.url,
   ),
 );
@@ -21,21 +21,25 @@ function resolve(mode, manifest, previous, bump = "patch") {
       JSON.stringify({ version: manifest }),
     );
     const output = join(dir, "output");
-    const run = spawnSync(process.execPath, [runtime], {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        MODE: mode,
-        BUMP: bump,
-        PREVIOUS_TAG: previous,
-        PREFIX: "v",
-        DIRECTORY: dir,
-        INITIAL: "0.1.0",
-        EXPLICIT: "",
-        EXACT: "",
-        GITHUB_OUTPUT: output,
+    const run = spawnSync(
+      process.execPath,
+      [runtime, "draft-release-version"],
+      {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          MODE: mode,
+          BUMP: bump,
+          PREVIOUS_TAG: previous,
+          PREFIX: "v",
+          DIRECTORY: dir,
+          INITIAL: "0.1.0",
+          EXPLICIT: "",
+          EXACT: "",
+          GITHUB_OUTPUT: output,
+        },
       },
-    });
+    );
     assert.strictEqual(run.status, 0, run.stderr);
     return readFileSync(output, "utf8").trim();
   } finally {

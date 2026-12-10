@@ -1,0 +1,37 @@
+name: verify and attach canonical artifact
+description: verify and attach canonical artifact using Workspace Tools.
+outputs:
+  digest:
+    description: digest
+    value: ${{ steps.operation.outputs.digest }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+inputs:
+  name:
+    description: name.
+    required: true
+  version:
+    description: version.
+    required: true
+  file:
+    description: file.
+    required: true
+  reuse:
+    description: reuse.
+    required: true
+  id:
+    description: id.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        VERSION: ${{ inputs.version }}
+        FILE: ${{ inputs.file }}
+        REUSE: ${{ inputs.reuse }}
+        ID: ${{ inputs.id }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

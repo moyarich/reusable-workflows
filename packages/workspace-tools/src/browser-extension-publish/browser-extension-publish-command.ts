@@ -6,12 +6,8 @@ import process from "node:process";
 
 import { chromePublish } from "./chrome-publish.js";
 import { firefoxPublish } from "./firefox-publish.js";
-import { validate, type Store } from "./manifest.js";
+import { validateBrowserManifest, type Store } from "./manifest.js";
 import { packageExtension } from "./package-extension.js";
-
-export { chromePublish } from "./chrome-publish.js";
-export { firefoxPublish } from "./firefox-publish.js";
-export { packageExtension } from "./package-extension.js";
 
 const STORES = ["chrome", "firefox", "all"] as const satisfies readonly Store[];
 
@@ -38,9 +34,9 @@ interface PublishFirefoxOptions {
 }
 
 /** Build the browser extension command tree without executing it. */
-export function createBrowserExtensionProgram(): Command {
+export function createBrowserCommand(): Command {
   const program = new Command()
-    .name("browser-extension-publish")
+    .name("browser")
     .description(
       "Validate, package and submit Chrome/Firefox browser extensions",
     );
@@ -55,7 +51,7 @@ export function createBrowserExtensionProgram(): Command {
     )
     .option("--firefox-addon-id <id>", "Expected Gecko extension ID", "")
     .action((opts: ValidateOptions) => {
-      const result = validate(
+      const result = validateBrowserManifest(
         opts.buildDirectory,
         opts.registry,
         opts.firefoxAddonId,
@@ -107,18 +103,4 @@ export function createBrowserExtensionProgram(): Command {
     });
 
   return program;
-}
-
-/** Create the browser extension Commander subcommand. */
-export function createBrowserCommand(): Command {
-  return createBrowserExtensionProgram()
-    .name("browser")
-    .description("Browser extension publishing utilities");
-}
-
-/** Invoke the browser extension CLI explicitly. */
-export async function runBrowserExtensionCli(
-  argv: string[] = process.argv,
-): Promise<void> {
-  await createBrowserExtensionProgram().parseAsync(argv);
 }

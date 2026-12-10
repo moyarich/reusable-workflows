@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 
 const cli = fileURLToPath(
   new URL(
-    "../../../workspace-tools/dist/release-identity/persistent-draft-cli.js",
+    "../../../workspace-tools/dist/bin/workspace-tools.mjs",
     import.meta.url,
   ),
 );
@@ -52,7 +52,7 @@ function select(version, releases) {
     writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
     writeFileSync(join(root, "releases.json"), JSON.stringify([releases]));
     writeFileSync(join(root, "output"), "");
-    const result = spawnSync(process.execPath, [cli], {
+    const result = spawnSync(process.execPath, [cli, "persistent-draft"], {
       cwd: root,
       encoding: "utf8",
       env: {

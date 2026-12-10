@@ -107,17 +107,19 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .github/release
           persist-credentials: false
-          sparse-checkout: actions/release
+          sparse-checkout: actions
           sparse-checkout-cone-mode: false
+      - name: Install Workspace Tools package
+        uses: ./.github/release/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Plan dependency levels
         id: plan
-        env:
-          PACKAGES_JSON: ${{ needs.discover.outputs.packages }}
-          SELECTOR: ${{ inputs.package }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          node .github/release/actions/release/bulk-publish-plan.mjs
+        uses: ./.github/release/actions/bulk-npm-publish-plan-dependency-levels
+        with:
+          packages-json: ${{ needs.discover.outputs.packages }}
+          selector: ${{ inputs.package }}
 
   stage-0:
     name: "Stage 1 · ${{ matrix.name }}"

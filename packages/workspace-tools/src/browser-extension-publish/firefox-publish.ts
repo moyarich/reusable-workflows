@@ -2,7 +2,7 @@
 import { mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { validate, safeDir } from "./manifest.js";
+import { validateBrowserManifest, safeBrowserDirectory } from "./manifest.js";
 
 /** Validate an extension and submit it to Firefox Add-ons for signing. */
 export function firefoxPublish(
@@ -12,8 +12,8 @@ export function firefoxPublish(
   const key = process.env.FIREFOX_API_KEY;
   const secret = process.env.FIREFOX_API_SECRET;
   if (!key || !secret) throw new Error("Firefox API credentials required");
-  validate(buildDirectory, "firefox");
-  const output = safeDir(outputDirectory);
+  validateBrowserManifest(buildDirectory, "firefox");
+  const output = safeBrowserDirectory(outputDirectory);
   mkdirSync(output, { recursive: true });
   execFileSync(
     "npm",
@@ -25,7 +25,7 @@ export function firefoxPublish(
       "web-ext",
       "sign",
       "--source-dir",
-      safeDir(buildDirectory),
+      safeBrowserDirectory(buildDirectory),
       "--artifacts-dir",
       output,
       "--channel",

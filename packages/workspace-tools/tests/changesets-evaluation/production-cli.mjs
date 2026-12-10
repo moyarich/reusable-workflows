@@ -569,7 +569,7 @@ try {
   );
 
   // Unsupported version modes must use the established resolver without npm
-  // registry discovery, even when the Changesets engine is explicitly selected.
+  // registry discovery. Engine selection is internal, not a CLI option.
   const nativeArgs = [cli, "--package", "@fixture/core"];
   const nativeRun = (...args) =>
     JSON.parse(
@@ -586,9 +586,11 @@ try {
     ["--version-mode", "bump", "--version-bump", "preminor"],
     ["--version-mode", "bump", "--version-bump", "prerelease"],
   ]) {
-    assert.deepEqual(
-      nativeRun(...mode),
-      nativeRun(...mode, "--engine", "native"),
+    const result = nativeRun(...mode);
+    assert(result.packages.some((pkg) => pkg.name === "@fixture/core"));
+    assert.throws(
+      () => nativeRun(...mode, "--engine", "native"),
+      /unknown option.*--engine/i,
     );
   }
   assert.throws(
@@ -603,7 +605,9 @@ try {
       ),
     /Release state cannot be applied/,
   );
-  console.log("Native-only version modes retain identical release manifests.");
+  console.log(
+    "Native-only version modes resolve without registry access; obsolete engine selection is rejected.",
+  );
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

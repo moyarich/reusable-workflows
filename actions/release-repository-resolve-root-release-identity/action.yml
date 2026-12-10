@@ -1,0 +1,18 @@
+name: resolve root release identity
+description: resolve root release identity using Workspace Tools.
+outputs:
+  sha:
+    description: sha
+    value: ${{ steps.operation.outputs.sha }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -35,10 +35,3 @@ export function createSyncReleaseChoicesCommand(): Command {
     )
     .action(syncReleaseChoices);
 }
-
-/** Invoke the CLI explicitly. */
-export async function runSyncReleaseChoicesCli(
-  argv: string[] = process.argv,
-): Promise<void> {
-  await createSyncReleaseChoicesCommand().parseAsync(argv);
-}

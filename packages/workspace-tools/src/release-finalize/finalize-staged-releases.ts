@@ -1,3 +1,4 @@
+import { assertMutableRelease } from "./immutable-release-policy.js";
 import { selectCanonicalRelease } from "./find-canonical-release.ts";
 import {
   artifactName,
@@ -15,7 +16,7 @@ import {
 } from "../release-publication/publication.ts";
 export { readPublication, writePublication, verifyRegistryDist };
 
-export interface GitHubRelease {
+export interface StagedGitHubRelease {
   id: number;
   tag_name: string;
   name?: string;
@@ -41,12 +42,12 @@ interface ReleaseAPI {
     info: Publication,
     companions?: ReleaseAsset[],
   ) => ArchiveChecksums | Promise<ArchiveChecksums>;
-  release: (id: number) => GitHubRelease | Promise<GitHubRelease>;
-  listReleases: () => GitHubRelease[] | Promise<GitHubRelease[]>;
+  release: (id: number) => StagedGitHubRelease | Promise<StagedGitHubRelease>;
+  listReleases: () => StagedGitHubRelease[] | Promise<StagedGitHubRelease[]>;
   updateBody: (
     id: number,
     body: string,
-  ) => GitHubRelease | Promise<GitHubRelease>;
+  ) => StagedGitHubRelease | Promise<StagedGitHubRelease>;
   publish: (id: number, tag: string) => unknown;
 }
 type FinalizeAPI = Pick<
@@ -59,7 +60,7 @@ type BackfillAPI = Pick<
 >;
 
 async function verifyReleasePublication(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   info: Publication,
   api: Pick<ReleaseAPI, "commit" | "tagExists" | "archive">,
   query: Query,
@@ -124,7 +125,7 @@ async function verifyReleasePublication(
         report(target, result ? "version available" : "version not available");
         return { target, result };
       } catch (error) {
-        report(target, "blocked: " + errorMessage(error));
+        report(target, "blocked: " + stagedReleaseErrorMessage(error));
         return { target, error };
       }
     }),
@@ -196,7 +197,7 @@ async function verifyReleasePublication(
           : "version verified",
       );
     } catch (error) {
-      report(row.target, "blocked: " + errorMessage(error));
+      report(row.target, "blocked: " + stagedReleaseErrorMessage(error));
       if (row.target.required !== false) throw error;
     }
   }
@@ -204,7 +205,7 @@ async function verifyReleasePublication(
 }
 
 export async function finalizeRelease(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   api: FinalizeAPI,
   query: Query,
   dryRun: boolean,
@@ -213,6 +214,7 @@ export async function finalizeRelease(
 ) {
   const info = readPublication(release.body);
   if (!release.draft || !info) return "skipped";
+  assertMutableRelease(release);
   const selected = selectCanonicalRelease(await api.listReleases(), info.tag);
   if (selected.action === "skipped")
     return "skipped — canonical release already published";
@@ -234,6 +236,7 @@ export async function finalizeRelease(
       throw Error("Published release identity changed");
     return "already published";
   }
+  assertMutableRelease(current);
   if (
     current.id !== release.id ||
     current.tag_name !== release.tag_name ||
@@ -259,7 +262,7 @@ export async function finalizeRelease(
   return "published";
 }
 export async function recordPendingPublication(
-  release: GitHubRelease,
+  release: StagedGitHubRelease,
   info: Publication,
   api: Pick<
     ReleaseAPI,
@@ -267,6 +270,7 @@ export async function recordPendingPublication(
   >,
 ) {
   if (!release.draft) throw Error("Release is no longer a draft");
+  assertMutableRelease(release);
   validatePublication(info, release);
   if ((await api.commit(info.tag)) !== info.commit)
     throw Error("Canonical tag changed");
@@ -287,6 +291,7 @@ export async function recordPendingPublication(
   const body = writePublication(release.body ?? "", info);
   if (body === release.body) return;
   const current = await api.release(release.id);
+  assertMutableRelease(current);
   if (
     !current.draft ||
     current.body !== release.body ||
@@ -300,7 +305,10 @@ export async function recordPendingPublication(
   await api.updateBody(release.id, body);
 }
 
-function assertUniqueDraft(release: GitHubRelease, releases: GitHubRelease[]) {
+function assertUniqueDraft(
+  release: StagedGitHubRelease,
+  releases: StagedGitHubRelease[],
+) {
   const selection = selectCanonicalRelease(releases, release.tag_name);
   if (selection.action === "skipped")
     throw Error(
@@ -334,8 +342,8 @@ export async function backfillRelease({
   report = () => {},
   progress = () => {},
 }: {
-  release: GitHubRelease;
-  releases: GitHubRelease[];
+  release: StagedGitHubRelease;
+  releases: StagedGitHubRelease[];
   packagePattern: RegExp;
   targets: PublicationTarget[];
   api: BackfillAPI;
@@ -372,7 +380,7 @@ export async function backfillRelease({
   if (!(await api.tagExists(tag))) throw Error("Canonical Git tag is missing");
   if (!release.assets.length)
     throw Error("Draft has no attached archives to verify");
-  if (release.immutable) throw Error("Draft is immutable");
+  assertMutableRelease(release);
 
   const info = {
     schemaVersion: 1,
@@ -411,12 +419,12 @@ export async function backfillRelease({
   );
   if (
     !current?.draft ||
-    current.immutable ||
     current.tag_name !== tag ||
     current.body !== release.body ||
     assetIdentity(current.assets) !== assetIdentity(release.assets)
   )
     throw Error("Draft changed during verification");
+  assertMutableRelease(current);
   assertUniqueDraft(current, currentReleases);
   if (!(await api.tagExists(tag)) || (await api.commit(tag)) !== info.commit)
     throw Error("Canonical tag changed during verification");
@@ -433,6 +441,6 @@ export async function backfillRelease({
   return "updated — publication metadata recorded";
 }
 
-export function errorMessage(error: unknown): string {
+export function stagedReleaseErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

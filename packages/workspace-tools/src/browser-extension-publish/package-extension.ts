@@ -9,14 +9,14 @@ import {
 import { resolve, join, dirname } from "node:path";
 import { zipSync } from "fflate";
 import process from "node:process";
-import { safeDir } from "./manifest.js";
+import { safeBrowserDirectory } from "./manifest.js";
 
 /** Package an extension directory as a ZIP without external executables. */
 export function packageExtension(
   buildDirectory: string,
   destination = "extension.zip",
 ): string {
-  const directory = safeDir(buildDirectory);
+  const directory = safeBrowserDirectory(buildDirectory);
   readFileSync(join(directory, "manifest.json"));
   const output = resolve(process.cwd(), destination);
   if (existsSync(output)) throw new Error("Output already exists: " + output);

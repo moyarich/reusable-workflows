@@ -1,0 +1,71 @@
+name: check release eligibility and prepare native write
+description: check release eligibility and prepare native write using Workspace Tools.
+outputs:
+  eligible:
+    description: eligible
+    value: ${{ steps.operation.outputs.eligible }}
+  head:
+    description: head
+    value: ${{ steps.operation.outputs.head }}
+  reason:
+    description: reason
+    value: ${{ steps.operation.outputs.reason }}
+  url:
+    description: url
+    value: ${{ steps.operation.outputs.url }}
+inputs:
+  existing-id:
+    description: existing id.
+    required: true
+  existing-url:
+    description: existing url.
+    required: true
+  release-tag:
+    description: release tag.
+    required: true
+  release-name:
+    description: release name.
+    required: true
+  release-version:
+    description: release version.
+    required: true
+  target-key:
+    description: target key.
+    required: true
+  seed-sha:
+    description: seed sha.
+    required: true
+  body-file:
+    description: body file.
+    required: true
+  existing-body-file:
+    description: existing body file.
+    required: true
+  auto-draft:
+    description: auto draft.
+    required: true
+  previous-tag:
+    description: previous tag.
+    required: true
+  native-body:
+    description: native body.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        EXISTING_ID: ${{ inputs.existing-id }}
+        EXISTING_URL: ${{ inputs.existing-url }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_NAME: ${{ inputs.release-name }}
+        RELEASE_VERSION: ${{ inputs.release-version }}
+        TARGET_KEY: ${{ inputs.target-key }}
+        SEED_SHA: ${{ inputs.seed-sha }}
+        BODY_FILE: ${{ inputs.body-file }}
+        EXISTING_BODY_FILE: ${{ inputs.existing-body-file }}
+        AUTO_DRAFT: ${{ inputs.auto-draft }}
+        PREVIOUS_TAG: ${{ inputs.previous-tag }}
+        NATIVE_BODY: ${{ inputs.native-body }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

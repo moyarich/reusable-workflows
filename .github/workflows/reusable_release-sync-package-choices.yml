@@ -96,6 +96,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      packages: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,12 +104,12 @@ jobs:
           token: ${{ secrets.workflow-token }}
           persist-credentials: true
 
-      - name: Checkout reusable workflow CLI package
+      - name: Checkout version-matched synchronization actions
         uses: actions/checkout@v7
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: .workflow-cli
+          path: .github/reusable-workflows-runtime
           sparse-checkout: actions
           persist-credentials: false
 
@@ -117,15 +118,19 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Install Workspace Tools package
+        uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
+
       - name: Sync selected workflow choices
         id: choices
-        shell: bash
-        env:
-          RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
-          PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
-          WORKFLOW_FILE: ${{ inputs.workflow-file }}
-          WORKFLOW_FILES: ${{ inputs.workflow-files }}
-        run: node .workflow-cli/actions/cli/index.mjs sync-release-choices
+        uses: ./.github/reusable-workflows-runtime/actions/release-sync-package-choices-sync-selected-workflow-choices
+        with:
+          release-packages-json: ${{ needs.discover-release.outputs.packages }}
+          publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
+          workflow-file: ${{ inputs.workflow-file }}
+          workflow-files: ${{ inputs.workflow-files }}
 
       - name: Format updated workflow selectors
         if: steps.choices.outcome == 'success'
@@ -192,16 +197,16 @@ jobs:
 
       - name: Package synchronization summary
         if: ${{ always() }}
-        shell: bash
-        env:
-          RELEASE_PACKAGES_JSON: ${{ needs.discover-release.outputs.packages }}
-          PUBLISH_PACKAGES_JSON: ${{ needs.discover-publish.outputs.packages }}
-          WORKFLOW_FILE: ${{ inputs.workflow-file }}
-          WORKFLOW_FILES: ${{ inputs.workflow-files }}
-          DISCOVER_RELEASE_STATUS: ${{ needs.discover-release.result }}
-          DISCOVER_PUBLISH_STATUS: ${{ needs.discover-publish.result }}
-          UPDATE_STATUS: ${{ steps.choices.outcome }}
-          COMMIT_STATUS: ${{ steps.commit.outcome }}
-          SYNC_RESULT: ${{ steps.commit.outputs.result }}
-          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
-        run: node .workflow-cli/actions/cli/index.mjs sync-release-summary
+        uses: ./.github/reusable-workflows-runtime/actions/release-sync-package-choices-package-synchronization-summary
+        with:
+          release-packages-json: ${{ needs.discover-release.outputs.packages }}
+          publish-packages-json: ${{ needs.discover-publish.outputs.packages }}
+          workflow-file: ${{ inputs.workflow-file }}
+          workflow-files: ${{ inputs.workflow-files }}
+          discover-release-status: ${{ needs.discover-release.result }}
+          discover-publish-status: ${{ needs.discover-publish.result }}
+          update-status: ${{ steps.choices.outcome }}
+          commit-status: ${{ steps.commit.outcome }}
+          sync-result: ${{ steps.commit.outputs.result }}
+          commit-sha: ${{ steps.commit.outputs.sha }}
+

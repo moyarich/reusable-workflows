@@ -7,6 +7,27 @@ import {
 } from "./discovery.ts";
 import { dependencyClosure, dependencyLevels } from "./dependency-graph.ts";
 
+/** Dependency declarations relevant to release impact and workspace connectivity. */
+export const workspaceDependencyFields = [
+  "dependencies",
+  "devDependencies",
+  "peerDependencies",
+  "optionalDependencies",
+] as const;
+
+/** Collect unique names across all workspace dependency declarations. */
+export function workspaceDependencyNames(
+  manifest: WorkspaceManifest,
+): string[] {
+  return [
+    ...new Set(
+      workspaceDependencyFields.flatMap((field) =>
+        Object.keys(manifest[field] ?? {}),
+      ),
+    ),
+  ];
+}
+
 /**
  * Package manifest fields used by workspace discovery and publication planning.
  */

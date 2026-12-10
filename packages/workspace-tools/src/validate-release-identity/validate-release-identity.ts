@@ -2,7 +2,7 @@
 import process from "node:process";
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
-import { validateReleaseMarker } from "../release-draft-sync/identity.js";
+import { validateReleaseMarker } from "../release-identity/release-marker.js";
 import { findReleaseByTag } from "./release-lookup.js";
 
 const input = (name: string): string => {
@@ -11,7 +11,7 @@ const input = (name: string): string => {
 };
 
 /** Run identity validation using GitHub CLI and GitHub Actions outputs. */
-export function runAction(): void {
+export function runValidateReleaseIdentityAction(): void {
   const tag = input("release-tag");
   if (!tag) throw new Error("release-tag is required");
   const repository = process.env.GITHUB_REPOSITORY;

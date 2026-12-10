@@ -1,0 +1,65 @@
+name: select affected packages
+description: select affected packages using Workspace Tools.
+outputs:
+  count:
+    description: count
+    value: ${{ steps.operation.outputs.count }}
+  exact-version:
+    description: exact-version
+    value: ${{ steps.operation.outputs.exact-version }}
+  has-packages:
+    description: has-packages
+    value: ${{ steps.operation.outputs.has-packages }}
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+  version-bump:
+    description: version-bump
+    value: ${{ steps.operation.outputs.version-bump }}
+  version-mode:
+    description: version-mode
+    value: ${{ steps.operation.outputs.version-mode }}
+inputs:
+  event-name:
+    description: event name.
+    required: true
+  input-package:
+    description: input package.
+    required: true
+  changed-packages-only:
+    description: changed packages only.
+    required: true
+  after-sha:
+    description: after sha.
+    required: true
+  packages-json:
+    description: packages json.
+    required: true
+  ignored-paths-json:
+    description: ignored paths json.
+    required: true
+  version-mode:
+    description: version mode.
+    required: true
+  version-bump:
+    description: version bump.
+    required: true
+  exact-version:
+    description: exact version.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        EVENT_NAME: ${{ inputs.event-name }}
+        INPUT_PACKAGE: ${{ inputs.input-package }}
+        CHANGED_PACKAGES_ONLY: ${{ inputs.changed-packages-only }}
+        AFTER_SHA: ${{ inputs.after-sha }}
+        PACKAGES_JSON: ${{ inputs.packages-json }}
+        IGNORED_PATHS_JSON: ${{ inputs.ignored-paths-json }}
+        VERSION_MODE: ${{ inputs.version-mode }}
+        VERSION_BUMP: ${{ inputs.version-bump }}
+        EXACT_VERSION: ${{ inputs.exact-version }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

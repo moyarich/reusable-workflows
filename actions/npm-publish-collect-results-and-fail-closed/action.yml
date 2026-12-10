@@ -1,0 +1,35 @@
+name: collect results and fail closed
+description: collect results and fail closed using Workspace Tools.
+outputs:
+  can-publish:
+    description: can-publish
+    value: ${{ steps.operation.outputs.can-publish }}
+  fully-published:
+    description: fully-published
+    value: ${{ steps.operation.outputs.fully-published }}
+  publish-status:
+    description: publish-status
+    value: ${{ steps.operation.outputs.publish-status }}
+  result-json:
+    description: result-json
+    value: ${{ steps.operation.outputs.result-json }}
+inputs:
+  expected:
+    description: expected.
+    required: true
+  matrix-result:
+    description: matrix result.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        EXPECTED: ${{ inputs.expected }}
+        MATRIX_RESULT: ${{ inputs.matrix-result }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

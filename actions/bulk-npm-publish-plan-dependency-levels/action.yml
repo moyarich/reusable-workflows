@@ -1,0 +1,49 @@
+name: plan dependency levels
+description: plan dependency levels using Workspace Tools.
+outputs:
+  count:
+    description: count
+    value: ${{ steps.operation.outputs.count }}
+  depth:
+    description: depth
+    value: ${{ steps.operation.outputs.depth }}
+  level-0:
+    description: level-0
+    value: ${{ steps.operation.outputs.level-0 }}
+  level-1:
+    description: level-1
+    value: ${{ steps.operation.outputs.level-1 }}
+  level-2:
+    description: level-2
+    value: ${{ steps.operation.outputs.level-2 }}
+  level-3:
+    description: level-3
+    value: ${{ steps.operation.outputs.level-3 }}
+  level-4:
+    description: level-4
+    value: ${{ steps.operation.outputs.level-4 }}
+  level-5:
+    description: level-5
+    value: ${{ steps.operation.outputs.level-5 }}
+  level-6:
+    description: level-6
+    value: ${{ steps.operation.outputs.level-6 }}
+  level-7:
+    description: level-7
+    value: ${{ steps.operation.outputs.level-7 }}
+inputs:
+  packages-json:
+    description: packages json.
+    required: true
+  selector:
+    description: selector.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        PACKAGES_JSON: ${{ inputs.packages-json }}
+        SELECTOR: ${{ inputs.selector }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

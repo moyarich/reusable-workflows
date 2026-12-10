@@ -1,0 +1,54 @@
+name: resolve requested release version
+description: resolve requested release version using Workspace Tools.
+outputs:
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+inputs:
+  planned-version:
+    description: planned version.
+    required: true
+  persistent-version:
+    description: persistent version.
+    required: true
+  mode:
+    description: mode.
+    required: true
+  bump:
+    description: bump.
+    required: true
+  exact:
+    description: exact.
+    required: true
+  explicit:
+    description: explicit.
+    required: true
+  previous-tag:
+    description: previous tag.
+    required: true
+  prefix:
+    description: prefix.
+    required: true
+  directory:
+    description: directory.
+    required: true
+  initial:
+    description: initial.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        PLANNED_VERSION: ${{ inputs.planned-version }}
+        PERSISTENT_VERSION: ${{ inputs.persistent-version }}
+        MODE: ${{ inputs.mode }}
+        BUMP: ${{ inputs.bump }}
+        EXACT: ${{ inputs.exact }}
+        EXPLICIT: ${{ inputs.explicit }}
+        PREVIOUS_TAG: ${{ inputs.previous-tag }}
+        PREFIX: ${{ inputs.prefix }}
+        DIRECTORY: ${{ inputs.directory }}
+        INITIAL: ${{ inputs.initial }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

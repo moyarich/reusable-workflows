@@ -1,0 +1,14 @@
+name: confirm approved revision is still current
+description: confirm approved revision is still current using Workspace Tools.
+inputs:
+  sha:
+    description: sha.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        SHA: ${{ inputs.sha }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -1,0 +1,14 @@
+name: require reviewed main revision
+description: require reviewed main revision using Workspace Tools.
+inputs:
+  expected-sha:
+    description: expected sha.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        EXPECTED_SHA: ${{ inputs.expected-sha }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

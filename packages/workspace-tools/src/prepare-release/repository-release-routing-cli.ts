@@ -1,25 +1,40 @@
+import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import {
   requireCommitSha,
   selectRepositoryPreparation,
   verifyRepositoryRevision,
-} from "./repository-release-routing.ts";
-const [command, ...args] = process.argv.slice(2);
-switch (command) {
-  case "sha":
-    console.log(requireCommitSha(args[0] || ""));
-    break;
-  case "route": {
-    const pages = JSON.parse(readFileSync(args[0], "utf8"));
-    if (!Array.isArray(pages) || !pages.every(Array.isArray))
-      throw Error("Expected paginated pull request list");
-    const match = selectRepositoryPreparation(pages.flat(), args[1], args[2]);
-    if (match) console.log(match.number);
-    break;
-  }
-  case "verify":
-    console.log(verifyRepositoryRevision(args[0], args[1], args[2], args[3]));
-    break;
-  default:
-    throw Error("Unsupported repository routing command");
+} from "./repository-release-routing.js";
+
+/** Create the repository release routing command. */
+export function createRepositoryReleaseRoutingCommand(): Command {
+  const program = new Command("repository-release-routing");
+  program
+    .command("sha")
+    .argument("<sha>")
+    .action((sha: string) => {
+      console.log(requireCommitSha(sha));
+    });
+  program
+    .command("route")
+    .argument("<pulls-file>")
+    .argument("<repository>")
+    .argument("<sha>")
+    .action((file: string, repo: string, sha: string) => {
+      const pages = JSON.parse(readFileSync(file, "utf8"));
+      if (!Array.isArray(pages) || !pages.every(Array.isArray))
+        throw Error("Expected paginated pull request list");
+      const match = selectRepositoryPreparation(pages.flat(), repo, sha);
+      if (match) console.log(match.number);
+    });
+  program
+    .command("verify")
+    .argument("<expected>")
+    .argument("<actual>")
+    .argument("<ref>")
+    .argument("<live>")
+    .action((expected: string, actual: string, ref: string, live: string) => {
+      console.log(verifyRepositoryRevision(expected, actual, ref, live));
+    });
+  return program;
 }

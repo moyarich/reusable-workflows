@@ -1,0 +1,39 @@
+name: resolve release content
+description: resolve release content using Workspace Tools.
+outputs:
+  changelog-section-file:
+    description: changelog-section-file
+    value: ${{ steps.operation.outputs.changelog-section-file }}
+  file:
+    description: file
+    value: ${{ steps.operation.outputs.file }}
+  release-content-file:
+    description: release-content-file
+    value: ${{ steps.operation.outputs.release-content-file }}
+  source:
+    description: source
+    value: ${{ steps.operation.outputs.source }}
+inputs:
+  existing-draft-id:
+    description: existing draft id.
+    required: true
+  version:
+    description: version.
+    required: true
+  changelog-file:
+    description: changelog file.
+    required: true
+  release-notes:
+    description: release notes.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
+        VERSION: ${{ inputs.version }}
+        CHANGELOG_FILE: ${{ inputs.changelog-file }}
+        RELEASE_NOTES: ${{ inputs.release-notes }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

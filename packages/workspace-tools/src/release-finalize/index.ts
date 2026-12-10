@@ -1,6 +1,37 @@
+export * from "./canonical-release-cli.js";
+export * from "./finalize-staged-releases.js";
 export * from "./find-canonical-release.js";
-export {
-  finalizeRelease,
-  recordPendingPublication,
-  backfillRelease,
-} from "./finalize-staged-releases.js";
+export * from "./registry-policy-cli.js";
+export * from "./staged-release-cli.js";
+export * from "./recovery-release-selection.js";
+export * from "./recovery-release-selection-cli.js";
+export * from "./recovery-release-backup.js";
+export * from "./recovery-release-backup-cli.js";
+export * from "./immutable-release-policy.js";
+export * from "./recovery-report.js";
+export * from "./recovery-report-cli.js";
+export * from "./recovery-outputs.js";
+export * from "./recovery-outputs-cli.js";
+export * from "./recovery-mutation-guard.js";
+export * from "./recovery-mutation-guard-cli.js";
+export * from "./github-tag-ref.js";
+export * from "./github-tag-ref-cli.js";
+export * from "./github-releases.js";
+export * from "./github-releases-cli.js";
+export * from "./release-delete-target.js";
+export * from "./release-delete-target-cli.js";
+export * from "./github-tags.js";
+export * from "./github-tags-cli.js";
+export * from "./recovery-audit.js";
+export * from "./recovery-audit-report.js";
+export * from "./recovery-audit-cli.js";
+export * from "./github-recovery-mutations.js";
+export * from "./release-delete-operation.js";
+export * from "./release-delete-operation-cli.js";
+export * from "./release-reset-operation.js";
+export * from "./release-reset-operation-cli.js";
+export * from "./release-tag-move.js";
+export * from "./release-tag-move-cli.js";
+export * from "./release-delete-report.js";
+export * from "./restore-recovery-resolution.js";
+export * from "./restore-recovery-resolution-cli.js";

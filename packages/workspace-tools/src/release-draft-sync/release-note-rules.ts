@@ -1,5 +1,5 @@
 /** Pure release-note extraction and content classification. */
-export function changelogSection(markdown: string, version: string) {
+export function draftChangelogSection(markdown: string, version: string) {
   if (!version) return "";
   const sections = new Map<string, string[]>();
   let current = "";

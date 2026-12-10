@@ -1,0 +1,28 @@
+name: resolve canonical release source
+description: resolve canonical release source using Workspace Tools.
+outputs:
+  commit:
+    description: commit
+    value: ${{ steps.operation.outputs.commit }}
+  id:
+    description: id
+    value: ${{ steps.operation.outputs.id }}
+  tag:
+    description: tag
+    value: ${{ steps.operation.outputs.tag }}
+inputs:
+  tag:
+    description: tag.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TAG: ${{ inputs.tag }}
+        ACTION_DRY_RUN: ${{ inputs.dry-run }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -26,10 +26,3 @@ export function createSyncWorkflowChoicesCommand(): Command {
     .option("--check", "verify choices are current without writing")
     .action(syncWorkflowChoices);
 }
-
-/** Invoke the CLI explicitly. */
-export async function runSyncWorkflowChoicesCli(
-  argv: string[] = process.argv,
-): Promise<void> {
-  await createSyncWorkflowChoicesCommand().parseAsync(argv);
-}

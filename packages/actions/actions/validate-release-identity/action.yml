@@ -31,4 +31,4 @@ runs:
         INPUT_PACKAGE_NAME: ${{ inputs.package-name }}
         INPUT_TARGET: ${{ inputs.target }}
         INPUT_REQUIRED: ${{ inputs.required }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" validate-release-identity
+      run: workspace-tools validate-release-identity

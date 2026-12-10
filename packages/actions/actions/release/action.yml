@@ -10,10 +10,19 @@ runs:
     - shell: bash
       env:
         RELEASE_OPERATION: ${{ inputs.operation }}
-        RELEASE_RUNTIME: ${{ github.action_path }}
       run: |
         case "$RELEASE_OPERATION" in
-          finalize) node "$RELEASE_RUNTIME/finalize-staged-releases.mjs" ;;
-          mark) node "$RELEASE_RUNTIME/finalize-staged-releases.mjs" mark ;;
+          finalize) workspace-tools finalize-staged-releases finalize ;;
+          mark)
+            case "${ARTIFACT_TYPE:-npm}" in
+              browser)
+                export TARGETS="$(jq -c --arg publisher "$CHROME_PUBLISHER" --arg extension "$CHROME_EXTENSION" --arg addon "$FIREFOX_ADDON" 'map(if . == "chrome" then {alias:.,url:"https://chromewebstore.googleapis.com",query:{type:.,publisherId:$publisher,extensionId:$extension}} else {alias:.,url:"https://addons.mozilla.org",query:{type:.,addonId:$addon}} end)' <<< "$REQUIRED_TARGETS")"
+                ;;
+              vscode)
+                export TARGETS="$(jq -c '[.[] | {alias,url,query}]' <<< "$REQUIRED_TARGETS")"
+                ;;
+            esac
+            workspace-tools finalize-staged-releases mark
+            ;;
           *) echo "::error::Unknown staged release operation"; exit 1 ;;
         esac

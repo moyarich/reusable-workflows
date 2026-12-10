@@ -12,15 +12,12 @@ inputs:
     default: npm run build --workspace @moyarich/workspace-tools
 
 outputs:
-  bin-dir:
-    description: Directory containing workspace-tools executables.
-    value: ${{ steps.package.outputs.bin-dir }}
   package-dir:
     description: Installed package directory.
     value: ${{ steps.package.outputs.directory }}
   source:
     description: Resolved tooling source.
-    value: ${{ steps.resolve.outputs.source }}
+    value: ${{ steps.source.outputs.source }}
 
 runs:
   using: composite
@@ -57,30 +54,13 @@ runs:
         echo "source=$source" >> "$GITHUB_OUTPUT"
         echo "Workspace Tools source: $source"
 
-    - name: Resolve typed source
+    - name: Resolve installation source
       id: typed
       shell: bash
       env:
         SOURCE: ${{ steps.source.outputs.source }}
-        SETUP_CLI: ${{ github.action_path }}/../cli/index.mjs
-      run: node "$SETUP_CLI" setup-workspace-tools --workspace-tools-source "$SOURCE" --mode resolve
-
-    - name: Setup Node.js for published package
-      if: ${{ steps.typed.outputs.mode == 'registry' }}
-      uses: actions/setup-node@v7
-      with:
-        node-version: "24"
-        registry-url: https://registry.npmjs.org
-        scope: "@moyarich"
-
-    - name: Install published Workspace Tools
-      if: ${{ steps.typed.outputs.mode == 'registry' }}
-      shell: bash
-      env:
-        VERSION: ${{ steps.typed.outputs.value }}
       run: |
-        set -euo pipefail
-        npm install --global "@moyarich/workspace-tools@$VERSION" --registry=https://registry.npmjs.org
+        bash "$GITHUB_ACTION_PATH/resolve-source.sh"
 
     - name: Setup Node.js for repository source
       if: ${{ steps.typed.outputs.mode == 'upstream' }}
@@ -140,41 +120,34 @@ runs:
           exit 1
         fi
 
-    - id: resolve
-      name: Resolve CLI directory
-      shell: bash
-      env:
-        SOURCE: ${{ steps.source.outputs.source }}
-        SETUP_CLI: ${{ github.action_path }}/../cli/index.mjs
-      run: |
-        set -euo pipefail
-        args=(--workspace-tools-source "$SOURCE" --mode bin-dir)
-        if [[ "$SOURCE" == registry:npm:* ]]; then
-          args+=(--release-bin "$(readlink -f "$(command -v workspace-release)")")
-        fi
-        node "$SETUP_CLI" setup-workspace-tools "${args[@]}"
-
     - name: Install Workspace Tools package for consumers
       id: package
       shell: bash
       env:
-        BIN_DIR: ${{ steps.resolve.outputs.bin-dir }}
+        MODE: ${{ steps.typed.outputs.mode }}
+        VALUE: ${{ steps.typed.outputs.value }}
       run: |
         set -euo pipefail
-        package="$(realpath "$BIN_DIR/../..")"
         prefix="$RUNNER_TEMP/workspace-tools-consumer"
         mkdir -p "$prefix"
         if [ ! -f "$prefix/package.json" ]; then
           printf '{"private":true,"type":"module"}\n' > "$prefix/package.json"
         fi
-        archive="$(npm pack "$package" --ignore-scripts --pack-destination "$prefix" --json | jq -er '.[0].filename')"
-        npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$prefix/$archive"
-        cat > "$prefix/resolve.mjs" <<'NODE'
-        import { fileURLToPath } from "node:url";
-        console.log(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools/" + process.argv[2])));
-        NODE
-        echo "WORKSPACE_TOOLS_RESOLVE=$prefix/resolve.mjs" >> "$GITHUB_ENV"
+        if [[ "$MODE" == registry ]]; then
+          spec="@moyarich/workspace-tools@$VALUE"
+        else
+          if [[ "$MODE" == current ]]; then
+            package="$GITHUB_WORKSPACE/packages/workspace-tools"
+          else
+            package="$RUNNER_TEMP/workspace-tools-upstream/packages/workspace-tools"
+          fi
+          archive="$(npm pack "$package" --ignore-scripts --pack-destination "$prefix" --json | jq -er '.[0].filename')"
+          spec="$prefix/$archive"
+        fi
+        npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$spec"
+        test -x "$prefix/node_modules/.bin/workspace-release"
+        test -x "$prefix/node_modules/.bin/workspace-publish"
+        test -x "$prefix/node_modules/.bin/workspace-tools" || { echo "::error::Installed Workspace Tools package ($spec) does not provide the required workspace-tools executable"; exit 1; }
         echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
         echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
-        echo "bin-dir=$prefix/node_modules/@moyarich/workspace-tools/dist/bin" >> "$GITHUB_OUTPUT"
         echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"

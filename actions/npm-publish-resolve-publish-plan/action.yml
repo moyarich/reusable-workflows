@@ -1,0 +1,55 @@
+name: resolve publish plan
+description: resolve publish plan using Workspace Tools.
+outputs:
+  artifact-key:
+    description: artifact-key
+    value: ${{ steps.operation.outputs.artifact-key }}
+  distribution-tag:
+    description: distribution-tag
+    value: ${{ steps.operation.outputs.distribution-tag }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  release-commit:
+    description: release-commit
+    value: ${{ steps.operation.outputs.release-commit }}
+  release-name:
+    description: release-name
+    value: ${{ steps.operation.outputs.release-name }}
+  release-tag:
+    description: release-tag
+    value: ${{ steps.operation.outputs.release-tag }}
+  suggested-distribution-tag:
+    description: suggested-distribution-tag
+    value: ${{ steps.operation.outputs.suggested-distribution-tag }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+inputs:
+  package-selector:
+    description: package selector.
+    required: true
+  custom-registry-url:
+    description: custom registry url.
+    required: true
+  version-mode:
+    description: version mode.
+    required: true
+  exact-version:
+    description: exact version.
+    required: true
+  tag:
+    description: tag.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        CUSTOM_REGISTRY_URL: ${{ inputs.custom-registry-url }}
+        VERSION_MODE: ${{ inputs.version-mode }}
+        EXACT_VERSION: ${{ inputs.exact-version }}
+        ACTION_TAG: ${{ inputs.tag }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

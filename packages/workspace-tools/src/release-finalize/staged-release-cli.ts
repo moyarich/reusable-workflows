@@ -1,9 +1,14 @@
+import { listGitHubReleases } from "./github-releases.js";
+import {
+  requireKnownGitHubTagRef,
+  lookupGitHubTagRef,
+} from "./github-tag-ref.js";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { Argument, Command } from "commander";
 import {
   verifyArtifact,
   verifyNpmZip,
@@ -20,33 +25,25 @@ import {
 import { queryPublication } from "../release-publication/query-publication.ts";
 import {
   backfillRelease,
-  errorMessage,
+  stagedReleaseErrorMessage,
   finalizeRelease,
   recordPendingPublication,
-  type GitHubRelease,
+  type StagedGitHubRelease,
 } from "./finalize-staged-releases.ts";
-import { loadRegistryPolicy } from "./registry-policy-cli.ts";
+import { loadRegistryPolicy } from "../release-publication/load-registry-policy.js";
 
-export { readPublication };
-
-export async function main() {
+/** Execute the selected staged-release operation. */
+export async function runStagedRelease(operation: "finalize" | "mark") {
   const e = process.env,
     repo = e.GITHUB_REPOSITORY;
   const gh = (...args: string[]) =>
     execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   const get = (path: string) => JSON.parse(gh("api", path));
-  const paginatedReleases = (): GitHubRelease[] =>
-    JSON.parse(
-      gh(
-        "api",
-        "--paginate",
-        "--slurp",
-        "repos/" + repo + "/releases?per_page=100",
-      ),
-    ).flat();
+  const paginatedReleases = (): StagedGitHubRelease[] =>
+    listGitHubReleases(repo ?? "") as StagedGitHubRelease[];
   const api = {
     listReleases: paginatedReleases,
-    updateBody: (id: number, body: string): GitHubRelease =>
+    updateBody: (id: number, body: string): StagedGitHubRelease =>
       JSON.parse(
         gh(
           "api",
@@ -57,25 +54,14 @@ export async function main() {
           "body=" + body,
         ),
       ),
-    release: (id: number): GitHubRelease =>
+    release: (id: number): StagedGitHubRelease =>
       get("repos/" + repo + "/releases/" + id),
     commit: (tag: string): string =>
       get("repos/" + repo + "/commits/" + encodeURIComponent(tag)).sha,
-    tagExists: (tag: string) => {
-      if (!tag) return false;
-      try {
-        get("repos/" + repo + "/git/ref/tags/" + encodeURIComponent(tag));
-        return true;
-      } catch (error) {
-        if (
-          /HTTP 404/.test(
-            String((error as { stderr?: Buffer | string }).stderr),
-          )
-        )
-          return false;
-        throw error;
-      }
-    },
+    tagExists: (tag: string) =>
+      !!tag &&
+      requireKnownGitHubTagRef(lookupGitHubTagRef(repo ?? "", tag)).state ===
+        "present",
     publish: (id: number, tag: string) => {
       const result = JSON.parse(
         gh(
@@ -164,7 +150,7 @@ export async function main() {
       }
     },
   };
-  if (process.argv[2] === "mark") {
+  if (operation === "mark") {
     const release = api.release(Number(e.RELEASE_ID));
     if (!release.draft || String(release.id) !== e.RELEASE_ID)
       throw Error("Release identity changed");
@@ -228,7 +214,7 @@ export async function main() {
           progress: (message) => console.log("  " + message),
         });
       } catch (error) {
-        status = "blocked — " + errorMessage(error);
+        status = "blocked — " + stagedReleaseErrorMessage(error);
       }
       const tag = String(release.tag_name).replace(/[\r\n]/g, " ");
       summary.push(
@@ -347,14 +333,16 @@ export async function main() {
     } catch (error) {
       failed = true;
       counts.set("blocked", (counts.get("blocked") ?? 0) + 1);
-      console.error("Release " + release.id + ": " + errorMessage(error));
+      console.error(
+        "Release " + release.id + ": " + stagedReleaseErrorMessage(error),
+      );
       summary(
         "- " +
           label +
           " (#" +
           release.id +
           "): blocked — " +
-          errorMessage(error) +
+          stagedReleaseErrorMessage(error) +
           "\n" +
           [...rows]
             .map(([alias, value]) => "  - " + alias + ": " + value)
@@ -392,5 +380,13 @@ export async function main() {
   }
   if (failed) process.exitCode = 1;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  await main();
+
+/** Create the staged-release finalization command. */
+export function createFinalizeStagedReleasesCommand(): Command {
+  return new Command("finalize-staged-releases")
+    .description(
+      "Finalize verified staged releases or record pending publication",
+    )
+    .addArgument(new Argument("<operation>").choices(["finalize", "mark"]))
+    .action(runStagedRelease);
+}

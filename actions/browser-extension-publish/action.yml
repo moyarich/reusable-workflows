@@ -42,23 +42,23 @@ runs:
         BUILD_DIR: ${{ inputs.build-directory }}
         REGISTRY: ${{ inputs.registry }}
         FIREFOX_ID: ${{ inputs.firefox-addon-id }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" browser validate --build-directory "$BUILD_DIR" --registry "$REGISTRY" --firefox-addon-id "$FIREFOX_ID"
+      run: workspace-tools browser validate --build-directory "$BUILD_DIR" --registry "$REGISTRY" --firefox-addon-id "$FIREFOX_ID"
     - if: ${{ inputs.operation == 'package' }}
       shell: bash
       env:
         BUILD_DIR: ${{ inputs.build-directory }}
         OUTPUT: ${{ inputs.output }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" browser package --build-directory "$BUILD_DIR" --output "$OUTPUT"
+      run: workspace-tools browser package --build-directory "$BUILD_DIR" --output "$OUTPUT"
     - if: ${{ inputs.operation == 'publish-chrome' }}
       shell: bash
       env:
         ARCHIVE: ${{ inputs.archive }}
         PUBLISHER_ID: ${{ inputs.publisher-id }}
         EXTENSION_ID: ${{ inputs.extension-id }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" browser publish-chrome --archive "$ARCHIVE" --publisher-id "$PUBLISHER_ID" --extension-id "$EXTENSION_ID"
+      run: workspace-tools browser publish-chrome --archive "$ARCHIVE" --publisher-id "$PUBLISHER_ID" --extension-id "$EXTENSION_ID"
     - if: ${{ inputs.operation == 'publish-firefox' }}
       shell: bash
       env:
         BUILD_DIR: ${{ inputs.build-directory }}
         OUTPUT_DIR: ${{ inputs.output-directory }}
-      run: node "$GITHUB_ACTION_PATH/../cli/index.mjs" browser publish-firefox --build-directory "$BUILD_DIR" --output-directory "$OUTPUT_DIR"
+      run: workspace-tools browser publish-firefox --build-directory "$BUILD_DIR" --output-directory "$OUTPUT_DIR"

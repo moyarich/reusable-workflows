@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { validate } from "../../src/browser-extension-publish/manifest";
+import { validateBrowserManifest } from "../../src/browser-extension-publish/manifest";
 
 describe("browser extension manifest validation", () => {
   it("accepts Chrome and Firefox manifests, validating Gecko ID", () => {
@@ -20,13 +20,13 @@ describe("browser extension manifest validation", () => {
         }),
       );
       const relative = join(directory, "dist").slice(process.cwd().length + 1);
-      expect(validate(relative, "chrome").version).toBe("1.2.3");
-      expect(validate(relative, "firefox", "addon@example.org").name).toBe(
-        "Example",
-      );
-      expect(() => validate(relative, "firefox", "other@example.org")).toThrow(
-        /Firefox ID/,
-      );
+      expect(validateBrowserManifest(relative, "chrome").version).toBe("1.2.3");
+      expect(
+        validateBrowserManifest(relative, "firefox", "addon@example.org").name,
+      ).toBe("Example");
+      expect(() =>
+        validateBrowserManifest(relative, "firefox", "other@example.org"),
+      ).toThrow(/Firefox ID/);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

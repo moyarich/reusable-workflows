@@ -1,0 +1,30 @@
+name: resolve published release and backfill policy
+description: resolve published release and backfill policy using Workspace Tools.
+outputs:
+  action:
+    description: action
+    value: ${{ steps.operation.outputs.action }}
+  asset-id:
+    description: asset-id
+    value: ${{ steps.operation.outputs.asset-id }}
+  commit:
+    description: commit
+    value: ${{ steps.operation.outputs.commit }}
+  filename:
+    description: filename
+    value: ${{ steps.operation.outputs.filename }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  release-id:
+    description: release-id
+    value: ${{ steps.operation.outputs.release-id }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

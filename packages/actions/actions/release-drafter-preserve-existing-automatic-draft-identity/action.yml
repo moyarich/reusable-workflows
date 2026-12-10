@@ -1,0 +1,24 @@
+name: preserve existing automatic draft identity
+description: preserve existing automatic draft identity using Workspace Tools.
+outputs:
+  baseline-sha:
+    description: baseline-sha
+    value: ${{ steps.operation.outputs.baseline-sha }}
+  baseline-tag:
+    description: baseline-tag
+    value: ${{ steps.operation.outputs.baseline-tag }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+inputs:
+  bump:
+    description: bump.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        BUMP: ${{ inputs.bump }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

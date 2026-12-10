@@ -1,3 +1,7 @@
+import {
+  verifyGitHubPackageAbsence,
+  type RegistryCommand,
+} from "../release-publication/github-package-absence.ts";
 import { execFileSync } from "node:child_process";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
@@ -9,18 +13,6 @@ export interface DeclaredRelease {
   name: string;
   version: string;
 }
-/** Injectable npm command runner for registry discovery. */
-export type RegistryCommand = (
-  command: string,
-  args: string[],
-  options: {
-    cwd: string;
-    encoding: "utf8";
-    stdio: ["ignore", "pipe", "pipe"];
-    env?: NodeJS.ProcessEnv;
-  },
-) => string;
-
 // Query actual registry versions rather than assuming a local tag was published.
 // Registry/network/authentication failures are never treated as first releases.
 /** An unsuccessful registry query; it never establishes publication state. */
@@ -41,75 +33,6 @@ export class PublicationLookupError extends Error {
     );
     this.packageName = packageName;
     this.notFound = notFound;
-  }
-}
-
-/** Verify a GitHub Packages miss with an owner-wide, authenticated inventory.
- * Repository-scoped tokens cannot prove owner-wide absence; require a
- * separately configured owner credential and a successful inventory response.
- */
-export function verifyGitHubPackageAbsence(
-  root: string,
-  pkg: WorkspacePackage,
-  run: RegistryCommand = execFileSync,
-): boolean {
-  if (
-    pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") !==
-      "https://npm.pkg.github.com" ||
-    !process.env.GH_PACKAGE_OWNER_TOKEN
-  )
-    return false;
-  const match = /^@([a-z\d-]+)\/([a-z\d._-]+)$/i.exec(pkg.manifest.name);
-  if (!match) return false;
-  const [, owner, name] = match;
-  const options = {
-    cwd: root,
-    env: { ...process.env, GH_TOKEN: process.env.GH_PACKAGE_OWNER_TOKEN },
-    encoding: "utf8" as const,
-    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
-  };
-  try {
-    const account = JSON.parse(run("gh", ["api", "user"], options));
-    if (account?.login?.toLowerCase() !== owner.toLowerCase()) {
-      console.error(
-        "GitHub package inventory credential does not belong to the package owner.",
-      );
-      return false;
-    }
-    const pages = JSON.parse(
-      run(
-        "gh",
-        [
-          "api",
-          "--paginate",
-          "--slurp",
-          "user/packages?package_type=npm&per_page=100",
-        ],
-        options,
-      ),
-    );
-    return (
-      Array.isArray(pages) &&
-      pages.length > 0 &&
-      pages.every(
-        (page) =>
-          Array.isArray(page) &&
-          page.every(
-            (entry) =>
-              typeof entry?.name === "string" &&
-              ![name, pkg.manifest.name].includes(entry.name),
-          ),
-      )
-    );
-  } catch (error) {
-    const failure = error as { status?: number; stderr?: string | Buffer };
-    const status = String(failure.stderr ?? "").match(/HTTP (\\d{3})/)?.[1];
-    console.error(
-      "GitHub package inventory verification failed" +
-        (status ? " (HTTP " + status + ")" : "") +
-        "; check the owner credential and read:packages permission.",
-    );
-    return false;
   }
 }
 
@@ -152,7 +75,17 @@ export function discoverPublishedVersions(
           // Unstructured failures are not eligible for a provisional draft.
         }
       }
-      if (notFound && verifyGitHubPackageAbsence(root, pkg, run)) {
+      if (
+        notFound &&
+        pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") ===
+          "https://npm.pkg.github.com" &&
+        verifyGitHubPackageAbsence(
+          root,
+          name,
+          process.env.GH_PACKAGE_OWNER_TOKEN,
+          run,
+        )
+      ) {
         published[name] = null;
         continue;
       }

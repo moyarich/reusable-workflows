@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { resolve, relative, sep } from "node:path";
 import { dependencyLevels } from "../workspace/dependency-graph.ts";
 import { releaseIdentity } from "./release-identity.ts";
@@ -92,38 +91,4 @@ export function planApprovedRelease(
     (_, stage) => packages.filter((pkg) => pkg.stage === stage),
   );
   return { packages, stages };
-}
-
-function main() {
-  const argv = process.argv.slice(2);
-  const argument = (key: string): string => {
-    const index = argv.indexOf(key);
-    if (index < 0 || !argv[index + 1]) fail("Missing argument: " + key);
-    return argv[index + 1]!;
-  };
-  const root = resolve(argument("--root"));
-  const manifest = JSON.parse(
-    readFileSync(resolve(root, argument("--manifest")), "utf8"),
-  ) as Manifest;
-  const expected = argument("--expected-sha");
-  if (!/^[0-9a-f]{40}$/.test(expected))
-    fail("Expected exact 40-character merged commit SHA");
-  const actual = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: root,
-    encoding: "utf8",
-  }).trim();
-  if (actual !== expected)
-    fail("Checked-out SHA does not match merged release PR: " + actual);
-  process.stdout.write(
-    JSON.stringify({ sha: actual, ...planApprovedRelease(root, manifest) }) +
-      "\n",
-  );
-}
-if (process.argv[1]?.includes("workspace-approved-release")) {
-  try {
-    main();
-  } catch (error) {
-    process.stderr.write(String(error) + "\n");
-    process.exitCode = 1;
-  }
 }

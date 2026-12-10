@@ -1,4 +1,4 @@
-name: CI / GitHub Actions bundles
+name: CI / GitHub Actions distribution
 on:
   push:
     branches: [main]
@@ -80,24 +80,24 @@ jobs:
           npm install --prefix "$staging/consumer" --no-audit --no-fund "$staging/$filename"
           (
             cd "$staging/consumer"
-            node --input-type=module -e 'import { resolveSetupOutputs } from "@moyarich/workspace-tools"; if (resolveSetupOutputs({ workspaceToolsSource: "checkout:current", mode: "resolve" }).mode !== "current") throw Error("Invalid setup API");'
-            node --input-type=module -e 'import * as api from "@moyarich/workspace-tools"; for (const name of ["resolveWorkspaces", "discoverPackages", "prepareRelease", "publish", "release", "planApprovedRelease", "selectDistributionTargets", "validateSchema", "copyWorkflow", "findCanonicalRelease", "recoverVsix"]) if (typeof api[name] !== "function") throw Error("Missing public function: " + name);'
+            node --input-type=module -e 'import * as api from "@moyarich/workspace-tools"; for (const name of ["resolveWorkspaces", "discoverPackages", "planNativeRelease", "planWorkspacePrepareRelease", "applyWorkspaceReleasePlan", "publish", "release", "planApprovedRelease", "selectDistributionTargets", "validateSchema", "copyWorkflow", "findCanonicalRelease", "recoverVsix"]) if (typeof api[name] !== "function") throw Error("Missing public function: " + name);'
             ./node_modules/.bin/workspace-tools --help
+            ./node_modules/.bin/workspace-tools finalize-staged-releases --help
+            if ./node_modules/.bin/workspace-tools finalize-staged-releases invalid; then
+              echo 'Invalid staged-release operation accepted' >&2
+              exit 1
+            fi
           )
 
       - name: Verify generated action entrypoints
         shell: bash
         run: |
           set -euo pipefail
-          test -f actions/cli/index.mjs
+          test ! -e actions/cli/index.mjs
           test -f actions/schemas/copy-config.schema.json
           test -f actions/schemas/check-dist-config.schema.json
           test ! -e actions/cli/copy-files-config.schema.json
           test ! -e actions/copy-files-to-another-repository/config.schema.json
           test ! -e actions/check-dist/check-dist-config.schema.json
-          node actions/cli/index.mjs --help
-          node actions/cli/index.mjs copy-workflow --help
-          node actions/cli/index.mjs resolve-workspaces --help
-          node actions/cli/index.mjs setup-workspace-tools --help
           test -f actions/check-dist/action.yml
           test -f actions/resolve-workspaces/action.yml

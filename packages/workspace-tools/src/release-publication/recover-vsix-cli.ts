@@ -1,12 +1,24 @@
-import { pathToFileURL } from "node:url";
+import { Argument, Command } from "commander";
 import { recoverVsix } from "./recover-vsix.js";
 
-export { recoverVsix, vsixUrl } from "./recover-vsix.js";
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const [source, name, version, variant, output] = process.argv.slice(2);
-  await recoverVsix(source, name, version, variant, output);
+/** Create the registry VSIX recovery command. */
+export function createRecoverVsixCommand(): Command {
+  return new Command("recover-vsix")
+    .description("Recover an existing VSIX archive from its registry")
+    .addArgument(new Argument("<source>").choices(["openvsx", "marketplace"]))
+    .argument("<name>")
+    .argument("<version>")
+    .argument("<variant>")
+    .argument("<output>")
+    .action(
+      async (
+        source: string,
+        name: string,
+        version: string,
+        variant: string,
+        output: string,
+      ) => {
+        await recoverVsix(source, name, version, variant, output);
+      },
+    );
 }

@@ -1,0 +1,70 @@
+name: Download canonical extension artifact
+description: Download and verify the canonical browser or VS Code release archive.
+inputs:
+  type:
+    description: "Artifact type: browser or vscode."
+    required: true
+  version:
+    description: "Expected extension version."
+    required: true
+  variant:
+    description: "Artifact variant."
+    required: false
+    default: ""
+  name:
+    description: "Canonical browser package name."
+    required: false
+    default: ""
+  tag:
+    description: "Canonical browser release tag."
+    required: false
+    default: ""
+  directory:
+    description: "VS Code package directory."
+    required: false
+    default: "."
+  requested-tag:
+    description: "Requested VS Code release tag."
+    required: false
+    default: ""
+  tag-prefix:
+    description: "VS Code release tag prefix."
+    required: false
+    default: "v"
+outputs:
+  glob:
+    description: glob of the canonical extension archive.
+    value: ${{ steps.operation.outputs.glob }}
+  name:
+    description: name of the canonical extension archive.
+    value: ${{ steps.operation.outputs.name }}
+  release-id:
+    description: release-id of the canonical extension archive.
+    value: ${{ steps.operation.outputs.release-id }}
+  release-draft:
+    description: release-draft of the canonical extension archive.
+    value: ${{ steps.operation.outputs.release-draft }}
+  release-tag:
+    description: release-tag of the canonical extension archive.
+    value: ${{ steps.operation.outputs.release-tag }}
+  release-commit:
+    description: release-commit of the canonical extension archive.
+    value: ${{ steps.operation.outputs.release-commit }}
+  qualified-name:
+    description: qualified-name of the canonical extension archive.
+    value: ${{ steps.operation.outputs.qualified-name }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TYPE: ${{ inputs.type }}
+        VERSION: ${{ inputs.version }}
+        VARIANT: ${{ inputs.variant }}
+        NAME: ${{ inputs.name }}
+        TAG: ${{ inputs.tag }}
+        DIRECTORY: ${{ inputs.directory }}
+        REQUESTED_TAG: ${{ inputs.requested-tag }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+      run: bash -e -o pipefail "$GITHUB_ACTION_PATH/run.sh"

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const snapshot = readFileSync(
   new URL(
-    "../.github/workflows/reusable_release-recovery-snapshot.yml",
+    "../packages/actions/actions/release-recovery-snapshot/run.sh",
     import.meta.url,
   ),
   "utf8",
@@ -11,7 +11,7 @@ const snapshot = readFileSync(
 
 const afterState = readFileSync(
   new URL(
-    "../.github/workflows/reusable_release-recovery-after-state.yml",
+    "../packages/actions/actions/release-recovery-after-state/run.sh",
     import.meta.url,
   ),
   "utf8",
@@ -27,14 +27,30 @@ describe("release recovery tag contract", () => {
         ),
         "utf8",
       );
-      expect(snapshot).toContain('TAG="$PACKAGE_NAME@$VERSION"');
-      expect(source).toContain("resolveRecoveryIdentity");
-      expect(source).toContain('"release-identity/recovery-identity"');
+      expect(snapshot).toContain("workspace-tools remote-recovery-package");
+      expect(snapshot).toContain("workspace-tools recovery-identity");
+      const action = readFileSync(
+        new URL(
+          "../packages/actions/actions/" +
+            (operation === "reset"
+              ? "release-reset-resolve-package-identity"
+              : "release-restore-resolve-historical-package-identity") +
+            "/run.sh",
+          import.meta.url,
+        ),
+        "utf8",
+      );
+      expect(action).toContain(
+        operation === "reset"
+          ? "workspace-tools recovery-identity"
+          : "workspace-tools restore-recovery-resolution",
+      );
       expect(source).toContain("ref: ${{ job.workflow_sha }}");
       expect(source).toContain('node-version: "24"');
-      expect(source).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
-      expect(source).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
-      expect(source).toContain(".immutable // false");
+      expect(action).not.toContain('TAG_PREFIX="$PACKAGE_NAME@"');
+      expect(action).not.toContain('TAG_PREFIX="$PACKAGE_DIRECTORY@"');
+      if (operation === "reset")
+        expect(action).toContain("workspace-tools recovery-release-backup");
       expect(snapshot).toContain('TAG="$EXACT_TAG"');
       const bulk = readFileSync(
         new URL(
@@ -60,19 +76,22 @@ describe("release cleanup verification contract", () => {
   );
 
   it("requires confirmed absence before deletion and after cleanup", () => {
-    const resolve = source
-      .split("- name: Resolve release and tag")[1]!
-      .split("- name: Delete release and tag")[0]!;
-    const verify = source
-      .split("- name: Verify cleanup")[1]!
-      .split("- name: Summary")[0]!;
-    for (const step of [resolve, verify]) {
-      expect(step).toContain("HTTP 404");
-      expect(step).toContain('2>"$REF_ERROR"');
-      expect(step).toContain("state is unknown");
-      expect(step).toContain("exit 1");
-    }
-    expect(resolve).toContain("jq -er");
+    const resolve = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-delete-resolve/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const verify = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-delete-verify/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(resolve).toContain("workspace-tools release-delete-target");
+    expect(verify).toContain("workspace-tools release-delete-operation verify");
     expect(source).toContain(
       "deleted: ${{ steps.verify.outputs.deleted || 'false' }}",
     );
@@ -89,23 +108,47 @@ describe("recovery audit snapshots", () => {
         ),
         "utf8",
       );
-      expect(snapshot).toContain("before-state is ambiguous");
+      expect(snapshot).toContain("workspace-tools recovery-audit before");
+      expect(afterState).toContain("workspace-tools recovery-audit after");
       expect(source).toContain(
         "uses: ./.github/workflows/reusable_release-recovery-snapshot.yml",
       );
       expect(source).toContain(
         "uses: ./.github/workflows/reusable_release-recovery-after-state.yml",
       );
-      expect(afterState).toContain("after-state is ambiguous");
-      expect(afterState).toContain(
-        "After-state tag response has no valid object SHA",
-      );
-      expect(afterState).toContain("RELEASE_STATUS=unknown");
-      expect(afterState).toContain("TAG_STATUS=unknown");
-      expect(afterState.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(
-        1,
-      );
-      expect(snapshot.match(/git\/ref\/tags\/\$ENCODED_TAG/g)).toHaveLength(1);
     });
   }
+});
+
+describe("live recovery mutation protection", () => {
+  it("uses the shared guard before deletion and prevents fuzzy restore deletion", () => {
+    const deletion = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-delete-execute/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    const restore = readFileSync(
+      new URL(
+        "../.github/workflows/reusable_release-restore.yml",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(deletion).toContain(
+      "workspace-tools release-delete-operation execute",
+    );
+    expect(restore).toContain("exact-only: true");
+  });
+  it("uses draft-only protection and a ref lease before moving tags", () => {
+    const move = readFileSync(
+      new URL(
+        "../packages/actions/actions/release-move-tag/run.sh",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    expect(move).toContain("workspace-tools release-tag-move");
+  });
 });

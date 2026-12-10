@@ -1,0 +1,32 @@
+name: select existing package drafts
+description: select existing package drafts using Workspace Tools.
+outputs:
+  count:
+    description: count
+    value: ${{ steps.operation.outputs.count }}
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+  target-sha:
+    description: target-sha
+    value: ${{ steps.operation.outputs.target-sha }}
+inputs:
+  discovered:
+    description: discovered.
+    required: true
+  selector:
+    description: selector.
+    required: true
+  commit:
+    description: commit.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        DISCOVERED: ${{ inputs.discovered }}
+        SELECTOR: ${{ inputs.selector }}
+        COMMIT: ${{ inputs.commit }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

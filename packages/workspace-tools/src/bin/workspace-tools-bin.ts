@@ -1,2 +1,4 @@
 /** Executable entry for the workspace-tools package bin. */
-import "./cli-entries.js";
+import { createRootCliCommand } from "./cli-entries.js";
+
+await createRootCliCommand().parseAsync();

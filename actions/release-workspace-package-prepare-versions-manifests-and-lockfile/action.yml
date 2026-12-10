@@ -1,0 +1,48 @@
+name: prepare versions manifests and lockfile
+description: prepare versions manifests and lockfile using Workspace Tools.
+outputs:
+  count:
+    description: count
+    value: ${{ steps.operation.outputs.count }}
+  matrix:
+    description: matrix
+    value: ${{ steps.operation.outputs.matrix }}
+  target-sha:
+    description: target-sha
+    value: ${{ steps.operation.outputs.target-sha }}
+inputs:
+  selector:
+    description: selector.
+    required: true
+  mode:
+    description: mode.
+    required: true
+  bump:
+    description: bump.
+    required: true
+  exact:
+    description: exact.
+    required: true
+  initial:
+    description: initial.
+    required: true
+  commit:
+    description: commit.
+    required: true
+  dry-run:
+    description: dry run.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        SELECTOR: ${{ inputs.selector }}
+        MODE: ${{ inputs.mode }}
+        BUMP: ${{ inputs.bump }}
+        EXACT: ${{ inputs.exact }}
+        INITIAL: ${{ inputs.initial }}
+        COMMIT: ${{ inputs.commit }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

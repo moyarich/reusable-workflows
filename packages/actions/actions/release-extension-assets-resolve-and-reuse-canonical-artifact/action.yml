@@ -1,0 +1,27 @@
+name: resolve and reuse canonical artifact
+description: resolve and reuse canonical artifact using Workspace Tools.
+outputs:
+  file:
+    description: file
+    value: ${{ steps.operation.outputs.file }}
+  filename:
+    description: filename
+    value: ${{ steps.operation.outputs.filename }}
+  id:
+    description: id
+    value: ${{ steps.operation.outputs.id }}
+  name:
+    description: name
+    value: ${{ steps.operation.outputs.name }}
+  reuse:
+    description: reuse
+    value: ${{ steps.operation.outputs.reuse }}
+  version:
+    description: version
+    value: ${{ steps.operation.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

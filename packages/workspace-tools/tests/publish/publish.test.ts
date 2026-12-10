@@ -170,6 +170,9 @@ test("packageRegistryState isolates npmjs from inherited GitHub Packages scope c
       "--registry",
       "https://registry.npmjs.org",
       "--json",
+      "--prefer-online",
+      "--fetch-retries=1",
+      "--fetch-timeout=20000",
     ]);
     assert.equal(options.env.NODE_AUTH_TOKEN, undefined);
     assert.match(

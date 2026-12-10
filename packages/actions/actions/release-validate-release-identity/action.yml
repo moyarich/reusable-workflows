@@ -1,0 +1,66 @@
+name: validate release identity
+description: validate release identity using Workspace Tools.
+inputs:
+  target-scope:
+    description: target scope.
+    required: true
+  artifact-type:
+    description: artifact type.
+    required: true
+  version:
+    description: version.
+    required: true
+  release-tag:
+    description: release tag.
+    required: true
+  release-name:
+    description: release name.
+    required: true
+  changelog-file:
+    description: changelog file.
+    required: true
+  release-notes:
+    description: release notes.
+    required: true
+  existing-draft-id:
+    description: existing draft id.
+    required: true
+  major-tag:
+    description: major tag.
+    required: true
+  expected-draft-body:
+    description: expected draft body.
+    required: true
+  expected-branch:
+    description: expected branch.
+    required: true
+  create-tag:
+    description: create tag.
+    required: true
+  draft:
+    description: draft.
+    required: true
+  update-major-tag:
+    description: update major tag.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        TARGET_SCOPE: ${{ inputs.target-scope }}
+        ARTIFACT_TYPE: ${{ inputs.artifact-type }}
+        VERSION: ${{ inputs.version }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_NAME: ${{ inputs.release-name }}
+        CHANGELOG_FILE: ${{ inputs.changelog-file }}
+        RELEASE_NOTES: ${{ inputs.release-notes }}
+        EXISTING_DRAFT_ID: ${{ inputs.existing-draft-id }}
+        MAJOR_TAG: ${{ inputs.major-tag }}
+        EXPECTED_DRAFT_BODY: ${{ inputs.expected-draft-body }}
+        EXPECTED_BRANCH: ${{ inputs.expected-branch }}
+        CREATE_TAG: ${{ inputs.create-tag }}
+        DRAFT: ${{ inputs.draft }}
+        UPDATE_MAJOR_TAG: ${{ inputs.update-major-tag }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

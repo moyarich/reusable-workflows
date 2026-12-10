@@ -1,0 +1,53 @@
+name: Resolve canonical npm package artifact
+description: Verify and reuse an existing release archive, or build from its canonical commit when explicitly permitted.
+inputs:
+  package-name:
+    description: Expected npm package name.
+    required: true
+  package-selector:
+    description: Workspace name or root selector.
+    required: true
+  release-commit:
+    description: Canonical Git tag commit.
+    required: true
+  release-id:
+    description: GitHub release ID.
+    required: false
+    default: ""
+  package-version:
+    description: Expected package version.
+    required: true
+  release-tag:
+    description: Canonical release tag.
+    required: true
+  allow-build:
+    description: Permit initial archive creation from the canonical commit.
+    required: false
+    default: "false"
+outputs:
+  source:
+    description: source of the verified npm archive.
+    value: ${{ steps.operation.outputs.source }}
+  path:
+    description: path of the verified npm archive.
+    value: ${{ steps.operation.outputs.path }}
+  filename:
+    description: filename of the verified npm archive.
+    value: ${{ steps.operation.outputs.filename }}
+  sha1:
+    description: sha1 of the verified npm archive.
+    value: ${{ steps.operation.outputs.sha1 }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        PACKAGE_NAME: ${{ inputs.package-name }}
+        PACKAGE_SELECTOR: ${{ inputs.package-selector }}
+        RELEASE_COMMIT: ${{ inputs.release-commit }}
+        RELEASE_ID: ${{ inputs.release-id }}
+        PACKAGE_VERSION: ${{ inputs.package-version }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        ALLOW_BUILD: ${{ inputs.allow-build }}
+      run: bash -e -o pipefail "$GITHUB_ACTION_PATH/run.sh"

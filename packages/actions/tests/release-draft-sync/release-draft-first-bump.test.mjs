@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const runtime = fileURLToPath(
   new URL(
-    "../../../../actions/release/draft-release-version.mjs",
+    "../../../workspace-tools/dist/bin/workspace-tools.mjs",
     import.meta.url,
   ),
 );
@@ -39,22 +39,26 @@ describe("release-draft version selection", () => {
           }),
         );
         const output = join(root, "output");
-        const run = spawnSync(process.execPath, [runtime], {
-          cwd: root,
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            MODE: mode,
-            BUMP: bump,
-            EXACT: "",
-            EXPLICIT: "",
-            PREVIOUS_TAG: previous,
-            PREFIX: "@example/lib@",
-            DIRECTORY: "packages/lib",
-            INITIAL: "0.1.0",
-            GITHUB_OUTPUT: output,
+        const run = spawnSync(
+          process.execPath,
+          [runtime, "draft-release-version"],
+          {
+            cwd: root,
+            encoding: "utf8",
+            env: {
+              ...process.env,
+              MODE: mode,
+              BUMP: bump,
+              EXACT: "",
+              EXPLICIT: "",
+              PREVIOUS_TAG: previous,
+              PREFIX: "@example/lib@",
+              DIRECTORY: "packages/lib",
+              INITIAL: "0.1.0",
+              GITHUB_OUTPUT: output,
+            },
           },
-        });
+        );
         expect(run.status, run.stderr).toBe(0);
         expect(readFileSync(output, "utf8")).toContain(
           "version=" + expected + "\n",

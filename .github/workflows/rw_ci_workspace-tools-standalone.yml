@@ -66,9 +66,67 @@ jobs:
             assert(existsSync(file), specifier);
             assert(existsSync(file.replace(/\.js$/, ".d.ts")), specifier + " declarations");
           }
-          for (const subpath of ["/schemas/copy-config.schema.json", "/bin/cli-entries"]) {
+          for (const subpath of ["/schemas/copy-config.schema.json"]) {
             assert(existsSync(fileURLToPath(import.meta.resolve("@moyarich/workspace-tools" + subpath))));
           }
+          NODE
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          for (const path of ["cli/index", "bin/cli-entries", "release-publication/release-artifact-cli", "prepare-release/repository-release-plan-cli"]) {
+            const module = await import("@moyarich/workspace-tools/" + path);
+            assert.equal(typeof module, "object");
+          }
+          const { createRootCliCommand } = await import("@moyarich/workspace-tools/bin/cli-entries");
+          assert.equal(createRootCliCommand().name(), "workspace-tools");
+          assert(createRootCliCommand().commands.some(command => command.name() === "release-artifact"));
+          NODE
+          # Import every compiled module through the real package exports in a clean process.
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { readdirSync } from "node:fs";
+          import { dirname, join, relative } from "node:path";
+          import { fileURLToPath } from "node:url";
+          import { spawnSync } from "node:child_process";
+          const name = "@moyarich/workspace-tools";
+          const dist = dirname(fileURLToPath(import.meta.resolve(name)));
+          const modules = [name, ...readdirSync(dist, { recursive: true, withFileTypes: true })
+            .filter(entry => entry.isFile() && entry.name.endsWith(".js"))
+            .map(entry => name + "/" + relative(dist, join(entry.parentPath, entry.name)).slice(0, -3))];
+          const probeSource = `
+            import { createRequire, syncBuiltinESMExports } from "node:module";
+            const require = createRequire(import.meta.url);
+            const violations = [];
+            const deny = (name) => (...args) => {
+              violations.push(name);
+              throw new Error("Import-time side effect: " + name);
+            };
+            for (const [module, methods] of [
+              ["node:http", ["request", "get"]],
+              ["node:https", ["request", "get"]],
+              ["node:http2", ["connect", "createServer", "createSecureServer"]],
+              ["node:net", ["connect", "createConnection", "createServer"]],
+              ["node:tls", ["connect", "createServer"]],
+              ["node:dgram", ["createSocket"]],
+              ["node:child_process", ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"]]
+            ]) {
+              const api = require(module);
+              for (const method of methods) api[method] = deny(module + "." + method);
+            }
+            globalThis.fetch = deny("fetch");
+            syncBuiltinESMExports();
+            await import(process.argv[1]);
+            if (violations.length) throw new Error(violations.join(", "));
+          `;
+          for (const specifier of modules) {
+            const probe = spawnSync(process.execPath, ["--permission", "--allow-fs-read=*", "--allow-addons", "--disable-warning=PERM0001", "--input-type=module", "-e", probeSource, specifier], {
+              encoding: "utf8", timeout: 10000, env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" }
+            });
+            assert.ifError(probe.error);
+            assert.equal(probe.status, 0, specifier + ": " + probe.stderr);
+            assert.equal(probe.stdout, "", specifier + " emitted stdout during import");
+            assert.equal(probe.stderr, "", specifier + " emitted stderr during import");
+          }
+          console.log("Verified silent native imports:", modules.length);
           NODE
           # Exercise the installed native parser through both public API and CLI.
           cat > jsdoc-smoke.ts <<'TS'

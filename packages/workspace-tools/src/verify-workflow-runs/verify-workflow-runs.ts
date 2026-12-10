@@ -1,7 +1,7 @@
 /** GitHub API and runner output adapter for workflow verification. */
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
-import type { WorkflowRun } from "./select-run.js";
+import type { VerificationWorkflowRun } from "./select-run.js";
 import { selectRun, validateRun } from "./select-run.js";
 
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
@@ -61,7 +61,7 @@ export async function verify({
   const output: VerifiedRun[] = [];
 
   for (const path of workflows) {
-    const runs: WorkflowRun[] = [];
+    const runs: VerificationWorkflowRun[] = [];
 
     for (let page = 1; ; page++) {
       const url = new URL(
@@ -79,7 +79,7 @@ export async function verify({
         throw new Error(`GitHub API returned ${response.status} for ${path}`);
       }
       const { workflow_runs = [] } = (await response.json()) as {
-        workflow_runs?: WorkflowRun[];
+        workflow_runs?: VerificationWorkflowRun[];
       };
       runs.push(...workflow_runs);
       if (workflow_runs.length < PAGE_SIZE) break;

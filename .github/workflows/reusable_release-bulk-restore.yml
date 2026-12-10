@@ -40,6 +40,11 @@ on:
         default: true
         type: boolean
 
+    secrets:
+      github-package-owner-token:
+        description: Optional package owner credential for verified GitHub Packages absence
+        required: false
+
 concurrency:
   group: bulk-release-mutations-${{ github.repository }}
   cancel-in-progress: false
@@ -73,6 +78,8 @@ jobs:
       packages: read
       pull-requests: read
     uses: $/.github/workflows/reusable_release-restore.yml
+    secrets:
+      github-package-owner-token: ${{ secrets.github-package-owner-token }}
     with:
       workspace-tools-source: ${{ inputs.workspace-tools-source }}
       draft-template-path: .github/release-drafter-template.yml

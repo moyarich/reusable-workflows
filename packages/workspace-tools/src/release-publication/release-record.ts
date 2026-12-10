@@ -1,3 +1,4 @@
+import { assertMutableRelease } from "../release-finalize/immutable-release-policy.js";
 import {
   findCanonicalRelease,
   type ReleaseCandidate,
@@ -59,6 +60,7 @@ export function ensureReleaseRecord(
       throw Error("Selected draft changed or disappeared");
     verifyReviewedDraft(record, o.expectedDraftId, o.expectedDraftBody);
     if (!o.draft) {
+      assertMutableRelease(record);
       if (o.expectedBranch)
         verifyReleaseBranch(o.targetCommit, api.branchCommit(o.expectedBranch));
       api.update(record.id, { tag_name: o.tag, draft: false });
@@ -66,6 +68,7 @@ export function ensureReleaseRecord(
     }
     action = "reused";
   } else if (existing) {
+    assertMutableRelease(existing);
     api.update(existing.id, {
       tag_name: o.tag,
       name: o.name,

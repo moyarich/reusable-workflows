@@ -6,7 +6,7 @@ import {
   workspaceManifestFiles,
 } from "../../workspace/discovery.js";
 import { spawnSync } from "node:child_process";
-import { assertInteractive, chooseOne } from "./index.js";
+import { assertInteractive, chooseOne } from "./prompts.js";
 
 /** Available root and declared workspace packages for interactive CLI selection. */
 export function packageChoices(

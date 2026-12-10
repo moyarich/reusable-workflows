@@ -1,3 +1,16 @@
+import type {
+  PreparedPackage,
+  ReleaseFileUpdate,
+} from "./preparation-report-types.js";
+import {
+  stableReleaseVersionBumps,
+  isStableReleaseVersionMode,
+  isStableReleaseVersionBump,
+  defaultReleaseVersionBump,
+  defaultInitialReleaseVersion,
+  type StableReleaseVersionMode,
+  type StableReleaseVersionBump,
+} from "../release-identity/release-versions.js";
 import {
   mkdtempSync,
   mkdirSync,
@@ -14,7 +27,10 @@ import { applyReleasePlan } from "@changesets/apply-release-plan";
 import { defaultConfig } from "@changesets/config";
 import semver from "semver";
 
-import type { WorkspacePackage } from "../workspace/workspace.ts";
+import {
+  workspaceDependencyFields,
+  type WorkspacePackage,
+} from "../workspace/workspace.js";
 import type { PublishedVersions } from "./publication-state.ts";
 
 const config: Parameters<typeof assembleReleasePlan>[2] = {
@@ -29,12 +45,11 @@ const config: Parameters<typeof assembleReleasePlan>[2] = {
     onlyUpdatePeerDependentsWhenOutOfRange: true,
   },
 };
-const bumpTypes = ["patch", "minor", "major"] as const;
 
 /** Stable Changesets planning inputs. */
 export interface ChangesetsPlanOptions {
-  mode: "auto" | "bump";
-  bump?: (typeof bumpTypes)[number];
+  mode: StableReleaseVersionMode;
+  bump?: StableReleaseVersionBump;
   initialVersion?: string;
   publishedVersions: PublishedVersions;
   approvedTargets?: Record<string, string>;
@@ -43,13 +58,8 @@ export interface ChangesetsPlanOptions {
 
 /** Read-only plan; updates are applied separately by the caller. */
 export interface ChangesetsPlan {
-  packages: {
-    name: string;
-    directory: string;
-    currentVersion: string;
-    version: string;
-  }[];
-  updates: { file: string; content: string }[];
+  packages: PreparedPackage[];
+  updates: ReleaseFileUpdate[];
   pending: string[];
   dependencyNotes: Record<string, string>;
 }
@@ -65,8 +75,8 @@ export async function planChangesetsRelease(
   options: ChangesetsPlanOptions,
 ): Promise<ChangesetsPlan> {
   if (
-    !["auto", "bump"].includes(options.mode) ||
-    !bumpTypes.includes(options.bump ?? "patch")
+    !isStableReleaseVersionMode(options.mode) ||
+    !isStableReleaseVersionBump(options.bump ?? defaultReleaseVersionBump)
   )
     throw new Error(
       "Changesets engine supports stable auto/bump modes only; use native for other modes",
@@ -82,9 +92,10 @@ export async function planChangesetsRelease(
       throw new Error("Unknown approved package: " + name);
     selectedNames.add(name);
   }
-  const initial = options.initialVersion ?? "0.1.0";
+  const initial = options.initialVersion ?? defaultInitialReleaseVersion;
   if (!semver.valid(initial) || semver.prerelease(initial))
     throw new Error("Invalid initial stable version");
+  const originalsByFile = new Map<string, string>();
   const firstTargets = new Map<string, string>();
   const scratch = mkdtempSync(resolve(tmpdir(), "workspace-release-plan-"));
   try {
@@ -156,6 +167,7 @@ export async function planChangesetsRelease(
       const dir = resolve(scratch, directory);
       mkdirSync(dir, { recursive: true });
       const original = readFileSync(pkg.file, "utf8");
+      originalsByFile.set(pkg.file, original);
       const packageJson = JSON.parse(original);
       writeFileSync(resolve(dir, "package.json"), original);
       // Prevent Changesets from modifying private manifests or the actual checkout.
@@ -182,7 +194,7 @@ export async function planChangesetsRelease(
           semver.lt(target!, minimum!))
       )
         throw new Error("Invalid or conflicting target: " + name);
-      const type = bumpTypes.find(
+      const type = stableReleaseVersionBumps.find(
         (bump) => semver.inc(baseline!, bump) === target,
       );
       if (!type)
@@ -230,12 +242,7 @@ export async function planChangesetsRelease(
       ]),
     );
     for (const { packageJson } of packages) {
-      for (const field of [
-        "dependencies",
-        "devDependencies",
-        "peerDependencies",
-        "optionalDependencies",
-      ] as const) {
+      for (const field of workspaceDependencyFields) {
         if (!packageJson[field]) continue;
         const ranges = { ...packageJson[field] };
         for (const [name, range] of Object.entries(ranges)) {
@@ -329,8 +336,9 @@ export async function planChangesetsRelease(
         relative(root, resolve(root, pkg.directory)),
       );
       const content = readFileSync(resolve(dir, "package.json"), "utf8");
-      const original = readFileSync(pkg.file, "utf8");
-      if (content !== original) updates.push({ file: pkg.file, content });
+      const original = originalsByFile.get(pkg.file)!;
+      if (content !== original)
+        updates.push({ file: pkg.file, content, original });
     }
     // Report ahead-of-published packages not selected for release. The CLI
     // requires explicit reconciliation before writing; preview stays read-only.

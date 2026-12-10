@@ -90,6 +90,8 @@ jobs:
           path: .release-tools
           persist-credentials: false
           fetch-depth: 1
+          sparse-checkout: actions
+          sparse-checkout-cone-mode: false
       - name: Install version-matched Workspace Tools package
         uses: ./.release-tools/actions/setup-workspace-tools
         with:
@@ -105,64 +107,25 @@ jobs:
           chmod 600 "$config"
           printf '\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
       - name: Prepare versions and release manifest
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
-          SELECTOR: ${{ inputs.package }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          INITIAL: ${{ inputs.initial-version }}
-          EXACT: ${{ inputs.exact-version }}
-          CHANGESETS_STATE: ${{ inputs.changesets-state }}
-          CHANGELOG: ${{ inputs.changelog }}
-          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
-          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
-          TARGET_BRANCH: ${{ inputs.target-branch }}
-          DRY_RUN: ${{ inputs.dry-run }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/release-preparation"
-          args=()
-          if [[ -n "$CHANGESETS_STATE" ]]; then
-            printf '%s\n' "$CHANGESETS_STATE" > "$RUNNER_TEMP/release-preparation/state.json"
-            args+=(--changesets-state "$RUNNER_TEMP/release-preparation/state.json")
-          fi
-          case "$CHANGELOG_OUTPUT" in
-            file|stdout|json) ;;
-            *) echo "::error::Invalid changelog-output; expected file, stdout or json"; exit 1 ;;
-          esac
-          if [[ "$CHANGELOG" == true || "$CHANGELOG_FROM_GIT" == true || "$CHANGELOG_OUTPUT" != file ]]; then
-            if [[ ( "$MODE" != auto && "$MODE" != bump ) || ( "$BUMP" != patch && "$BUMP" != minor && "$BUMP" != major ) ]]; then
-              echo "::error::Changelog options require stable Changesets release preparation"
-              exit 1
-            fi
-            [[ "$CHANGELOG" != true ]] || args+=(--changelog)
-            [[ "$CHANGELOG_FROM_GIT" != true ]] || args+=(--changelog-from-git)
-            args+=(--changelog-output "$CHANGELOG_OUTPUT")
-          fi
-          if [[ ( "$MODE" == auto || "$MODE" == bump ) && ( "$BUMP" == patch || "$BUMP" == minor || "$BUMP" == major ) ]]; then
-            args+=(--report "$RUNNER_TEMP/release-preparation/report.json")
-          fi
-          output="$RUNNER_TEMP/release-preparation/cli-output"
-          workspace-prepare-release "${args[@]}" \
-            --package "$SELECTOR" \
-            --version-mode "$MODE" \
-            --version-bump "$BUMP" \
-            --initial-version "$INITIAL" \
-            --exact-version "$EXACT" \
-            --write \
-            --manifest "$RUNNER_TEMP/release-preparation/manifest.json" > "$output"
-          case "$CHANGELOG_OUTPUT" in
-            stdout) mv "$output" "$RUNNER_TEMP/release-preparation/release-notes.md" ;;
-            json) mv "$output" "$RUNNER_TEMP/release-preparation/release-notes.json" ;;
-            file) cat "$output" ;;
-          esac
-          git diff --check
-          # Summarize the actual prepared tree, excluding the nested tooling checkout.
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/preparation-summary-cli")"
+        uses: ./.release-tools/actions/release-prepare-pr-prepare-versions-and-release-manifest
+        with:
+          selector: ${{ inputs.package }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          initial: ${{ inputs.initial-version }}
+          exact: ${{ inputs.exact-version }}
+          changesets-state: ${{ inputs.changesets-state }}
+          changelog: ${{ inputs.changelog }}
+          changelog-from-git: ${{ inputs.changelog-from-git }}
+          changelog-output: ${{ inputs.changelog-output }}
+          target-branch: ${{ inputs.target-branch }}
+          dry-run: ${{ inputs.dry-run }}
+
       - name: Upload proposed release manifest
         uses: actions/upload-artifact@v7
         with:
@@ -194,52 +157,17 @@ jobs:
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
-          BASE: ${{ inputs.target-branch }}
-          CREATE_PR_WITHOUT_VERSION_CHANGES: ${{ inputs.create-pr-without-version-changes }}
-          MODE: ${{ inputs.version-mode }}
-          BUMP: ${{ inputs.version-bump }}
-          CHANGELOG: ${{ inputs.changelog }}
-          CHANGELOG_FROM_GIT: ${{ inputs.changelog-from-git }}
-          CHANGELOG_OUTPUT: ${{ inputs.changelog-output }}
-          CHANGESETS_STATE: ${{ inputs.changesets-state }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          branch="release/prepare-$GITHUB_RUN_ID"
-          pr_cli="$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/preparation-pr-operations-cli")"
-          node "$pr_cli" branch "$branch"
-          # Subsequent commits on this branch are normal development changes.
-          git add -u
-          # Stage new changelogs explicitly; never stage the tooling checkout or temp files.
-          while IFS= read -r -d '' file; do
-            case "$file" in
-              .release-tools/*) ;;
-              CHANGELOG.md|*/CHANGELOG.md) git add -- "$file" ;;
-            esac
-          done < <(git ls-files --others --exclude-standard -z)
-          # Review eligibility is independent of the presence of a version diff.
-          # Stable Changesets plans already carry verified publication state.
-          # For package-json, verify the declared versions against the registry.
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/package-review-selection-cli")"
-          review_count="$(node -p 'JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP + "/release-preparation/review-selection.json", "utf8")).length')"
-          if git diff --cached --quiet && [[ "$CREATE_PR_WITHOUT_VERSION_CHANGES" != true ]] && { [[ "$review_count" == 0 ]] || [[ "$MODE" != package-json && ! -f "$RUNNER_TEMP/release-preparation/report.json" ]]; }; then
-            echo "::notice title=No release changes::No eligible release review or staged file changes."
-            printf '\n### Result\n\nNo eligible release review or staged file changes. No pull request created.\n' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          if git diff --cached --quiet; then
-            # GitHub needs a real file difference for an editable review PR.
-            # Keep selection in the PR body; this marker is informational only.
-            mkdir -p .github
-            printf '# Release review\n\nPreparation run: %s (attempt %s)\nPrepared at: %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(date -u +'%Y-%m-%dT%H:%M:%SZ')" > .github/release-review.md
-            git add -- .github/release-review.md
-          fi
-          node "$pr_cli" push "$branch" "release: prepare selected workspace versions"
-          node "$(node "$WORKSPACE_TOOLS_RESOLVE" "prepare-release/package-review-body-cli")"
-          node "$pr_cli" open "$branch" "release: prepare packages"
-          pr="$(gh pr list --head "$branch" --base "$BASE" --state open --json number --jq '.[0].number')"
-          echo "number=$pr" >> "$GITHUB_OUTPUT"
-          printf '\n### Result\n\nReview PR: [%s#%s](%s/%s/pull/%s)\n' "$GITHUB_REPOSITORY" "$pr" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$pr" >> "$GITHUB_STEP_SUMMARY"
+        uses: ./.release-tools/actions/release-prepare-pr-open-preparation-pull-request
+        with:
+          base: ${{ inputs.target-branch }}
+          create-pr-without-version-changes: ${{ inputs.create-pr-without-version-changes }}
+          mode: ${{ inputs.version-mode }}
+          bump: ${{ inputs.version-bump }}
+          changelog: ${{ inputs.changelog }}
+          changelog-from-git: ${{ inputs.changelog-from-git }}
+          changelog-output: ${{ inputs.changelog-output }}
+          changesets-state: ${{ inputs.changesets-state }}
+
       - name: Summarize dry-run result
         if: ${{ inputs.dry-run }}
         run: printf '\n### Result\n\nDry run — no branch, pull request, release, or publication created.\n' >> "$GITHUB_STEP_SUMMARY"

@@ -84,6 +84,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   approval:
@@ -117,80 +118,52 @@ jobs:
       - name: Checkout typed browser publisher
         uses: actions/checkout@v7
         with:
-          repository: moyarich/reusable-workflows
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: .github/browser-publisher
           persist-credentials: false
+          sparse-checkout: |
+            actions
+            .github/reusable-configurations/browser-registries.yml
+          sparse-checkout-cone-mode: false
+
+      - name: Install version-matched Workspace Tools package
+        uses: ./.github/browser-publisher/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - name: Resolve browser registry configuration
         id: registries
-        env:
-          REGISTRIES_FILE: ${{ inputs.registries-file }}
-          SELECTION: ${{ inputs.registry || 'all' }}
-        shell: bash
-        run: node .github/browser-publisher/actions/release/extension-registry-policy.mjs browser .github/browser-publisher/.github/reusable-configurations/browser-registries.yml
-      - name: Build typed publisher CLI
-        run: |
-          npm --prefix .github/browser-publisher ci --include=optional
-          npm --prefix .github/browser-publisher run build:cli
+        uses: ./.github/browser-publisher/actions/resolve-publication-registries
+        with:
+          artifact-type: browser
+          defaults-file: .github/browser-publisher/.github/reusable-configurations/browser-registries.yml
+          registries-file: ${{ inputs.registries-file }}
+          selection: ${{ inputs.registry || 'all' }}
+
       - name: Validate extension workspace
         env:
           PACKAGE_DIR: ${{ inputs.package-directory || '.' }}
         run: test -f "$PACKAGE_DIR/package.json"
-      - name: Checkout shared artifact contract
-        uses: actions/checkout@v7
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: .github/artifact-runtime
-          sparse-checkout: |
-            actions/release
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
       - name: Resolve canonical browser release
         id: identity
-        env:
-          PACKAGE_DIR: ${{ inputs.package-directory || '.' }}
-          REQUESTED_TAG: ${{ inputs.release-tag }}
-        run: |
-          set -euo pipefail
-          target="$(node .github/artifact-runtime/actions/release/release-target.mjs "$PACKAGE_DIR" browser v "$REQUESTED_TAG")"
-          version="$(jq -er .version <<< "$target")"
-          name="$(jq -er .name <<< "$target")"
-          tag="$(jq -er .tag <<< "$target")"
-          PACKAGE_DIR="$(jq -er .directory <<< "$target")"
-          commit="$(git rev-parse --verify "refs/tags/$tag^{commit}")"
-          manifest="${PACKAGE_DIR%/}/package.json"
-          git show "$commit:${manifest#./}" | jq -e --arg name "$name" --arg version "$version" '.name==$name and .version==$version' >/dev/null
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+        uses: ./.github/browser-publisher/actions/browser-extension-publish-resolve-canonical-browser-release
+        with:
+          package-dir: ${{ inputs.package-directory || '.' }}
+          requested-tag: ${{ inputs.release-tag }}
+
       - name: Download canonical browser archive
         id: archive
         env:
           GH_TOKEN: ${{ github.token }}
-          TYPE: browser
-          NAME: ${{ steps.identity.outputs.name }}
-          VERSION: ${{ steps.identity.outputs.version }}
-          TAG: ${{ steps.identity.outputs.tag }}
-          VARIANT: ${{ inputs.artifact-variant }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          contract="$GITHUB_WORKSPACE/.github/artifact-runtime/actions/release/release-artifact.mjs"
-          filename="$(node "$contract" name "$TYPE" "$NAME" "$VERSION" "$VARIANT")"
-          release="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | node .github/artifact-runtime/actions/release/find-canonical-release.mjs "$TAG")"
-          asset="$(jq -ce --arg name "$filename" '[.assets[]|select(.name==$name and .state=="uploaded")]|select(length==1)|.[0]' <<< "$release")" || { echo "::error::Canonical archive missing. Run Release / Package Assets first."; exit 1; }
-          digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' <<< "$asset")"
-          mkdir -p "$RUNNER_TEMP/canonical-extension"
-          file="$RUNNER_TEMP/canonical-extension/$filename"
-          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$(jq -er .id <<< "$asset")" > "$file"
-          node "$contract" verify "$TYPE" "$NAME" "$VERSION" "$VARIANT" "$file" "$digest"
-          echo "glob=$file" >> "$GITHUB_OUTPUT"
-          echo "name=$filename" >> "$GITHUB_OUTPUT"
-          echo "release-id=$(jq -r .id <<< "$release")" >> "$GITHUB_OUTPUT"
-          echo "release-draft=$(jq -r .draft <<< "$release")" >> "$GITHUB_OUTPUT"
-          cp "$file" extension.zip
+        uses: ./.github/browser-publisher/actions/download-canonical-extension-artifact
+        with:
+          type: browser
+          name: ${{ steps.identity.outputs.name }}
+          version: ${{ steps.identity.outputs.version }}
+          tag: ${{ steps.identity.outputs.tag }}
+          variant: ${{ inputs.artifact-variant }}
+
       - uses: actions/upload-artifact@v7
         with:
           name: browser-extension-zip
@@ -206,7 +179,13 @@ jobs:
         env:
           FIREFOX_ID: ${{ inputs.firefox-addon-id }}
           REGISTRY: ${{ steps.registries.outputs.selected }}
-        run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs validate --build-directory "$RUNNER_TEMP/canonical-firefox" --registry "$REGISTRY" --firefox-addon-id "$FIREFOX_ID"
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: validate
+          build-directory: ${{ runner.temp }}/canonical-firefox
+          registry: ${{ steps.registries.outputs.selected }}
+          firefox-addon-id: ${{ inputs.firefox-addon-id }}
+
       - name: Publish Chrome Web Store
         if: ${{ !inputs.dry-run && (steps.registries.outputs.chrome == 'true') }}
         env:
@@ -215,14 +194,24 @@ jobs:
           CHROME_CLIENT_ID: ${{ secrets.chrome-client-id }}
           CHROME_CLIENT_SECRET: ${{ secrets.chrome-client-secret }}
           CHROME_REFRESH_TOKEN: ${{ secrets.chrome-refresh-token }}
-        run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs publish-chrome --archive extension.zip --publisher-id "$PUBLISHER_ID" --extension-id "$EXTENSION_ID"
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: publish-chrome
+          publisher-id: ${{ inputs.chrome-publisher-id }}
+          extension-id: ${{ inputs.chrome-extension-id }}
+
       - name: Submit Firefox Add-ons listing
         if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
         env:
           BUILD_DIR: ${{ runner.temp }}/canonical-firefox
           FIREFOX_API_KEY: ${{ secrets.firefox-api-key }}
           FIREFOX_API_SECRET: ${{ secrets.firefox-api-secret }}
-        run: node .github/browser-publisher/actions/browser-extension-publish/index.mjs publish-firefox --build-directory "$BUILD_DIR" --output-directory firefox-signed
+        uses: ./.github/browser-publisher/actions/browser-extension-publish
+        with:
+          operation: publish-firefox
+          build-directory: ${{ runner.temp }}/canonical-firefox
+          output-directory: firefox-signed
+
       - name: Upload Firefox signed artifacts
         if: ${{ !inputs.dry-run && (steps.registries.outputs.firefox == 'true') }}
         uses: actions/upload-artifact@v7
@@ -246,10 +235,15 @@ jobs:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
-          sparse-checkout: actions/release
+          sparse-checkout: actions
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
+      - name: Install version-matched Workspace Tools package
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
+
       - name: Record required browser store destinations
         env:
           GH_TOKEN: ${{ github.token }}
@@ -264,9 +258,10 @@ jobs:
           CHROME_PUBLISHER: ${{ inputs.chrome-publisher-id }}
           CHROME_EXTENSION: ${{ inputs.chrome-extension-id }}
           FIREFOX_ADDON: ${{ inputs.firefox-addon-id }}
-        run: |
-          export TARGETS="$(jq -c --arg publisher "$CHROME_PUBLISHER" --arg extension "$CHROME_EXTENSION" --arg addon "$FIREFOX_ADDON" 'map(if . == "chrome" then {alias:.,url:"https://chromewebstore.googleapis.com",query:{type:.,publisherId:$publisher,extensionId:$extension}} else {alias:.,url:"https://addons.mozilla.org",query:{type:.,addonId:$addon}} end)' <<< "$REQUIRED_TARGETS")"
-          node actions/release/finalize-staged-releases.mjs mark
+        uses: ./actions/release
+        with:
+          operation: mark
+
   finalize:
     needs: [package, record-publication]
     if: ${{ needs.record-publication.result == 'success' }}

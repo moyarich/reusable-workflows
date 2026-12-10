@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runSelection } from "../../src/check-dist/select.js";
+import { runCheckDistAction } from "../../src/check-dist/select.js";
 const directories: string[] = [];
 afterEach(() => {
   for (const directory of directories.splice(0))
@@ -27,7 +27,7 @@ describe("check-dist configuration validation", () => {
     const env = fixture(
       "packages:\n  all:\n    distPath: custom-dist\n    commitDist: true\n",
     );
-    runSelection(env);
+    runCheckDistAction(env);
     expect(readFileSync(env.GITHUB_OUTPUT, "utf8")).toContain(
       '"distTemplate":"custom-dist"',
     );

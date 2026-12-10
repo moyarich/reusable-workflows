@@ -75,6 +75,8 @@ jobs:
       packages: read
       pull-requests: read
     uses: ./.github/workflows/reusable_release-bulk-restore.yml
+    secrets:
+      github-package-owner-token: ${{ secrets.GH_PACKAGE_OWNER_TOKEN }}
     with:
       package: ${{ inputs.package }}
       target-branch: ${{ inputs.target-branch }}

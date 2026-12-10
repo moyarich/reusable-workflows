@@ -1,0 +1,44 @@
+name: Capture recovery before-state
+description: Independently query recovery state using the GitHub API.
+inputs:
+  package:
+    description: package.
+    required: true
+  target-branch:
+    description: target branch.
+    required: true
+  tag-prefix:
+    description: tag prefix.
+    required: true
+  match-mode:
+    description: match mode.
+    required: true
+  exact-tag:
+    description: exact tag.
+    required: true
+  operation:
+    description: operation.
+    required: true
+outputs:
+  canonical-tag:
+    description: canonical tag.
+    value: ${{ steps.operation.outputs.canonical-tag }}
+  artifact-name:
+    description: artifact name.
+    value: ${{ steps.operation.outputs.artifact-name }}
+  after-artifact-name:
+    description: after artifact name.
+    value: ${{ steps.operation.outputs.after-artifact-name }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        SELECTOR: ${{ inputs.package }}
+        TARGET_BRANCH: ${{ inputs.target-branch }}
+        CUSTOM_TAG_PREFIX: ${{ inputs.tag-prefix }}
+        MATCH_MODE: ${{ inputs.match-mode }}
+        EXACT_TAG: ${{ inputs.exact-tag }}
+        OPERATION: ${{ inputs.operation }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

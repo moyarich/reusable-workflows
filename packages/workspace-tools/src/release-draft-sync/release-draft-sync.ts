@@ -1,6 +1,6 @@
 import { formatReleaseCommits } from "./commit-rules.js";
 import {
-  changelogSection,
+  draftChangelogSection,
   hasMeaningfulGeneratedBody,
 } from "./release-note-rules.js";
 import { reconcileReleaseBody } from "./release-body-rules.js";
@@ -42,7 +42,7 @@ function setOutput(name: string, value: string): void {
     );
   }
 }
-function runAction(): void {
+function runReleaseDraftSyncAction(): void {
   const existingBodyFile = input("existing-body-file", true);
   const generatedBodyFile = input("generated-body-file", true);
   const outputFile = input("output-file", true);
@@ -59,7 +59,7 @@ function runAction(): void {
     : "";
   const curatedNotes =
     version && existsSync(changelogPath)
-      ? changelogSection(readFileSync(changelogPath, "utf8"), version)
+      ? draftChangelogSection(readFileSync(changelogPath, "utf8"), version)
       : "";
   const commitNotes =
     !curatedNotes &&
@@ -83,4 +83,4 @@ function runAction(): void {
   setOutput("body-file", outputFile);
   setOutput("seed-sha", seedSha);
 }
-export { runAction };
+export { runReleaseDraftSyncAction };

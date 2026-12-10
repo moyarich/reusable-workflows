@@ -1,0 +1,52 @@
+name: Resolve publication registries
+description: Resolve configured publication destinations using artifact-specific registry policies.
+inputs:
+  artifact-type:
+    description: "Publication artifact type: npm, browser or vscode."
+    required: true
+  defaults-file:
+    description: "Path to the version-matched registry defaults."
+    required: true
+  registries-file:
+    description: "Optional repository registry configuration."
+    required: false
+    default: ""
+  selection:
+    description: "Registry aliases to select."
+    required: false
+    default: "all"
+  url-override:
+    description: "Optional npm registry URL override."
+    required: false
+    default: ""
+outputs:
+  required-targets-json:
+    description: required-targets-json from the selected registry policy.
+    value: ${{ steps.operation.outputs.required-targets-json }}
+  targets-json:
+    description: targets-json from the selected registry policy.
+    value: ${{ steps.operation.outputs.targets-json }}
+  chrome:
+    description: chrome from the selected registry policy.
+    value: ${{ steps.operation.outputs.chrome }}
+  firefox:
+    description: firefox from the selected registry policy.
+    value: ${{ steps.operation.outputs.firefox }}
+  required-json:
+    description: required-json from the selected registry policy.
+    value: ${{ steps.operation.outputs.required-json }}
+  selected:
+    description: selected from the selected registry policy.
+    value: ${{ steps.operation.outputs.selected }}
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        ARTIFACT_TYPE: ${{ inputs.artifact-type }}
+        DEFAULTS_FILE: ${{ inputs.defaults-file }}
+        REGISTRIES_FILE: ${{ inputs.registries-file }}
+        SELECTION: ${{ inputs.selection }}
+        URL_OVERRIDE: ${{ inputs.url-override }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

@@ -20,15 +20,23 @@ const bulk = readFileSync(
   ),
   "utf8",
 );
+const action = (name: string) =>
+  readFileSync(
+    new URL("../../actions/npm-publish-" + name + "/run.sh", import.meta.url),
+    "utf8",
+  );
+const plan = action("resolve-publish-plan");
+const aggregate = action("collect-results-and-fail-closed");
 const step =
   workflow
     .split("      - name: Publish one configured registry\n")[1]
-    ?.split("      - name: Record registry result\n")[0] ?? "";
+    ?.split("      - name: Record registry result\n")[0] +
+  action("publish-one-configured-registry");
 
 describe("npm registry publishing is safe to retry", () => {
   it("names artifacts by canonical package identity, not only by shared version", () => {
-    expect(workflow).toContain('ARTIFACT_KEY="$(printf');
-    expect(workflow).toContain('"$PACKAGE_NAME@$PACKAGE_VERSION" | sha256sum');
+    expect(plan).toContain('ARTIFACT_KEY="$(printf');
+    expect(plan).toContain('"$PACKAGE_NAME@$PACKAGE_VERSION" | sha256sum');
     expect(workflow).toContain(
       "artifact-key: ${{ steps.plan.outputs.artifact-key }}",
     );
@@ -52,14 +60,15 @@ describe("npm registry publishing is safe to retry", () => {
 
   it("fails closed before registry requests when a downloaded artifact belongs to another package", () => {
     expect(step).toContain(
-      "EXPECTED_PACKAGE_NAME: ${{ needs.publish-package.outputs.package-name }}",
+      "expected-package-name: ${{ needs.publish-package.outputs.package-name }}",
     );
     expect(step).toContain(
-      "EXPECTED_PACKAGE_VERSION: ${{ needs.publish-package.outputs.package-version }}",
+      "expected-package-version: ${{ needs.publish-package.outputs.package-version }}",
     );
     expect(step).toContain('pkg_name="$EXPECTED_PACKAGE_NAME"');
     expect(step).toContain('pkg_version="$EXPECTED_PACKAGE_VERSION"');
-    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+    expect(step).toContain("workspace-tools check-npm-publication");
+    expect(step.indexOf("workspace-tools check-npm-publication")).toBeLessThan(
       step.indexOf("args=(stage publish"),
     );
   });
@@ -70,15 +79,15 @@ describe("npm registry publishing is safe to retry", () => {
     expect(step).toContain("::warning title=Already published:");
     expect(step).toContain('echo "status=skipped" >> "$GITHUB_OUTPUT"');
     expect(step).toContain("skipping registry publication");
-    expect(step.indexOf("check-npm-publication.mjs")).toBeLessThan(
+    expect(step.indexOf("workspace-tools check-npm-publication")).toBeLessThan(
       step.indexOf('args=(publish "${files[0]}"'),
     );
   });
 
   it("treats skipped existing versions as completed without hiding genuine registry failures", () => {
-    expect(workflow).toContain("aggregateRegistryResults(");
-    expect(workflow).toContain("One or more registry jobs failed");
-    expect(workflow).toContain(
+    expect(aggregate).toContain("workspace-tools registry-results");
+    expect(aggregate).toContain("One or more registry jobs failed");
+    expect(aggregate).toContain(
       "Required registry publication did not complete",
     );
   });
@@ -119,8 +128,8 @@ describe("npm registry publishing is safe to retry", () => {
   });
 
   it("does not finalize GitHub Releases while npmjs.org publication is only staged", () => {
-    expect(workflow).toContain("aggregateRegistryResults(");
-    expect(workflow).toContain('echo "fully-published=$(jq');
+    expect(aggregate).toContain("workspace-tools registry-results");
+    expect(aggregate).toContain('echo "fully-published=$(jq');
     expect(workflow).toContain("needs.mark-staged-release.result == 'success'");
   });
 
@@ -134,10 +143,10 @@ describe("npm registry publishing is safe to retry", () => {
 
 describe("npm registry result identity", () => {
   it("requires one valid publication result per selected registry", () => {
-    expect(workflow).toContain("release-publication/registry-results");
+    expect(aggregate).toContain("workspace-tools registry-results");
     expect(workflow).toContain("ref: ${{ job.workflow_sha }}");
-    expect(workflow).toContain(
-      "aggregateRegistryResults(JSON.parse(process.env.EXPECTED), results)",
+    expect(aggregate).toContain(
+      'workspace-tools registry-results "${files[@]}"',
     );
   });
 });

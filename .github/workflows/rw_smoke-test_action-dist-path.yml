@@ -18,69 +18,97 @@ on:
       - "packages/actions/**"
       - ".github/workflows/rw_smoke-test_action-dist-path.yml"
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
   local-path:
-    name: Local bundled resolver
+    name: Local package installation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-      - name: Execute committed workflow CLI without installing dependencies
-        run: |
-          node actions/cli/index.mjs --help
-          node actions/cli/index.mjs copy-workflow --help
-      - name: Execute committed setup-workspace-tools bundle
+      - name: Install Workspace Tools from current checkout
+        uses: ./actions/setup-workspace-tools
+        with:
+          workspace-tools-source: checkout:current
+      - name: Verify installed package
         id: smoke
         shell: bash
         run: |
           set -euo pipefail
-          node actions/cli/index.mjs setup-workspace-tools \
-            --workspace-tools-source registry:npm:latest \
-            --mode resolve
-          grep -qx 'mode=registry' "$GITHUB_OUTPUT"
-          grep -qx 'value=latest' "$GITHUB_OUTPUT"
+          workspace-tools --help
+          workspace-tools copy-workflow --help
+          test ! -e actions/cli/index.mjs
       - name: Write local verification summary
         if: always()
         env:
           RESULT: ${{ steps.smoke.outcome }}
         run: |
           {
-            echo "## Setup Workspace Tools — local bundle"
+            echo "## Setup Workspace Tools — local package"
             echo
-            echo '| Entry point | `actions/cli/index.mjs setup-workspace-tools` |'
+            echo '| Entry point | `workspace-tools` |'
             echo '| --- | --- |'
             echo "| Result | $RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   remote-path:
-    name: Remote composite action with generated entry
+    name: Registry package installation
+    outputs:
+      available: ${{ steps.registry.outputs.available }}
     runs-on: ubuntu-latest
     steps:
-      - name: Execute published-style action from this PR branch
-        uses: moyarich/reusable-workflows/actions/setup-workspace-tools@fix/isolate-workflow-concurrency-20261021
+      - uses: actions/checkout@v7
+      - name: Resolve exact package version and publication availability
+        id: registry
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./packages/workspace-tools/package.json").version')"
+          versions="$(npm view @moyarich/workspace-tools versions --json --registry=https://registry.npmjs.org)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if jq -e --arg version "$version" 'if type == "array" then index($version) != null else . == $version end' <<< "$versions" >/dev/null; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Workspace Tools $version is not published; registry validation is pending publication."
+            if [[ "$EVENT" == workflow_dispatch ]]; then
+              echo "::error::Requested registry validation requires published Workspace Tools $version."
+              exit 1
+            fi
+          fi
+      - name: Install registry package using current action
+        if: steps.registry.outputs.available == 'true'
+        uses: ./actions/setup-workspace-tools
         id: setup
         with:
-          workspace-tools-source: registry:npm:latest
+          workspace-tools-source: registry:npm:${{ steps.registry.outputs.version }}
       - name: Assert remote action outputs and executable
+        if: steps.registry.outputs.available == 'true'
         id: smoke
         shell: bash
         env:
           SOURCE: ${{ steps.setup.outputs.source }}
-          BIN_DIR: ${{ steps.setup.outputs.bin-dir }}
+          VERSION: ${{ steps.registry.outputs.version }}
         run: |
           set -euo pipefail
-          test "$SOURCE" = registry:npm:latest
-          test -f "$BIN_DIR/workspace-release.mjs"
-          test -f "$BIN_DIR/workspace-publish.mjs"
+          test "$SOURCE" = "registry:npm:$VERSION"
+          workspace-release --help
+          workspace-publish --help
+          workspace-tools --help
       - name: Write remote verification summary
         if: always()
         env:
+          AVAILABLE: ${{ steps.registry.outputs.available }}
+          VERSION: ${{ steps.registry.outputs.version }}
           SETUP: ${{ steps.setup.outcome }}
           ASSERTION: ${{ steps.smoke.outcome }}
         run: |
@@ -89,7 +117,9 @@ jobs:
             echo
             echo '| Action | `actions/setup-workspace-tools` |'
             echo '| --- | --- |'
-            echo '| Bundle | `index.mjs` |'
+            echo "| Version | $VERSION |"
+            echo '| Source | npm registry |'
+            if [[ "$AVAILABLE" == false ]]; then echo "| Publication | Pending |"; fi
             echo "| Composite action | $SETUP |"
             echo "| CLI validation | $ASSERTION |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -105,6 +135,7 @@ jobs:
         env:
           LOCAL: ${{ needs.local-path.result }}
           REMOTE: ${{ needs.remote-path.result }}
+          AVAILABLE: ${{ needs.remote-path.outputs.available }}
         shell: bash
         run: |
           {
@@ -112,7 +143,11 @@ jobs:
             echo
             echo "| Check | Result |"
             echo "| --- | --- |"
-            echo "| Local bundled resolver | $LOCAL |"
-            echo "| Remote composite action | $REMOTE |"
+            echo "| Local package installation | $LOCAL |"
+            if [[ "$AVAILABLE" == false && "$REMOTE" == success ]]; then
+              echo "| Remote composite action | Pending publication (not tested) |"
+            else
+              echo "| Remote composite action | $REMOTE |"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           test "$LOCAL" = success && test "$REMOTE" = success

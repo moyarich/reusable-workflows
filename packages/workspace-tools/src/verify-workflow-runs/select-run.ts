@@ -1,5 +1,5 @@
 /** Deterministic workflow run selection and validation. */
-export type WorkflowRun = {
+export type VerificationWorkflowRun = {
   id: number;
   path: string;
   head_sha: string;
@@ -18,7 +18,7 @@ export type Selection = {
   event: string;
 };
 export function selectRun(
-  runs: WorkflowRun[],
+  runs: VerificationWorkflowRun[],
   { path, sha, branch, event }: Selection,
 ) {
   return runs
@@ -38,7 +38,10 @@ export function selectRun(
     .at(-1);
 }
 
-export function validateRun(run: WorkflowRun | undefined, path: string) {
+export function validateRun(
+  run: VerificationWorkflowRun | undefined,
+  path: string,
+) {
   if (!run) throw new Error(`No matching run for ${path}`);
   if (run.status !== "completed" || run.conclusion !== "success")
     throw new Error(

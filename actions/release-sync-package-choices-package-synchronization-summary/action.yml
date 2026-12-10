@@ -1,0 +1,50 @@
+name: package synchronization summary
+description: package synchronization summary using Workspace Tools.
+inputs:
+  release-packages-json:
+    description: release packages json.
+    required: true
+  publish-packages-json:
+    description: publish packages json.
+    required: true
+  workflow-file:
+    description: workflow file.
+    required: true
+  workflow-files:
+    description: workflow files.
+    required: true
+  discover-release-status:
+    description: discover release status.
+    required: true
+  discover-publish-status:
+    description: discover publish status.
+    required: true
+  update-status:
+    description: update status.
+    required: true
+  commit-status:
+    description: commit status.
+    required: true
+  sync-result:
+    description: sync result.
+    required: true
+  commit-sha:
+    description: commit sha.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: operation
+      shell: bash
+      env:
+        RELEASE_PACKAGES_JSON: ${{ inputs.release-packages-json }}
+        PUBLISH_PACKAGES_JSON: ${{ inputs.publish-packages-json }}
+        WORKFLOW_FILE: ${{ inputs.workflow-file }}
+        WORKFLOW_FILES: ${{ inputs.workflow-files }}
+        DISCOVER_RELEASE_STATUS: ${{ inputs.discover-release-status }}
+        DISCOVER_PUBLISH_STATUS: ${{ inputs.discover-publish-status }}
+        UPDATE_STATUS: ${{ inputs.update-status }}
+        COMMIT_STATUS: ${{ inputs.commit-status }}
+        SYNC_RESULT: ${{ inputs.sync-result }}
+        COMMIT_SHA: ${{ inputs.commit-sha }}
+      run: bash "$GITHUB_ACTION_PATH/run.sh"

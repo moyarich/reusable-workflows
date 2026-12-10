@@ -33,11 +33,13 @@ describe("release read diagnostics", () => {
   });
 
   it("reports a failed canonical lookup without treating it as an absent release", () => {
-    const result = run("node() { return 134; }; read_canonical_release tag");
+    const result = run(
+      "workspace-tools() { return 134; }; read_canonical_release tag",
+    );
     expect(result.status).toBe(134);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain(
-      "::error::Canonical release lookup failed (node exit 134)",
+      "::error::Canonical release lookup failed (workspace-tools exit 134)",
     );
   });
 });

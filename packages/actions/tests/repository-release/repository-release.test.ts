@@ -9,6 +9,11 @@ const read = (name: string) =>
       "utf8",
     ),
   );
+const action = (name: string) =>
+  readFileSync(
+    new URL("../../actions/release-" + name + "/run.sh", import.meta.url),
+    "utf8",
+  );
 const shared = read("reusable_release.yml");
 const repository = read("rw_release-repository.yml");
 const preparation = read("rw_release-prepare-pr.yml");
@@ -79,27 +84,35 @@ describe("repository release workflow contract", () => {
     }
     for (const name of ["Inspect release state", "Ensure GitHub Release"]) {
       const guard = step(name);
-      expect(guard.env.EXPECTED_BRANCH).toBe("${{ inputs.expected-branch }}");
-      expect(guard.env.EXPECTED_DRAFT_BODY).toBe(
+      expect(guard.with["expected-branch"]).toBe(
+        "${{ inputs.expected-branch }}",
+      );
+      expect(guard.with["expected-draft-body"]).toBe(
         "${{ inputs.expected-draft-body }}",
       );
       if (name === "Inspect release state") {
-        expect(guard.run).toContain("publication-guards.mjs draft");
-        expect(guard.run).toContain("publication-guards.mjs branch");
+        expect(action("inspect-release-state")).toContain(
+          "workspace-tools publication-guards draft",
+        );
+        expect(action("inspect-release-state")).toContain(
+          "workspace-tools publication-guards branch",
+        );
       } else {
-        expect(guard.run).toContain("release-record.mjs");
+        expect(action("ensure-github-release")).toContain(
+          "workspace-tools release-record",
+        );
       }
     }
   });
 
   it("uses the version-matched shared input guard before resolving release content", () => {
-    expect(step("Validate release identity").run).toContain(
-      "publication-guards.mjs inputs",
+    expect(action("validate-release-identity")).toContain(
+      "workspace-tools publication-guards inputs",
     );
     expect(
       steps.indexOf(step("Checkout version-matched reusable workflow actions")),
     ).toBeLessThan(steps.indexOf(step("Validate release identity")));
-    expect(step("Validate release identity").env.UPDATE_MAJOR_TAG).toBe(
+    expect(step("Validate release identity").with["update-major-tag"]).toBe(
       "${{ inputs.update-major-tag }}",
     );
   });
