@@ -9,9 +9,7 @@ import {
   verifyRestoreArtifactEquivalenceAny,
   type RestoreEquivalenceAttempt,
 } from "../release-identity/restore-equivalence.js";
-import {
-  evaluateRecoveryRegistryEligibility,
-} from "../release-publication/recovery-registry-state.js";
+import { evaluateRecoveryRegistryEligibility } from "../release-publication/recovery-registry-state.js";
 import { listGitHubTags } from "./github-tags.js";
 import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";

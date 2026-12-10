@@ -24,7 +24,11 @@ test("derives identical canonical identities from current and historical package
   const resolvePackage = vi.fn(() => pkg);
   const current = resolveRecoveryPackageIdentity(input, resolvePackage);
   const commit = "a".repeat(40);
-  const historical = resolveRecoveryPackageIdentity(input, resolvePackage, commit);
+  const historical = resolveRecoveryPackageIdentity(
+    input,
+    resolvePackage,
+    commit,
+  );
   expect(current).toEqual(historical);
   expect(current.identity.tag).toBe("@owner/pkg@1.2.3");
   expect(resolvePackage).toHaveBeenCalledWith(".", "@owner/pkg", commit);
@@ -32,10 +36,24 @@ test("derives identical canonical identities from current and historical package
 
 test("honors explicit matching without accepting unrelated release tags", () => {
   const resolvePackage = () => pkg;
-  expect(resolveRecoveryPackageIdentity({
-    ...input, matchMode: "exact", exactTag: "packages/pkg@1.2.3",
-  }, resolvePackage).identity.tag).toBe("packages/pkg@1.2.3");
-  expect(() => resolveRecoveryPackageIdentity({
-    ...input, matchMode: "exact", exactTag: "other@1.2.3",
-  }, resolvePackage)).toThrow("Exact tag must match");
+  expect(
+    resolveRecoveryPackageIdentity(
+      {
+        ...input,
+        matchMode: "exact",
+        exactTag: "packages/pkg@1.2.3",
+      },
+      resolvePackage,
+    ).identity.tag,
+  ).toBe("packages/pkg@1.2.3");
+  expect(() =>
+    resolveRecoveryPackageIdentity(
+      {
+        ...input,
+        matchMode: "exact",
+        exactTag: "other@1.2.3",
+      },
+      resolvePackage,
+    ),
+  ).toThrow("Exact tag must match");
 });
