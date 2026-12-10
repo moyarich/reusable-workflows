@@ -23,7 +23,8 @@ export function parseGitHubReleasePages(response: string): ReleaseCandidate[] {
   for (const page of pages) {
     for (const entry of page) {
       const record = validateGitHubReleaseRecord(entry);
-      if (ids.has(record.id)) throw Error("Invalid or duplicate GitHub release record");
+      if (ids.has(record.id))
+        throw Error("Invalid or duplicate GitHub release record");
       ids.add(record.id);
       releases.push(record);
     }
