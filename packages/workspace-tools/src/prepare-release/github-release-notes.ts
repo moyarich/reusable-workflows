@@ -60,13 +60,11 @@ export function githubReleaseNotes(
   if (!baseline)
     throw new Error("Git baseline required for pull request notes");
   const range = baseline.range;
-  const commits = createGitCommand(root, true, "inherit")([
-    "log",
-    "--format=%H",
-    range,
-    "--",
-    pkg.directory,
-  ])
+  const commits = createGitCommand(
+    root,
+    true,
+    "inherit",
+  )(["log", "--format=%H", range, "--", pkg.directory])
     .trim()
     .split("\n")
     .filter(Boolean);
