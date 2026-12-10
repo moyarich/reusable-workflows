@@ -27,14 +27,14 @@ export interface StagedGitHubRelease {
   assets: ReleaseAsset[];
 }
 
-type Query = (
+export type StagedReleaseQuery = (
   info: Publication,
   target: PublicationTarget,
   archive: null,
 ) => Promise<RegistryResult>;
 type Report = (target: PublicationTarget, status: string) => void;
 type Progress = (message: string) => void;
-interface ReleaseAPI {
+export interface StagedReleaseApi {
   commit: (tag: string) => string | Promise<string>;
   tagExists: (tag: string) => boolean | Promise<boolean>;
   archive: (
@@ -51,19 +51,19 @@ interface ReleaseAPI {
   publish: (id: number, tag: string) => unknown;
 }
 type FinalizeAPI = Pick<
-  ReleaseAPI,
+  StagedReleaseApi,
   "commit" | "tagExists" | "archive" | "release" | "publish" | "listReleases"
 >;
 type BackfillAPI = Pick<
-  ReleaseAPI,
+  StagedReleaseApi,
   "commit" | "tagExists" | "archive" | "listReleases" | "updateBody"
 >;
 
 async function verifyReleasePublication(
   release: StagedGitHubRelease,
   info: Publication,
-  api: Pick<ReleaseAPI, "commit" | "tagExists" | "archive">,
-  query: Query,
+  api: Pick<StagedReleaseApi, "commit" | "tagExists" | "archive">,
+  query: StagedReleaseQuery,
   report: Report,
   progress: Progress,
 ) {
@@ -109,7 +109,7 @@ async function verifyReleasePublication(
       );
       try {
         progress(
-          "Query " +
+          "StagedReleaseQuery " +
             target.alias +
             ": " +
             new URL(target.url).origin +
@@ -207,7 +207,7 @@ async function verifyReleasePublication(
 export async function finalizeRelease(
   release: StagedGitHubRelease,
   api: FinalizeAPI,
-  query: Query,
+  query: StagedReleaseQuery,
   dryRun: boolean,
   report: Report = () => {},
   progress: Progress = () => {},
@@ -265,7 +265,7 @@ export async function recordPendingPublication(
   release: StagedGitHubRelease,
   info: Publication,
   api: Pick<
-    ReleaseAPI,
+    StagedReleaseApi,
     "commit" | "tagExists" | "archive" | "release" | "updateBody"
   >,
 ) {
@@ -347,7 +347,7 @@ export async function backfillRelease({
   packagePattern: RegExp;
   targets: PublicationTarget[];
   api: BackfillAPI;
-  query: Query;
+  query: StagedReleaseQuery;
   dryRun: boolean;
   report?: Report;
   progress?: Progress;
