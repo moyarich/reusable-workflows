@@ -10,7 +10,10 @@ export function createRecoveryRegistryStateCommand(): Command {
     .argument("<name>")
     .argument("<version>")
     .action((name: string, version: string) => {
-      const state = createRecoveryRegistryInspector(process.cwd())({ name, version });
+      const state = createRecoveryRegistryInspector(process.cwd())({
+        name,
+        version,
+      });
       console.log(
         JSON.stringify({
           ...state,
