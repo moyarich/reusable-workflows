@@ -34,9 +34,9 @@ function visitCalls(
   visit(source);
 }
 
-test("recovery features delegate Git and GitHub execution to shared infrastructure", () => {
+test("release features delegate Git and GitHub execution to shared infrastructure", () => {
   const violations: string[] = [];
-  const features = ["release-finalize", "release-identity"];
+  const features = ["release-finalize", "release-identity", "release-publication"];
   for (const feature of features) {
     for (const source of sources(join(root, feature))) {
       visitCalls(source, (node) => {
@@ -88,6 +88,58 @@ test("shared infrastructure does not depend on release orchestration or CLI barr
           !/^\.\.\/(git|github-api|github-actions|markdown)\//.test(name)
         )
           violations.push(relative(root, source.fileName) + ": " + name);
+      }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+
+/** Collect static and literal dynamic dependencies, including type imports. */
+function moduleDependencies(source: ts.SourceFile): string[] {
+  const modules = new Set<string>();
+  function visit(node: ts.Node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      const specifier = node.moduleSpecifier;
+      if (specifier && ts.isStringLiteralLike(specifier)) modules.add(specifier.text);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)) {
+      modules.add(node.argument.literal.text);
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      const specifier = node.arguments[0];
+      if (specifier && ts.isStringLiteralLike(specifier)) modules.add(specifier.text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return [...modules];
+}
+
+test("release domain modules do not depend on executable or CLI adapters", () => {
+  const violations: string[] = [];
+  for (const feature of ["release-finalize", "release-publication", "release-identity"]) {
+    for (const source of sources(join(root, feature))) {
+      if (/(?:\/index|-(?:cli|bin|command))\.ts$/.test(source.fileName)) continue;
+      for (const name of moduleDependencies(source)) {
+        if (name === "commander" || /(?:^|\/)bin(?:\/|$)/.test(name) ||
+            /-(?:cli|bin|command)\.[jt]s$/.test(name)) {
+          violations.push(relative(root, source.fileName) + ": " + name);
+        }
+      }
+    }
+  }
+  expect(violations).toEqual([]);
+});
+
+test("shared infrastructure cannot import executable adapters even through dynamic imports", () => {
+  const violations: string[] = [];
+  for (const feature of ["git", "github-api", "github-actions", "markdown"]) {
+    for (const source of sources(join(root, feature))) {
+      for (const name of moduleDependencies(source)) {
+        if (name === "commander" || /(?:^|\/)bin(?:\/|$)/.test(name) ||
+            /-(?:cli|bin|command)\.[jt]s$/.test(name) ||
+            (name.startsWith("../") && !/^\.\.\/(git|github-api|github-actions|markdown)\//.test(name))) {
+          violations.push(relative(root, source.fileName) + ": " + name);
+        }
       }
     }
   }
