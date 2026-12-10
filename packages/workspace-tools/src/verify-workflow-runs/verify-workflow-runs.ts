@@ -1,3 +1,5 @@
+import { githubApiRequestHeaders } from "../github-api/request-headers.js";
+import { githubRepositoryPath } from "../github-api/transport.js";
 /** GitHub API and runner output adapter for workflow verification. */
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -53,19 +55,14 @@ export async function verify({
     );
   }
 
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  const output: VerifiedRun[] = [];
+  const headers = githubApiRequestHeaders(token);  const output: VerifiedRun[] = [];
 
   for (const path of workflows) {
     const runs: VerificationWorkflowRun[] = [];
 
     for (let page = 1; ; page++) {
       const url = new URL(
-        `${apiRoot}/repos/${repository}/actions/workflows/${basename(path)}/runs`,
+        `${apiRoot}/${githubRepositoryPath(repository)}/actions/workflows/${basename(path)}/runs`,
       );
       url.search = new URLSearchParams({
         event,

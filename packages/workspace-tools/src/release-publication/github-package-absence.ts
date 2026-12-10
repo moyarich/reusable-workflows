@@ -3,7 +3,7 @@ import {
   githubApiPaginationArgs,
 } from "../github-api/pagination.ts";
 import { githubApiHttpStatus } from "../github-api/http-error.ts";
-import { execFileSync } from "node:child_process";
+import { executeGitHubApi } from "../github-api/transport.ts";
 
 /** Injectable npm command runner for registry discovery. */
 export type RegistryCommand = (
@@ -25,7 +25,7 @@ export function verifyGitHubPackageAbsence(
   root: string,
   packageName: string,
   ownerToken: string | undefined,
-  run: RegistryCommand = execFileSync,
+  run?: RegistryCommand,
 ): boolean {
   if (!ownerToken) return false;
   const match = /^@([a-z\d-]+)\/([a-z\d._-]+)$/i.exec(packageName);
@@ -37,8 +37,10 @@ export function verifyGitHubPackageAbsence(
     encoding: "utf8" as const,
     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
   };
+  const request = (args: string[]) =>
+    run ? run("gh", args, options) : executeGitHubApi(args, options);
   try {
-    const account = JSON.parse(run("gh", ["api", "user"], options));
+    const account = JSON.parse(request(["api", "user"]));
     if (account?.login?.toLowerCase() !== owner.toLowerCase()) {
       console.error(
         "GitHub package inventory credential does not belong to the package owner.",
@@ -46,11 +48,7 @@ export function verifyGitHubPackageAbsence(
       return false;
     }
     const pages = parseGitHubApiPages(
-      run(
-        "gh",
-        githubApiPaginationArgs("user/packages?package_type=npm&per_page=100"),
-        options,
-      ),
+      request(githubApiPaginationArgs("user/packages?package_type=npm&per_page=100")),
     );
     return pages.every((page) =>
       page.every((entry) => {

@@ -1,9 +1,9 @@
 /** GitHub release identity validation action adapter. */
 import process from "node:process";
-import { execFileSync } from "node:child_process";
+import { listGitHubReleases } from "../release-finalize/github-releases.js";
+import { findCanonicalRelease } from "../release-finalize/find-canonical-release.js";
 import { appendFileSync } from "node:fs";
 import { validateReleaseMarker } from "../release-identity/release-marker.js";
-import { findReleaseByTag } from "./release-lookup.js";
 
 const input = (name: string): string => {
   const key = "INPUT_" + name.toUpperCase();
@@ -17,17 +17,7 @@ export function runValidateReleaseIdentityAction(): void {
   const repository = process.env.GITHUB_REPOSITORY;
   if (!repository || !/^[\w.-]+\/[\w.-]+$/.test(repository))
     throw new Error("Invalid GitHub repository");
-  const raw = execFileSync(
-    "gh",
-    [
-      "api",
-      "--paginate",
-      "--slurp",
-      "repos/" + repository + "/releases?per_page=100",
-    ],
-    { encoding: "utf8" },
-  );
-  const release = findReleaseByTag(raw, tag);
+  const release = findCanonicalRelease(listGitHubReleases(repository), tag);
   if (!release) {
     if (input("required") === "true")
       throw new Error("No GitHub Release for tag: " + tag);

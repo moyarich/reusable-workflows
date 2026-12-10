@@ -40,7 +40,7 @@ export class PublicationLookupError extends Error {
 export function discoverPublishedVersions(
   root: string,
   packages: WorkspacePackage[],
-  run: RegistryCommand = execFileSync,
+  run?: RegistryCommand,
 ): PublishedVersions {
   const published: PublishedVersions = Object.create(null);
   for (const pkg of packages) {
@@ -58,7 +58,7 @@ export function discoverPublishedVersions(
       args.push("--registry", pkg.manifest.publishConfig.registry);
     let raw;
     try {
-      raw = run("npm", args, {
+      raw = (run ?? execFileSync)("npm", args, {
         cwd: root,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],

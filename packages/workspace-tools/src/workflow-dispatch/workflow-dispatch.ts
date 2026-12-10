@@ -1,3 +1,5 @@
+import { githubApiRequestHeaders } from "../github-api/request-headers.js";
+import { githubRepositoryPath } from "../github-api/transport.js";
 import type { DispatchWorkflowRun } from "./dispatch-rules.js";
 import {
   assertRun,
@@ -45,13 +47,7 @@ export async function dispatchAndWait({
   if (!branch) throw new Error("Missing branch");
   if (!(timeoutSeconds > 0 && pollSeconds > 0))
     throw new Error("Polling values must be positive");
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "Content-Type": "application/json",
-  };
-  const base = `${root}/repos/${repository}`;
+  const headers = githubApiRequestHeaders(token, true);  const base = `${root}/${githubRepositoryPath(repository)}`;
   const dispatched = await request(
     `${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
     {
