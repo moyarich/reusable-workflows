@@ -1,3 +1,5 @@
+import { formatActionAnnotation } from "../github-actions/annotations.js";
+import { createGitHubRestClient } from "../github-api/rest-client.js";
 import type { DispatchWorkflowRun } from "./dispatch-rules.js";
 import {
   assertRun,
@@ -17,7 +19,8 @@ type DispatchOptions = {
   pause?: (ms: number) => Promise<void>;
   root?: string;
 };
-import { appendFileSync } from "node:fs";
+import { appendActionOutputs } from "../github-actions/outputs.js";
+import { appendActionSummary } from "../github-actions/summary.js";
 
 const env = (name: string) => process.env[name] ?? "";
 const apiRoot = "https://api.github.com";
@@ -37,28 +40,16 @@ export async function dispatchAndWait({
   pause = sleep,
   root = env("GITHUB_API_URL") || apiRoot,
 }: DispatchOptions) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository))
-    throw new Error("Invalid repository");
+  const client = createGitHubRestClient({ root, repository, token, request });
   if (!/^[\w.-]+\.ya?ml$/.test(workflow))
     throw new Error("Invalid workflow filename");
   if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("Invalid healed SHA");
   if (!branch) throw new Error("Missing branch");
   if (!(timeoutSeconds > 0 && pollSeconds > 0))
     throw new Error("Polling values must be positive");
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "Content-Type": "application/json",
-  };
-  const base = `${root}/repos/${repository}`;
-  const dispatched = await request(
-    `${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ref: branch, inputs, return_run_details: true }),
-    },
+  const dispatched = await client.post(
+    `actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+    { ref: branch, inputs, return_run_details: true },
   );
   if (!dispatched.ok)
     throw new Error(`Workflow dispatch failed: HTTP ${dispatched.status}`);
@@ -81,10 +72,10 @@ export async function dispatchAndWait({
   while (true) {
     let run: DispatchWorkflowRun | undefined;
     try {
-      const response = await request(`${base}/actions/runs/${id}`, { headers });
+      const response = await client.get(`actions/runs/${id}`);
       if (!response.ok) throw new Error(`Run lookup HTTP ${response.status}`);
-      failures = 0;
       run = (await response.json()) as DispatchWorkflowRun;
+      failures = 0;
     } catch (error) {
       if (++failures >= 3) throw error;
     }
@@ -149,22 +140,18 @@ export async function runWorkflowDispatchAction(): Promise<void> {
       pollSeconds: Number(env("DISPATCH_POLL_INTERVAL") || 15),
     });
     if (env("GITHUB_OUTPUT"))
-      appendFileSync(
-        env("GITHUB_OUTPUT"),
-        `workflow-results=${JSON.stringify(results)}\n`,
-      );
+      appendActionOutputs(env("GITHUB_OUTPUT"), {
+        "workflow-results": JSON.stringify(results),
+      });
     if (env("GITHUB_STEP_SUMMARY"))
-      appendFileSync(
-        env("GITHUB_STEP_SUMMARY"),
+      appendActionSummary(
         "## Required workflow runs\n\n" +
           results
             .map((r) => `- [${r.workflow}](${r.url}): **${r.conclusion}**\n`)
             .join(""),
       );
   } catch (error) {
-    console.error(
-      `::error::${error instanceof Error ? error.message : String(error)}`,
-    );
+    console.error(formatActionAnnotation("error", error));
     process.exitCode = 1;
   }
 }

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { executeRegistryCommand } from "./registry-transport.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,10 +52,11 @@ export function queryNpmField(
       "--json",
     ];
     args.push("--prefer-online", "--fetch-retries=1", "--fetch-timeout=20000");
-    const output = execFileSync("npm", args, {
+    const output = executeRegistryCommand("npm", args, {
       cwd: directory,
       env,
-      stdio: "pipe",
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
     });
     const response = JSON.parse(output.toString());
     if (field === "version") {

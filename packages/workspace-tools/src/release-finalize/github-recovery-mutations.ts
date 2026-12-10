@@ -1,9 +1,13 @@
 import {
+  requestGitHubJson,
+  type GitHubApiRequest,
+} from "../github-api/json-request.js";
+import { parseGitHubResourceId } from "../github-api/resource-id.js";
+import { validateGitHubReleaseRecord } from "./github-release-response.js";
+import {
   executeGitHubApi,
   githubRepositoryPath,
 } from "../github-api/transport.js";
-
-export type GitHubRecoveryMutationRequest = (args: string[]) => void;
 
 export interface GitHubRecoveryDraftFields {
   tag_name: string;
@@ -15,31 +19,32 @@ export interface GitHubRecoveryDraftFields {
 /** Create or delete exact release records and tags through the GitHub API. */
 export function createGitHubRecoveryMutations(
   repository: string,
-  request: GitHubRecoveryMutationRequest = executeGitHubApi,
+  request: GitHubApiRequest = executeGitHubApi,
 ) {
   const root = githubRepositoryPath(repository);
   return {
     deleteRelease(id: string): void {
-      if (!/^[1-9][0-9]*$/.test(id)) throw Error("Invalid release ID");
-      request(["api", "--method", "DELETE", root + "/releases/" + id]);
-    },
-    createDraft(fields: GitHubRecoveryDraftFields): void {
       request([
         "api",
         "--method",
-        "POST",
-        root + "/releases",
-        "-f",
-        "tag_name=" + fields.tag_name,
-        "-f",
-        "name=" + fields.name,
-        "-f",
-        "body=" + fields.body,
-        "-F",
-        "prerelease=" + String(fields.prerelease),
-        "-F",
-        "draft=true",
+        "DELETE",
+        root + "/releases/" + parseGitHubResourceId(id),
       ]);
+    },
+    createDraft(fields: GitHubRecoveryDraftFields): void {
+      const result = validateGitHubReleaseRecord(
+        requestGitHubJson(
+          ["--method", "POST", root + "/releases"],
+          { ...fields, draft: true },
+          request,
+        ),
+      );
+      if (
+        !result.draft ||
+        result.tag_name !== fields.tag_name ||
+        result.body !== fields.body
+      )
+        throw Error("Recovery draft creation not confirmed");
     },
     deleteTag(tag: string): void {
       if (!tag || /[\r\n\0]/.test(tag)) throw Error("Invalid release tag");

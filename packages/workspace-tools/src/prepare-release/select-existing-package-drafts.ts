@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import {
   findCanonicalRelease,
   type ReleaseCandidate,
@@ -28,8 +28,7 @@ export function selectExistingPackageDrafts(
 ) {
   if (!Array.isArray(packages)) throw Error("Invalid package inventory");
   const selected = [];
-  const git = (args: string[]) =>
-    execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const git = createGitCommand(cwd);
   for (const p of packages) {
     if (selector !== "all" && selector !== p.directory && selector !== p.name)
       continue;

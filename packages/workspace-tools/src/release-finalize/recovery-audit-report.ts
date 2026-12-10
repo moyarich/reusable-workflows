@@ -1,28 +1,15 @@
+import { renderMarkdownJson, renderMarkdownTable } from "../markdown/render.js";
 import type {
   RecoveryAuditOperation,
   RecoveryBeforeSnapshot,
   RecoveryAfterSnapshot,
 } from "./recovery-audit.js";
 
-/** Escape dynamic audit values in Markdown table cells. */
-export function escapeRecoveryAuditCell(value: unknown): string {
-  return String(value ?? "")
-    .replace(/[\r\n]/g, " ")
-    .replace(
-      /[&<>|`*_[\]\\]/g,
-      (character) => "&#" + character.charCodeAt(0) + ";",
-    );
-}
-
 /** Render the original API snapshot without including release bodies or assets. */
 export function renderRecoveryBeforeAudit(
   snapshot: RecoveryBeforeSnapshot,
 ): string {
-  return (
-    "## Before recovery (GitHub API)\n\n~~~json\n" +
-    JSON.stringify(snapshot, null, 2) +
-    "\n~~~\n"
-  );
+  return "## Before recovery (GitHub API)\n\n" + renderMarkdownJson(snapshot);
 }
 
 /** Render the independently observed after-state, without claiming a successful mutation. */
@@ -63,12 +50,7 @@ export function renderRecoveryAfterAudit(
   return [
     heading,
     "",
-    "| Field | Value |",
-    "| --- | --- |",
-    ...rows.map(
-      ([key, value]) =>
-        "| " + key + " | " + escapeRecoveryAuditCell(value) + " |",
-    ),
+    renderMarkdownTable(["Field", "Value"], rows),
     "",
     note,
     "",

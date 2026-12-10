@@ -1,4 +1,4 @@
-import { escapeRecoveryAuditCell } from "./recovery-audit-report.js";
+import { renderMarkdownTable } from "../markdown/render.js";
 
 export interface ReleaseDeleteReport {
   repository: string;
@@ -73,12 +73,7 @@ export function renderReleaseDeleteReport(report: ReleaseDeleteReport): string {
   return [
     "# Delete release and tag",
     "",
-    "| Setting | Value |",
-    "| --- | --- |",
-    ...rows.map(
-      ([key, value]) =>
-        "| " + key + " | " + escapeRecoveryAuditCell(value) + " |",
-    ),
+    renderMarkdownTable(["Setting", "Value"], rows),
     "",
   ].join("\n");
 }

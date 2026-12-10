@@ -47,8 +47,8 @@ test("renders restore identity, audit status and equivalence", () => {
     matchedRegistry: "npm",
     attempts: [{ equivalent: true }],
   });
-  expect(report).toContain("a&#124;b &lt;test&gt;");
-  expect(report).toContain("| Finalized release (audit only) | `true` |");
-  expect(report).toContain("Matched published copy: `npm`");
+  expect(report).toContain("a&#124;b &#60;test&#62;");
+  expect(report).toContain("| Finalized release (audit only) | true |");
+  expect(report).toContain("Matched published copy: npm");
   expect(report).toContain('"equivalent": true');
 });

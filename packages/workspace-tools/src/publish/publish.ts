@@ -1,3 +1,4 @@
+import { createGitCommand } from "../git/command.ts";
 import { queryNpmField } from "../release-publication/npm-registry.ts";
 import {
   existsSync,
@@ -362,11 +363,7 @@ export function packageGitTagState(root: string, pkg: PackageIdentity) {
   let commit: string;
 
   try {
-    commit = execFileSync("git", ["rev-list", "-n", "1", name], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+    commit = createGitCommand(root)(["rev-list", "-n", "1", name]);
   } catch {
     commit = "";
   }
@@ -375,11 +372,7 @@ export function packageGitTagState(root: string, pkg: PackageIdentity) {
     return { name, exists: false, atHead: false, commit: null };
   }
 
-  const head = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: root,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  const head = createGitCommand(root)(["rev-parse", "HEAD"]);
 
   return {
     name,

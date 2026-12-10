@@ -86,20 +86,3 @@ export function restoreRecoveryOutputs(
     "equivalence-results": JSON.stringify(result.attempts),
   };
 }
-
-/** Serialize single-line GitHub outputs, rejecting injected output records. */
-export function serializeRecoveryOutputs(
-  outputs: Record<string, string>,
-): string {
-  return Object.entries(outputs)
-    .map(([key, value]) => {
-      if (
-        !/^[a-z][a-z0-9-]*$/.test(key) ||
-        typeof value !== "string" ||
-        /[\r\n\0]/.test(value)
-      )
-        throw Error("Invalid recovery output: " + key);
-      return key + "=" + value + "\n";
-    })
-    .join("");
-}

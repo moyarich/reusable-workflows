@@ -1,12 +1,15 @@
-import { execFileSync } from "node:child_process";
-import { resolveRecoveryPackage } from "../release-identity/recovery-package.js";
-import { resolveRecoveryIdentity } from "../release-identity/recovery-identity.js";
 import {
-  createRecoveryRegistryInspector,
+  createRecoveryDependencies,
+  resolveRecoveryPackageIdentity,
+  type RecoveryDependencies,
+} from "./recovery-dependencies.js";
+import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
+import { createGitCommand } from "../git/command.js";
+import { resolveGitCommit } from "../git/reference.js";
+import {
   evaluateRecoveryRegistryEligibility,
   type RecoveryRegistryState,
 } from "../release-publication/recovery-registry-state.js";
-import { listGitHubReleases } from "./github-releases.js";
 import {
   lookupGitHubTagRef,
   requireKnownGitHubTagRef,
@@ -16,23 +19,9 @@ import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";
 import type { ResetRecoveryResolution } from "./recovery-outputs.js";
 
-export interface ResetRecoveryInput {
-  root: string;
-  repository: string;
-  selector: string;
-  matchMode: "exact" | "package-json";
-  exactTag: string;
-  customTagPrefix: string;
-  dryRun: boolean;
-}
+export type ResetRecoveryInput = RecoveryInput;
 
-export interface ResetRecoveryDependencies {
-  package: typeof resolveRecoveryPackage;
-  registry: (identity: {
-    name: string;
-    version: string;
-  }) => RecoveryRegistryState;
-  releases: typeof listGitHubReleases;
+export interface ResetRecoveryDependencies extends RecoveryDependencies {
   ref: (repository: string, tag: string) => GitHubTagRef;
   git: (args: string[]) => string;
 }
@@ -50,16 +39,9 @@ export function createResetRecoveryDependencies(
   root: string,
 ): ResetRecoveryDependencies {
   return {
-    package: resolveRecoveryPackage,
-    registry: createRecoveryRegistryInspector(root),
-    releases: listGitHubReleases,
+    ...createRecoveryDependencies(root),
     ref: lookupGitHubTagRef,
-    git: (args) =>
-      execFileSync("git", args, {
-        cwd: root,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim(),
+    git: createGitCommand(root),
   };
 }
 
@@ -70,15 +52,11 @@ export function resolveResetRecovery(
     input.root,
   ),
 ): ResetRecoveryOutcome {
-  const pkg = dependencies.package(input.root, input.selector);
-  const identity = resolveRecoveryIdentity({
-    packageName: pkg.name,
-    packageDirectory: pkg.directory,
-    version: pkg.version,
-    customTagPrefix: input.customTagPrefix,
-    matchMode: input.matchMode,
-    exactTag: input.exactTag,
-  });
+  validateRecoveryInput(input);
+  const { package: pkg, identity } = resolveRecoveryPackageIdentity(
+    input,
+    dependencies.package,
+  );
   const registry = dependencies.registry(pkg);
   const eligibility = evaluateRecoveryRegistryEligibility(registry);
   if (!eligibility.verified)
@@ -86,17 +64,12 @@ export function resolveResetRecovery(
       "Unable to establish registry state for " + pkg.name + "@" + pkg.version,
     );
   if (!eligibility.resetAllowed) return { state: "blocked", registry };
-  const commit = dependencies.git(["rev-parse", "--verify", "HEAD^{commit}"]);
-  if (!/^[a-f0-9]{40}$/i.test(commit)) throw Error("Invalid reset commit");
+  const commit = resolveGitCommit(dependencies.git, "HEAD");
   const ref = requireKnownGitHubTagRef(
     dependencies.ref(input.repository, identity.tag),
   );
   const previousTagCommit =
-    ref.state === "present"
-      ? dependencies.git(["rev-parse", "--verify", ref.sha + "^{commit}"])
-      : "";
-  if (previousTagCommit && !/^[a-f0-9]{40}$/i.test(previousTagCommit))
-    throw Error("Invalid previous tag commit");
+    ref.state === "present" ? resolveGitCommit(dependencies.git, ref.sha) : "";
   const { release } = selectRecoveryRelease(
     dependencies.releases(input.repository),
     [],

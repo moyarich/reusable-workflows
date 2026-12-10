@@ -18,7 +18,7 @@ import {
   writeFileSync,
   rmSync,
 } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { executeGitMutation } from "../git/command.js";
 import { pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { resolve, relative, isAbsolute, sep } from "node:path";
@@ -305,7 +305,7 @@ export async function planChangesetsRelease(
     // structural adapter merges reviewed notes into the real changelog.
     let applicationConfig = config;
     if (options.generateDependencyNotes) {
-      execFileSync("git", ["init", "-q"], { cwd: scratch, stdio: "pipe" });
+      executeGitMutation(["init", "-q"], { cwd: scratch, stdio: "pipe" });
       const formatter = resolve(rootDir, "formatter.mjs");
       writeFileSync(
         formatter,

@@ -1,8 +1,13 @@
+import { isRegularGitBlob, parseRemoteGitTree } from "../git/tree.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,
 } from "../github-api/transport.js";
-import { posix } from "node:path";
+import { isFullGitSha } from "../git/reference.js";
+import {
+  isRecoveryManifestPath,
+  selectRecoveryManifest,
+} from "./recovery-manifest-selection.js";
 import type { WorkspaceManifest } from "../workspace/workspace.js";
 import {
   recoveryPackageIdentity,
@@ -27,21 +32,14 @@ export function resolveRemoteRecoveryPackage(
     request(root + "/commits/" + encodeURIComponent(ref)),
   );
   const sha = commit?.sha;
-  if (typeof sha !== "string" || !/^[a-f0-9]{40}$/i.test(sha))
-    throw Error("Invalid remote package commit");
-  const tree = JSON.parse(request(root + "/git/trees/" + sha + "?recursive=1"));
-  if (tree?.truncated !== false || !Array.isArray(tree.tree))
-    throw Error("Repository tree is truncated or unverifiable");
-  const paths: string[] = tree.tree
+  if (!isFullGitSha(sha)) throw Error("Invalid remote package commit");
+  const paths = parseRemoteGitTree(
+    request(root + "/git/trees/" + sha + "?recursive=1"),
+  )
     .filter(
-      (entry: { type?: string; mode?: string; path?: string }) =>
-        entry?.type === "blob" &&
-        /^100(?:644|755)$/.test(entry.mode ?? "") &&
-        typeof entry.path === "string" &&
-        posix.basename(entry.path) === "package.json" &&
-        !entry.path.split("/").includes("node_modules"),
+      (entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path),
     )
-    .map((entry: { path: string }) => entry.path);
+    .map((entry) => entry.path);
   const read = (path: string): WorkspaceManifest => {
     const record = JSON.parse(
       request(
@@ -61,14 +59,9 @@ export function resolveRemoteRecoveryPackage(
       throw Error("Invalid remote manifest: " + path);
     return JSON.parse(Buffer.from(record.content, "base64").toString("utf8"));
   };
-  const direct = posix.join(selector, "package.json");
-  if (paths.includes(direct))
-    return recoveryPackageIdentity(direct, read(direct));
-  const matches = paths
-    .map((path) => ({ path, manifest: read(path) }))
-    .filter(({ manifest }) => manifest.name === selector);
-  if (matches.length !== 1)
-    throw Error("Expected one package matching selector: " + selector);
-  const match = matches[0]!;
-  return recoveryPackageIdentity(match.path, match.manifest);
+  const selected = selectRecoveryManifest(selector, paths, (manifestPath) => ({
+    manifestPath,
+    manifest: read(manifestPath),
+  }));
+  return recoveryPackageIdentity(selected.manifestPath, selected.manifest);
 }

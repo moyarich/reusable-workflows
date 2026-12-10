@@ -1,3 +1,5 @@
+import { createGitCommand, executeGitMutation } from "../git/command.js";
+import { executeGitHubCommand } from "../github-api/transport.js";
 import {
   cpSync,
   existsSync,
@@ -12,7 +14,6 @@ import {
 import { createHash, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { execFileSync } from "node:child_process";
 
 /** Source and destination settings for synchronizing prepared repository files. */
 export interface CopyOptions {
@@ -138,21 +139,14 @@ export function copyFiles(options: CopyOptions): {
       )
       .digest("hex")
       .slice(0, 16);
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd: destination,
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+  const command = createGitCommand(destination, false);
+  const git = (...args: string[]) => command(args);
   const authenticatedGit = (...args: string[]) =>
     git("-c", "http.extraheader=" + auth, ...args);
   const github = (...args: string[]) =>
-    execFileSync("gh", args, {
+    executeGitHubCommand(args, {
       cwd: destination,
-      encoding: "utf8",
       env: { ...process.env, GH_TOKEN: options.token },
-      stdio: ["ignore", "pipe", "pipe"],
     });
   const existingPullRequest = (): { url?: string; title?: string } =>
     JSON.parse(
@@ -174,8 +168,7 @@ export function copyFiles(options: CopyOptions): {
       ).trim(),
     );
   try {
-    execFileSync(
-      "git",
+    executeGitMutation(
       [
         "-c",
         "http.extraheader=" + auth,

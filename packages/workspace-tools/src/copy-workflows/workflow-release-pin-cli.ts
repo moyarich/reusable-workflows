@@ -1,5 +1,5 @@
 import { Argument, Command } from "commander";
-import { execFileSync } from "node:child_process";
+import { executeGitHubApi } from "../github-api/transport.js";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -19,8 +19,7 @@ export function createWorkflowReleasePinCommand(): Command {
       if (!/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag))
         throw Error("Invalid repository release tag");
       const repo = "moyarich/reusable-workflows";
-      const gh = (path: string) =>
-        JSON.parse(execFileSync("gh", ["api", path], { encoding: "utf8" }));
+      const gh = (path: string) => JSON.parse(executeGitHubApi(["api", path]));
       const release = gh("repos/" + repo + "/releases/tags/" + tag);
       let object = gh("repos/" + repo + "/git/ref/tags/" + tag).object;
       for (let depth = 0; object.type === "tag" && depth < 8; depth++)

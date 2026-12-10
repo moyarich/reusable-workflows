@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
+import { executeGitHubCommand } from "../github-api/transport.js";
 
 export type PreparationCommand = (file: string, args: string[]) => string;
 
@@ -74,8 +75,7 @@ export function createPreparationPullRequest(
 
 /** Run Git and GitHub CLI operations with inherited authentication. */
 export function runPreparationCommand(file: string, args: string[]): string {
-  return execFileSync(file, args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  if (file === "git") return createGitCommand(undefined, false)(args);
+  if (file === "gh") return executeGitHubCommand(args);
+  throw Error("Unsupported preparation command");
 }

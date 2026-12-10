@@ -1,5 +1,8 @@
+import { appendActionSummary } from "../github-actions/summary.js";
+import { formatActionAnnotation } from "../github-actions/annotations.js";
+import { requireActionBoolean } from "../github-actions/environment.js";
 import { Argument, Command } from "commander";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import {
   createRecoveryBeforeSnapshot,
   observeRecoveryAudit,
@@ -27,31 +30,29 @@ export function createRecoveryAuditCommand(): Command {
         operation: RecoveryAuditOperation,
         options: { dryRun: string; resolveResult: string },
       ) => {
+        const dryRun = requireActionBoolean(options.dryRun, "dry-run");
         const observation = observeRecoveryAudit(repository, tag);
-        const summary = process.env.GITHUB_STEP_SUMMARY;
         if (phase === "before") {
           const snapshot = createRecoveryBeforeSnapshot(observation);
           writeFileSync(
             "before.json",
             JSON.stringify(snapshot, null, 2) + "\n",
           );
-          if (summary && operation === "restore")
-            appendFileSync(summary, renderRecoveryBeforeAudit(snapshot));
+          if (operation === "restore")
+            appendActionSummary(renderRecoveryBeforeAudit(snapshot));
         } else {
           const { snapshot, warnings } = observation;
           writeFileSync("after.json", JSON.stringify(snapshot, null, 2) + "\n");
-          if (summary)
-            appendFileSync(
-              summary,
-              renderRecoveryAfterAudit(
-                snapshot,
-                operation,
-                options.dryRun === "true",
-                options.resolveResult,
-              ),
-            );
+          appendActionSummary(
+            renderRecoveryAfterAudit(
+              snapshot,
+              operation,
+              dryRun,
+              options.resolveResult,
+            ),
+          );
           for (const warning of warnings)
-            console.warn("::warning::" + warning.replace(/[\r\n]/g, " "));
+            console.warn(formatActionAnnotation("warning", warning));
         }
       },
     );

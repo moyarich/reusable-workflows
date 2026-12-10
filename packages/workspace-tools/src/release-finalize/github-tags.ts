@@ -1,4 +1,8 @@
 import {
+  parseGitHubApiPages,
+  githubApiPaginationArgs,
+} from "../github-api/pagination.js";
+import {
   executeGitHubApi,
   githubRepositoryPath,
 } from "../github-api/transport.js";
@@ -6,12 +10,11 @@ import type { GitHubReleaseListRequest } from "./github-releases.js";
 
 /** Parse paginated tag names, rejecting malformed or duplicate records. */
 export function parseGitHubTagPages(response: string): string[] {
-  const pages: unknown = JSON.parse(response);
-  if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray))
-    throw Error("Invalid GitHub tag inventory");
+  const pages = parseGitHubApiPages(response);
   const names = new Set<string>();
   for (const page of pages) {
-    for (const record of page) {
+    for (const entry of page) {
+      const record = entry as { name?: unknown } | null;
       if (
         typeof record?.name !== "string" ||
         !record.name ||
@@ -32,6 +35,6 @@ export function listGitHubTags(
 ): string[] {
   const root = githubRepositoryPath(repository);
   return parseGitHubTagPages(
-    request(["api", "--paginate", "--slurp", root + "/tags?per_page=100"]),
+    request(githubApiPaginationArgs(root + "/tags?per_page=100")),
   );
 }

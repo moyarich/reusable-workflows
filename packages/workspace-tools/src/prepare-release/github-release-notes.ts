@@ -1,4 +1,12 @@
-import { execFileSync } from "node:child_process";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.ts";
+import {
+  githubApiPaginationArgs,
+  parseGitHubApiPages,
+} from "../github-api/pagination.ts";
+import { createGitCommand } from "../git/command.ts";
 import type { GitReleaseBaseline, NotesPackage } from "./git-release-notes.ts";
 
 interface GitHubDraft {
@@ -27,14 +35,11 @@ export function githubReleaseNotes(
 ): string {
   const repo = process.env.GITHUB_REPOSITORY;
   if (!repo || !process.env.GH_TOKEN) return "";
+  const apiRoot = githubRepositoryPath(repo);
   const gh = <T>(endpoint: string): T[] =>
-    JSON.parse(
-      execFileSync("gh", ["api", "--paginate", "--slurp", endpoint], {
-        cwd: root,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }),
-    ).flat();
+    parseGitHubApiPages(
+      executeGitHubApi(githubApiPaginationArgs(endpoint), { cwd: root }),
+    ).flat() as T[];
   const prefixes = [
     ...new Set([pkg.name, pkg.directory === "." ? pkg.name : pkg.directory]),
   ];
@@ -45,9 +50,9 @@ export function githubReleaseNotes(
         prefix + "@v" + pkg.version,
       ]),
     );
-    const drafts = gh<GitHubDraft>(
-      "repos/" + repo + "/releases?per_page=100",
-    ).filter((release) => release.draft && tags.has(release.tag_name));
+    const drafts = gh<GitHubDraft>(apiRoot + "/releases?per_page=100").filter(
+      (release) => release.draft && tags.has(release.tag_name),
+    );
     if (drafts.length > 1)
       throw new Error("Multiple matching drafts: " + pkg.name);
     return draftNotes(drafts[0]?.body ?? "");
@@ -55,14 +60,11 @@ export function githubReleaseNotes(
   if (!baseline)
     throw new Error("Git baseline required for pull request notes");
   const range = baseline.range;
-  const commits = execFileSync(
-    "git",
-    ["log", "--format=%H", range, "--", pkg.directory],
-    {
-      cwd: root,
-      encoding: "utf8",
-    },
-  )
+  const commits = createGitCommand(
+    root,
+    true,
+    "inherit",
+  )(["log", "--format=%H", range, "--", pkg.directory])
     .trim()
     .split("\n")
     .filter(Boolean);
@@ -70,7 +72,7 @@ export function githubReleaseNotes(
   const groups = new Map<string, string[]>();
   for (const sha of commits) {
     for (const pr of gh<GitHubPull>(
-      "repos/" + repo + "/commits/" + sha + "/pulls?per_page=100",
+      apiRoot + "/commits/" + sha + "/pulls?per_page=100",
     )) {
       if (!pr.merged_at || seen.has(pr.number)) continue;
       seen.add(pr.number);
@@ -91,7 +93,7 @@ export function githubReleaseNotes(
       )
         continue;
       const files = gh<GitHubFile>(
-        "repos/" + repo + "/pulls/" + pr.number + "/files?per_page=100",
+        apiRoot + "/pulls/" + pr.number + "/files?per_page=100",
       );
       const relevant = files.some(({ filename }) => {
         const prefix = pkg.directory === "." ? "" : pkg.directory + "/";

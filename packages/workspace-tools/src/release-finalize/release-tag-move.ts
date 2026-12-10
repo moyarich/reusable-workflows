@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
+import { isFullGitSha, resolveGitCommit } from "../git/reference.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import { listGitHubReleases } from "./github-releases.js";
 import {
@@ -30,11 +31,7 @@ export interface ReleaseTagMoveResult {
 /** Bind the Git and GitHub operations to the current checkout and repository. */
 export function createReleaseTagMoveApi(repository: string): ReleaseTagMoveApi {
   return {
-    git: (args) =>
-      execFileSync("git", args, {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim(),
+    git: createGitCommand(),
     releases: () => listGitHubReleases(repository),
     ref: (tag) => lookupGitHubTagRef(repository, tag),
   };
@@ -46,14 +43,11 @@ export function executeReleaseTagMove(
   input: ReleaseTagMoveInput,
 ): ReleaseTagMoveResult {
   const { tag, commit, dryRun, requireBranchHead } = input;
-  if (!tag || !/^[a-f0-9]{40}$/i.test(commit))
+  if (!tag || !isFullGitSha(commit))
     throw Error("An exact tag and full commit SHA are required");
   const ref = "refs/tags/" + tag;
   api.git(["check-ref-format", ref]);
-  if (
-    api.git(["rev-parse", "--verify", commit + "^{commit}"]) !==
-    commit.toLowerCase()
-  )
+  if (resolveGitCommit(api.git, commit) !== commit.toLowerCase())
     throw Error("Requested object is not the exact commit");
   if (
     requireBranchHead &&
@@ -65,9 +59,7 @@ export function executeReleaseTagMove(
   });
   const before = requireKnownGitHubTagRef(api.ref(tag));
   const expected = before.state === "present" ? before.sha : "";
-  const previous = expected
-    ? api.git(["rev-parse", "--verify", expected + "^{commit}"])
-    : "";
+  const previous = expected ? resolveGitCommit(api.git, expected) : "";
   if (dryRun) return { previous, commit, dryRun };
   verifyRecoveryMutation(api.releases(), tag, {
     requireDraft: true,

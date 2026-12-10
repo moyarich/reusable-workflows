@@ -1,3 +1,5 @@
+import { isGitHubResourceId } from "../github-api/resource-id.js";
+import { isFullGitSha } from "../git/reference.js";
 import {
   releaseMutationDisposition,
   type ReleaseMutationDisposition,
@@ -39,15 +41,14 @@ export function prepareRecoveryReleaseBackup(
       disposition: "eligible",
     };
   if (
-    !Number.isSafeInteger(release.id) ||
-    release.id <= 0 ||
+    !isGitHubResourceId(release.id) ||
     (release.body != null && typeof release.body !== "string")
   )
     throw Error("Invalid recovery release record");
   const body = release.body ?? "";
   const marker = validateReleaseMarker(body, { tag });
   const seedSha = "seed-sha" in marker ? (marker["seed-sha"] ?? "") : "";
-  if (seedSha && !/^[a-f0-9]{40}$/i.test(seedSha))
+  if (seedSha && !isFullGitSha(seedSha))
     throw Error("Invalid release seed SHA");
   const updatedAt = release.updated_at ?? release.created_at ?? "";
   if (typeof updatedAt !== "string" || /[\r\n]/.test(updatedAt))

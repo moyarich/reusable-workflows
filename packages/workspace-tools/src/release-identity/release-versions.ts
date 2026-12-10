@@ -1,5 +1,5 @@
-import { execFileSync } from "node:child_process";
 import semver from "semver";
+import { createGitCommand } from "../git/command.ts";
 
 /**
  * Package identity and current manifest version supplied to version resolution.
@@ -68,7 +68,7 @@ export function resolveReleaseVersions<T extends VersionedPackage>(
   packages: T[],
   options: ReleaseVersionOptions,
   listTags: (prefix: string) => string[] = (prefix) =>
-    execFileSync("git", ["tag", "--list", `${prefix}*`], { encoding: "utf8" })
+    createGitCommand()(["tag", "--list", `${prefix}*`])
       .split("\n")
       .map((tag) => tag.trim())
       .filter(Boolean),

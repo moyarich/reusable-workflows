@@ -17,3 +17,4 @@ export * from "./recovery-package.js";
 export * from "./recovery-package-cli.js";
 export * from "./remote-recovery-package.js";
 export * from "./remote-recovery-package-cli.js";
+export * from "./recovery-manifest-selection.js";

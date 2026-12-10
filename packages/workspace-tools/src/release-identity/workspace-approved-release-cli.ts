@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { createGitCommand } from "../git/command.js";
 import { planApprovedRelease } from "./workspace-approved-release.js";
 
 /** Construct the approved workspace release executable without running it. */
@@ -18,10 +18,7 @@ export function createWorkspaceApprovedReleaseCommand(): Command {
         );
         if (!/^[0-9a-f]{40}$/.test(options.expectedSha))
           throw new Error("Expected exact 40-character merged commit SHA");
-        const actual = execFileSync("git", ["rev-parse", "HEAD"], {
-          cwd: root,
-          encoding: "utf8",
-        }).trim();
+        const actual = createGitCommand(root)(["rev-parse", "HEAD"]);
         if (actual !== options.expectedSha)
           throw new Error(
             "Checked-out SHA does not match merged release PR: " + actual,
