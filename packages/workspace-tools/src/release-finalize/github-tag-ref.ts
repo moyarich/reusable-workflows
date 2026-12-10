@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
 
 export type GitHubTagRef =
   | { state: "present"; sha: string }
@@ -11,22 +11,15 @@ export type GitHubTagRefRequest = (path: string) => string;
 export function lookupGitHubTagRef(
   repository: string,
   tag: string,
-  request: GitHubTagRefRequest = (path) =>
-    execFileSync("gh", ["api", path], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }),
+  request: GitHubTagRefRequest = (path) => executeGitHubApi(["api", path]),
 ): GitHubTagRef {
-  if (
-    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
-    !tag ||
-    /[\r\n\0]/.test(tag)
-  )
+  const root = githubRepositoryPath(repository);
+  if (!tag || /[\r\n\0]/.test(tag))
     throw Error("Invalid GitHub tag lookup identity");
   let response: string;
   try {
     response = request(
-      "repos/" + repository + "/git/ref/tags/" + encodeURIComponent(tag),
+      root + "/git/ref/tags/" + encodeURIComponent(tag),
     );
   } catch (error) {
     const stderr = String(

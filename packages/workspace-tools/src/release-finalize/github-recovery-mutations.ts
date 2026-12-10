@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
 
 export type GitHubRecoveryMutationRequest = (args: string[]) => void;
 
@@ -12,13 +12,9 @@ export interface GitHubRecoveryDraftFields {
 /** Create or delete exact release records and tags through the GitHub API. */
 export function createGitHubRecoveryMutations(
   repository: string,
-  request: GitHubRecoveryMutationRequest = (args) => {
-    execFileSync("gh", args, { stdio: ["ignore", "pipe", "pipe"] });
-  },
+  request: GitHubRecoveryMutationRequest = executeGitHubApi,
 ) {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
-    throw Error("Invalid GitHub repository");
-  const root = "repos/" + repository;
+  const root = githubRepositoryPath(repository);
   return {
     deleteRelease(id: string): void {
       if (!/^[1-9][0-9]*$/.test(id)) throw Error("Invalid release ID");

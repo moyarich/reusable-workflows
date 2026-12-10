@@ -25,3 +25,4 @@ export * from "./workflow-dispatch/index.js";
 export * from "./workspace/index.js";
 export * from "./bin/index.js";
 export * from "./cli/index.js";
+export * from "./github-api/index.js";
