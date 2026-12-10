@@ -132,26 +132,64 @@ export interface RecoveryStageResult {
 }
 
 /** Render recovery completion and determine success without workflow shell conditions. */
-export function renderRecoveryStageResult(operation: "reset" | "restore", input: RecoveryStageResult): { summary: string; success: boolean } {
+export function renderRecoveryStageResult(
+  operation: "reset" | "restore",
+  input: RecoveryStageResult,
+): { summary: string; success: boolean } {
   if (operation === "reset") {
-    const blocked = input.dryRun && input.blocked && input.resolved === "success";
+    const blocked =
+      input.dryRun && input.blocked && input.resolved === "success";
     const complete = input.resolved === "success" && input.reset === "success";
     return {
       success: Boolean(blocked || complete),
-      summary: (blocked ? "**Reset preview blocked:** version already published." : complete ? input.dryRun ? "**Reset preview completed.**" : "**Reset stage completed successfully.**" : "**Reset incomplete:** review failed or skipped jobs.") + "\n",
+      summary:
+        (blocked
+          ? "**Reset preview blocked:** version already published."
+          : complete
+            ? input.dryRun
+              ? "**Reset preview completed.**"
+              : "**Reset stage completed successfully.**"
+            : "**Reset incomplete:** review failed or skipped jobs.") + "\n",
     };
   }
-  const auditOnly = input.auditFinalized && (input.dryRun || input.skipFinalized) && input.resolved === "success";
-  const complete = [input.resolved, input.deleted, input.restored, input.drafted].every(value => value === "success");
+  const auditOnly =
+    input.auditFinalized &&
+    (input.dryRun || input.skipFinalized) &&
+    input.resolved === "success";
+  const complete = [
+    input.resolved,
+    input.deleted,
+    input.restored,
+    input.drafted,
+  ].every((value) => value === "success");
   const summary = [
     "# Release restore result",
     "",
-    renderMarkdownTable(["Stage", "Result"], [["Resolve historical release", input.resolved], ["Delete current release + tag", input.deleted ?? ""], ["Restore canonical tag", input.restored ?? ""], ["Restore release draft", input.drafted ?? ""]]),
+    renderMarkdownTable(
+      ["Stage", "Result"],
+      [
+        ["Resolve historical release", input.resolved],
+        ["Delete current release + tag", input.deleted ?? ""],
+        ["Restore canonical tag", input.restored ?? ""],
+        ["Restore release draft", input.drafted ?? ""],
+      ],
+    ),
     "",
     "## Draft seed marker",
     "",
-    ...(input.seedSha && input.seedSha !== input.suggestedSeedSha ? ["> Restore preserves the existing release-draft-sync seed marker. If you want the draft baseline to align with the restored release source, manually change seed-sha to the suggested value.", ""] : []),
-    input.auditFinalized ? "> Finalized release left untouched. Recovery stages intentionally skipped; no published release was rewritten." : !complete ? "> Recovery incomplete. Review failed or skipped stages." : input.dryRun ? "> Preview only. Re-run with dry-run=false to restore this historical release identity." : "> Recovery completed. The canonical tag and release draft now point to the requested historical commit.",
+    ...(input.seedSha && input.seedSha !== input.suggestedSeedSha
+      ? [
+          "> Restore preserves the existing release-draft-sync seed marker. If you want the draft baseline to align with the restored release source, manually change seed-sha to the suggested value.",
+          "",
+        ]
+      : []),
+    input.auditFinalized
+      ? "> Finalized release left untouched. Recovery stages intentionally skipped; no published release was rewritten."
+      : !complete
+        ? "> Recovery incomplete. Review failed or skipped stages."
+        : input.dryRun
+          ? "> Preview only. Re-run with dry-run=false to restore this historical release identity."
+          : "> Recovery completed. The canonical tag and release draft now point to the requested historical commit.",
     "",
   ].join("\n");
   return { summary, success: Boolean(auditOnly || complete) };

@@ -30,19 +30,22 @@ export function createRecoveryReportCommand(): Command {
     .action((report: string) => {
       if (report === "reset-result" || report === "restore-result") {
         const env = process.env;
-        const result = renderRecoveryStageResult(report === "reset-result" ? "reset" : "restore", {
-          dryRun: env.DRY_RUN === "true",
-          resolved: env.RESOLVE_RESULT ?? "",
-          blocked: env.BLOCKED === "true",
-          auditFinalized: env.AUDIT_FINALIZED === "true",
-          skipFinalized: env.SKIP_FINALIZED === "true",
-          reset: env.RESET_RESULT,
-          deleted: env.DELETE_RESULT,
-          restored: env.RESTORE_RESULT,
-          drafted: env.DRAFT_RESULT,
-          seedSha: env.SEED_SHA,
-          suggestedSeedSha: env.SUGGESTED_SEED_SHA,
-        });
+        const result = renderRecoveryStageResult(
+          report === "reset-result" ? "reset" : "restore",
+          {
+            dryRun: env.DRY_RUN === "true",
+            resolved: env.RESOLVE_RESULT ?? "",
+            blocked: env.BLOCKED === "true",
+            auditFinalized: env.AUDIT_FINALIZED === "true",
+            skipFinalized: env.SKIP_FINALIZED === "true",
+            reset: env.RESET_RESULT,
+            deleted: env.DELETE_RESULT,
+            restored: env.RESTORE_RESULT,
+            drafted: env.DRAFT_RESULT,
+            seedSha: env.SEED_SHA,
+            suggestedSeedSha: env.SUGGESTED_SEED_SHA,
+          },
+        );
         appendActionSummary(result.summary);
         if (!result.success) process.exitCode = 1;
         return;

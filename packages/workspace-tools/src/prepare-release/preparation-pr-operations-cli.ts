@@ -53,7 +53,12 @@ export function createPreparationPrOperationsCommand(): Command {
       branch: env.PREPARE_BRANCH || "",
       packageName: env.PACKAGE_SELECTOR || "",
       version: env.PACKAGE_VERSION || "",
-      runUrl: (env.GITHUB_SERVER_URL || "") + "/" + env.GITHUB_REPOSITORY + "/actions/runs/" + env.GITHUB_RUN_ID,
+      runUrl:
+        (env.GITHUB_SERVER_URL || "") +
+        "/" +
+        env.GITHUB_REPOSITORY +
+        "/actions/runs/" +
+        env.GITHUB_RUN_ID,
     });
     appendActionOutputs(output, { url });
   });
