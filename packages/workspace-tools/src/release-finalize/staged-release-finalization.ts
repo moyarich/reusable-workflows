@@ -13,7 +13,12 @@ import {
   finalizeRelease,
   stagedReleaseErrorMessage,
 } from "./finalize-staged-releases.js";
-import { renderStagedReleaseEntry, renderStagedFinalizationHeader, renderStagedFinalizationTotals, renderStagedSkippedRelease } from "./staged-release-report.js";
+import {
+  renderStagedReleaseEntry,
+  renderStagedFinalizationHeader,
+  renderStagedFinalizationTotals,
+  renderStagedSkippedRelease,
+} from "./staged-release-report.js";
 
 /** Verify and finalize drafts in the requested release scope. */
 export async function runStagedFinalization(
@@ -40,7 +45,8 @@ export async function runStagedFinalization(
     total: releases.length,
     published: releases.filter((r) => !r.draft).length,
     drafts: drafts.length,
-  })) summary(line);
+  }))
+    summary(line);
   const counts = new Map<string, number>();
   for (const release of drafts) {
     const display = String(
@@ -64,12 +70,14 @@ export async function runStagedFinalization(
         const duplicate = releases.some(
           (r) => !r.draft && r.tag_name === release.tag_name,
         );
-        summary(renderStagedSkippedRelease({
-          id: release.id,
-          label: display,
-          duplicate,
-          assetCount: release.assets.length,
-        }));
+        summary(
+          renderStagedSkippedRelease({
+            id: release.id,
+            label: display,
+            duplicate,
+            assetCount: release.assets.length,
+          }),
+        );
         continue;
       }
       eligible++;
@@ -130,7 +138,8 @@ export async function runStagedFinalization(
     skipped,
     counts,
     failed,
-  })) summary(line);
+  }))
+    summary(line);
   if (input.releaseId && !drafts.length) {
     const selected = releases.find((r) => String(r.id) === input.releaseId);
     if (!selected) {
