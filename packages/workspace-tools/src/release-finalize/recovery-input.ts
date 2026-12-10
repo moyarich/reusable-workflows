@@ -20,7 +20,10 @@ export interface RecoveryActionInput {
 }
 
 /** Reject malformed flags instead of silently coercing them to false. */
-export function requireRecoveryBoolean(value: string | undefined, name: string): boolean {
+export function requireRecoveryBoolean(
+  value: string | undefined,
+  name: string,
+): boolean {
   if (value !== "true" && value !== "false")
     throw Error("Invalid recovery flag: " + name);
   return value === "true";
@@ -38,7 +41,11 @@ export function validateRecoveryInput(input: RecoveryInput): void {
     throw Error("Invalid recovery dry-run flag");
   if (input.matchMode === "exact" && !input.exactTag)
     throw Error("exact-tag is required when match-mode is exact");
-  if ([input.exactTag, input.customTagPrefix].some((value) => /[\r\n\0]/.test(value)))
+  if (
+    [input.exactTag, input.customTagPrefix].some((value) =>
+      /[\r\n\0]/.test(value),
+    )
+  )
     throw Error("Invalid recovery tag input");
 }
 
@@ -49,7 +56,10 @@ export function readRecoveryActionInput(
 ): RecoveryActionInput {
   if (!env.GITHUB_OUTPUT || !env.GITHUB_STEP_SUMMARY)
     throw Error("Missing recovery output environment");
-  if (!env.ACTION_REPOSITORY || (env.GH_REPO && env.GH_REPO !== env.ACTION_REPOSITORY))
+  if (
+    !env.ACTION_REPOSITORY ||
+    (env.GH_REPO && env.GH_REPO !== env.ACTION_REPOSITORY)
+  )
     throw Error("Inconsistent recovery repository");
   const matchMode = env.MATCH_MODE;
   if (matchMode !== "exact" && matchMode !== "package-json")
