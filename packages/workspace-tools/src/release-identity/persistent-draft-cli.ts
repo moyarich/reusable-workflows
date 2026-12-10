@@ -1,7 +1,7 @@
 import { Command } from "commander";
 import { appendFileSync, readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { createGitCommand } from "../git/command.ts";
 import { selectPersistentDraft } from "./persistent-draft.ts";
 
 /** Create the persistent-draft command. */
@@ -19,8 +19,7 @@ export function createPersistentDraftCommand(): Command {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    const git = (...args: string[]) =>
-      execFileSync("git", args, { encoding: "utf8" }).trim();
+    const git = createGitCommand();
     const result = selectPersistentDraft(
       JSON.parse(readFileSync(e.RELEASES_FILE, "utf8")).flat(),
       {
@@ -29,9 +28,9 @@ export function createPersistentDraftCommand(): Command {
         manifest,
         bump: e.BUMP || "patch",
         verifyBaseline(tag, commit) {
-          if (git("rev-list", "-n", "1", "refs/tags/" + tag) !== commit)
+          if (git(["rev-list", "-n", "1", "refs/tags/" + tag]) !== commit)
             throw Error("Staged baseline tag changed");
-          git("merge-base", "--is-ancestor", commit, "HEAD");
+          git(["merge-base", "--is-ancestor", commit, "HEAD"]);
         },
       },
     );
