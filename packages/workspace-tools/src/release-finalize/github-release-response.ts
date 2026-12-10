@@ -1,3 +1,4 @@
+import type { GitHubRelease } from "../release-publication/release-record.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import type { StagedGitHubRelease } from "./finalize-staged-releases.js";
 import type { ReleaseAsset } from "../release-publication/release-artifact.js";
@@ -62,5 +63,14 @@ export function validateStagedReleaseRecord(
     if (ids.has(asset.id)) throw Error("Duplicate GitHub release asset ID");
     ids.add(asset.id);
   }
+  return record;
+}
+
+/** Require the identity and URL used by release-record reconciliation. */
+export function validateReleaseRecordResponse(value: unknown, expectedId?: number): GitHubRelease {
+  const record = validateGitHubReleaseRecord(value) as GitHubRelease;
+  if ((expectedId !== undefined && record.id !== expectedId) ||
+      typeof record.html_url !== "string" || !record.html_url || /[\r\n\0]/.test(record.html_url))
+    throw Error("Invalid release record response");
   return record;
 }
