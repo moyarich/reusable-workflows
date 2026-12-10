@@ -1,3 +1,4 @@
+import { escapeMarkdownCell, renderMarkdownJson, renderMarkdownTable } from "../markdown/render.js";
 import type { RecoveryReleaseBackup } from "./recovery-release-backup.js";
 
 export interface RecoveryReportRegistry {
@@ -15,22 +16,6 @@ export interface RestoreRecoveryReport {
   status: "matched" | "not-required";
   matchedRegistry: string;
   attempts: unknown[];
-}
-
-/** Escape untrusted values before inserting them into Markdown table cells. */
-function cell(value: string): string {
-  return value
-    .replace(/[\r\n]/g, " ")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\|/g, "&#124;")
-    .replace(/`/g, "&#96;");
-}
-
-function jsonBlock(value: unknown): string {
-  const json = JSON.stringify(value, null, 2);
-  return "~~~json\n" + json + "\n~~~\n";
 }
 
 /** Render the registry state shared by reset and restore summaries. */
@@ -53,10 +38,10 @@ export function renderRecoveryRegistryReport(
         "| " +
         name +
         " | **" +
-        cell(state) +
+        escapeMarkdownCell(state) +
         "** |" +
         (reset
-          ? " " + (state === "published" ? "block" : "eligible") + " |"
+          ? " " + (state === "missing" ? "eligible" : "block") + " |"
           : ""),
     ),
     "",
@@ -79,7 +64,7 @@ export function renderRestoreMismatchReport(attempts: unknown[]): string {
   return (
     "\n## Artifact equivalence\n\n" +
     "The candidate commit does not reproduce any published registry copy.\n\n" +
-    jsonBlock(attempts)
+    renderMarkdownJson(attempts)
   );
 }
 
@@ -110,23 +95,19 @@ export function renderRestoreRecoveryReport(
     [
       "# Restore release",
       "",
-      "| Setting | Value |",
-      "| --- | --- |",
-      ...rows.map(
-        ([label, value]) => "| " + label + " | `" + cell(value) + "` |",
-      ),
+      renderMarkdownTable(["Setting", "Value"], rows),
       "",
       renderRecoveryRegistryReport(registry, false).trimEnd(),
       "",
       "## Artifact equivalence",
       "",
-      "Status: **" + cell(report.status) + "**",
+      "Status: **" + escapeMarkdownCell(report.status) + "**",
       "",
       report.status === "matched"
-        ? "Matched published copy: `" + cell(report.matchedRegistry) + "`"
+        ? "Matched published copy: " + escapeMarkdownCell(report.matchedRegistry)
         : "No supported registry contains this exact version, so published-artifact equivalence is not required.",
       "",
-      ...(report.attempts.length ? [jsonBlock(report.attempts)] : []),
+      ...(report.attempts.length ? [renderMarkdownJson(report.attempts)] : []),
     ].join("\n") + "\n"
   );
 }

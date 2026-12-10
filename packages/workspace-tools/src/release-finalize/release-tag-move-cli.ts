@@ -4,7 +4,7 @@ import {
   createReleaseTagMoveApi,
   executeReleaseTagMove,
 } from "./release-tag-move.js";
-import { escapeRecoveryAuditCell } from "./recovery-audit-report.js";
+import { renderReleaseTagMoveReport } from "./release-tag-move-report.js";
 
 /** Move a tag using the native package command. */
 export function createReleaseTagMoveCommand(): Command {
@@ -43,17 +43,7 @@ export function createReleaseTagMoveCommand(): Command {
         if (process.env.GITHUB_STEP_SUMMARY)
           appendFileSync(
             process.env.GITHUB_STEP_SUMMARY,
-            [
-              "## Release tag",
-              "",
-              "| Setting | Value |",
-              "| --- | --- |",
-              "| Tag | " + escapeRecoveryAuditCell(tag) + " |",
-              "| Previous commit | " + (result.previous || "missing") + " |",
-              "| Requested commit | " + result.commit + " |",
-              "| Dry run | " + result.dryRun + " |",
-              "",
-            ].join("\n"),
+            renderReleaseTagMoveReport(tag, result),
           );
         console.log(
           result.dryRun
