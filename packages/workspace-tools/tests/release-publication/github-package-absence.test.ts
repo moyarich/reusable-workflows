@@ -1,7 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  verifyGitHubPackageAbsence,
-} from "../../src/release-publication/github-package-absence.js";
+import { verifyGitHubPackageAbsence } from "../../src/release-publication/github-package-absence.js";
 import type { RegistryCommand } from "../../src/release-publication/registry-command.js";
 
 test("requires owner identity and complete inventory", () => {

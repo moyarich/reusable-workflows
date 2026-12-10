@@ -14,7 +14,11 @@ export type RegistryCommand = (
 ) => string;
 
 /** Execute registry discovery commands with explicit credentials and bounded output. */
-export const executeRegistryCommand: RegistryCommand = (command, args, options) => {
+export const executeRegistryCommand: RegistryCommand = (
+  command,
+  args,
+  options,
+) => {
   if (command === "gh") return executeGitHubApi(args, options);
   if (command !== "npm") throw Error("Unsupported registry command");
   return execFileSync("npm", args, { ...options, maxBuffer: 64 * 1024 * 1024 });
@@ -22,10 +26,13 @@ export const executeRegistryCommand: RegistryCommand = (command, args, options) 
 
 /** Recognize structured npm not-found errors without treating arbitrary diagnostics as absence. */
 export function npmRegistryErrorCode(error: unknown): string | undefined {
-  if (!error || typeof error !== "object" || !("stdout" in error)) return undefined;
+  if (!error || typeof error !== "object" || !("stdout" in error))
+    return undefined;
   try {
     const response = JSON.parse(String(error.stdout));
-    return typeof response?.error?.code === "string" ? response.error.code : undefined;
+    return typeof response?.error?.code === "string"
+      ? response.error.code
+      : undefined;
   } catch {
     return undefined;
   }

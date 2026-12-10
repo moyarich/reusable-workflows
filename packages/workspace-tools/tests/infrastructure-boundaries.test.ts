@@ -60,7 +60,12 @@ test("release features delegate Git and GitHub execution to shared infrastructur
         )
           return;
         // Registry discovery injects a command contract; production uses registry infrastructure.
-        if (source.fileName.endsWith("/github-package-absence.ts") && callee === "run" && command.text === "gh") return;
+        if (
+          source.fileName.endsWith("/github-package-absence.ts") &&
+          callee === "run" &&
+          command.text === "gh"
+        )
+          return;
         // Restrict direct child-process calls and generic command dispatchers.
         if (
           /^(?:.*\.)?(?:execFileSync|execFile|spawnSync|spawn|run|command)$/.test(

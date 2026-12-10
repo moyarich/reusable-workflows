@@ -1,4 +1,7 @@
-import { executeRegistryCommand, type RegistryCommand } from "./registry-command.ts";
+import {
+  executeRegistryCommand,
+  type RegistryCommand,
+} from "./registry-command.ts";
 import {
   parseGitHubApiPages,
   githubApiPaginationArgs,
@@ -25,8 +28,7 @@ export function verifyGitHubPackageAbsence(
     encoding: "utf8" as const,
     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
   };
-  const request = (args: string[]) =>
-    run("gh", args, options);
+  const request = (args: string[]) => run("gh", args, options);
   try {
     const account = JSON.parse(request(["api", "user"]));
     if (account?.login?.toLowerCase() !== owner.toLowerCase()) {

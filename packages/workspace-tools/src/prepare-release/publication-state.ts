@@ -1,7 +1,9 @@
+import { verifyGitHubPackageAbsence } from "../release-publication/github-package-absence.ts";
 import {
-  verifyGitHubPackageAbsence,
-} from "../release-publication/github-package-absence.ts";
-import { executeRegistryCommand, npmRegistryErrorCode, type RegistryCommand } from "../release-publication/registry-command.ts";
+  executeRegistryCommand,
+  npmRegistryErrorCode,
+  type RegistryCommand,
+} from "../release-publication/registry-command.ts";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
 
