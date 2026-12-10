@@ -42,6 +42,7 @@ export function discoverPublishedVersions(
   packages: WorkspacePackage[],
   run?: RegistryCommand,
 ): PublishedVersions {
+  const runRegistry: RegistryCommand = run ?? execFileSync;
   const published: PublishedVersions = Object.create(null);
   for (const pkg of packages) {
     const name = pkg.manifest.name;
@@ -58,7 +59,7 @@ export function discoverPublishedVersions(
       args.push("--registry", pkg.manifest.publishConfig.registry);
     let raw;
     try {
-      raw = (run ?? execFileSync)("npm", args, {
+      raw = runRegistry("npm", args, {
         cwd: root,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],

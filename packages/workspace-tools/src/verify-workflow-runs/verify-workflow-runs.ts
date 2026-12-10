@@ -1,12 +1,10 @@
-import { githubApiRequestHeaders } from "../github-api/request-headers.js";
-import { githubRepositoryPath } from "../github-api/transport.js";
+import { createGitHubRestClient } from "../github-api/rest-client.js";
 /** GitHub API and runner output adapter for workflow verification. */
 import { appendFileSync } from "node:fs";
 import { basename } from "node:path";
 import type { VerificationWorkflowRun } from "./select-run.js";
 import { selectRun, validateRun } from "./select-run.js";
 
-const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const WORKFLOW_PATH_PATTERN = /^\.github\/workflows\/[A-Za-z0-9_.-]+\.ya?ml$/;
 const PAGE_SIZE = 100;
@@ -41,9 +39,7 @@ export async function verify({
   apiRoot,
   request = fetch,
 }: VerifyOptions): Promise<VerifiedRun[]> {
-  if (!REPOSITORY_PATTERN.test(repository)) {
-    throw new Error("Invalid repository");
-  }
+  const client = createGitHubRestClient({ root: apiRoot, repository, token, request });
   if (!SHA_PATTERN.test(sha)) throw new Error("Invalid exact commit SHA");
   if (!branch) throw new Error("Branch is required");
   if (
@@ -55,30 +51,23 @@ export async function verify({
     );
   }
 
-  const headers = githubApiRequestHeaders(token);
   const output: VerifiedRun[] = [];
 
   for (const path of workflows) {
     const runs: VerificationWorkflowRun[] = [];
 
     for (let page = 1; ; page++) {
-      const url = new URL(
-        `${apiRoot}/${githubRepositoryPath(repository)}/actions/workflows/${basename(path)}/runs`,
+      const response = await client.get(
+        `actions/workflows/${basename(path)}/runs`,
+        { event, head_sha: sha, per_page: String(PAGE_SIZE), page: String(page) },
       );
-      url.search = new URLSearchParams({
-        event,
-        head_sha: sha,
-        per_page: String(PAGE_SIZE),
-        page: String(page),
-      }).toString();
-
-      const response = await request(url, { headers });
       if (!response.ok) {
         throw new Error(`GitHub API returned ${response.status} for ${path}`);
       }
-      const { workflow_runs = [] } = (await response.json()) as {
+      const { workflow_runs } = (await response.json()) as {
         workflow_runs?: VerificationWorkflowRun[];
       };
+      if (!Array.isArray(workflow_runs)) throw Error("Invalid workflow run inventory");
       runs.push(...workflow_runs);
       if (workflow_runs.length < PAGE_SIZE) break;
     }

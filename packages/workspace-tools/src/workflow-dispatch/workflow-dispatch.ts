@@ -1,5 +1,4 @@
-import { githubApiRequestHeaders } from "../github-api/request-headers.js";
-import { githubRepositoryPath } from "../github-api/transport.js";
+import { createGitHubRestClient } from "../github-api/rest-client.js";
 import type { DispatchWorkflowRun } from "./dispatch-rules.js";
 import {
   assertRun,
@@ -39,23 +38,16 @@ export async function dispatchAndWait({
   pause = sleep,
   root = env("GITHUB_API_URL") || apiRoot,
 }: DispatchOptions) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository))
-    throw new Error("Invalid repository");
+  const client = createGitHubRestClient({ root, repository, token, request });
   if (!/^[\w.-]+\.ya?ml$/.test(workflow))
     throw new Error("Invalid workflow filename");
   if (!/^[0-9a-f]{40}$/i.test(sha)) throw new Error("Invalid healed SHA");
   if (!branch) throw new Error("Missing branch");
   if (!(timeoutSeconds > 0 && pollSeconds > 0))
     throw new Error("Polling values must be positive");
-  const headers = githubApiRequestHeaders(token, true);
-  const base = `${root}/${githubRepositoryPath(repository)}`;
-  const dispatched = await request(
-    `${base}/actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ ref: branch, inputs, return_run_details: true }),
-    },
+  const dispatched = await client.post(
+    `actions/workflows/${encodeURIComponent(workflow)}/dispatches`,
+    { ref: branch, inputs, return_run_details: true },
   );
   if (!dispatched.ok)
     throw new Error(`Workflow dispatch failed: HTTP ${dispatched.status}`);
@@ -78,7 +70,7 @@ export async function dispatchAndWait({
   while (true) {
     let run: DispatchWorkflowRun | undefined;
     try {
-      const response = await request(`${base}/actions/runs/${id}`, { headers });
+      const response = await client.get(`actions/runs/${id}`);
       if (!response.ok) throw new Error(`Run lookup HTTP ${response.status}`);
       failures = 0;
       run = (await response.json()) as DispatchWorkflowRun;
