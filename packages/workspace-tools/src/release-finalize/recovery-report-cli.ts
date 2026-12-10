@@ -1,3 +1,4 @@
+import { appendActionSummary } from "../github-actions/summary.js";
 import { Argument, Command } from "commander";
 import { readFileSync } from "node:fs";
 import {
@@ -6,6 +7,7 @@ import {
 } from "./release-delete-report.js";
 import {
   renderRecoveryRegistryReport,
+  renderRecoveryStageResult,
   renderResetBlockedReport,
   renderRestoreMismatchReport,
   renderRestoreRecoveryReport,
@@ -21,9 +23,33 @@ export function createRecoveryReportCommand(): Command {
         "restore-mismatch",
         "restore",
         "delete",
+        "reset-result",
+        "restore-result",
       ]),
     )
     .action((report: string) => {
+      if (report === "reset-result" || report === "restore-result") {
+        const env = process.env;
+        const result = renderRecoveryStageResult(
+          report === "reset-result" ? "reset" : "restore",
+          {
+            dryRun: env.DRY_RUN === "true",
+            resolved: env.RESOLVE_RESULT ?? "",
+            blocked: env.BLOCKED === "true",
+            auditFinalized: env.AUDIT_FINALIZED === "true",
+            skipFinalized: env.SKIP_FINALIZED === "true",
+            reset: env.RESET_RESULT,
+            deleted: env.DELETE_RESULT,
+            restored: env.RESTORE_RESULT,
+            drafted: env.DRAFT_RESULT,
+            seedSha: env.SEED_SHA,
+            suggestedSeedSha: env.SUGGESTED_SEED_SHA,
+          },
+        );
+        appendActionSummary(result.summary);
+        if (!result.success) process.exitCode = 1;
+        return;
+      }
       if (report === "reset-blocked") {
         process.stdout.write(renderResetBlockedReport());
         return;

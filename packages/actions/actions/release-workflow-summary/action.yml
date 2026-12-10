@@ -1,0 +1,104 @@
+name: Render GitHub release summary
+description: Render GitHub release summary using installed Workspace Tools.
+inputs:
+  target-scope:
+    description: target scope.
+    required: false
+    default: ""
+  artifact-type:
+    description: artifact type.
+    required: false
+    default: ""
+  version:
+    description: version.
+    required: false
+    default: ""
+  release-tag:
+    description: release tag.
+    required: false
+    default: ""
+  release-name:
+    description: release name.
+    required: false
+    default: ""
+  target-ref:
+    description: target ref.
+    required: false
+    default: ""
+  dry-run:
+    description: dry run.
+    required: false
+    default: ""
+  create-tag:
+    description: create tag.
+    required: false
+    default: ""
+  major-tag:
+    description: major tag.
+    required: false
+    default: ""
+  update-major-tag:
+    description: update major tag.
+    required: false
+    default: ""
+  draft:
+    description: draft.
+    required: false
+    default: ""
+  content-source:
+    description: content source.
+    required: false
+    default: ""
+  release-url:
+    description: release url.
+    required: false
+    default: ""
+  release-status:
+    description: release status.
+    required: false
+    default: ""
+  release-action:
+    description: release action.
+    required: false
+    default: ""
+  validation-outcome:
+    description: validation outcome.
+    required: false
+    default: ""
+  tag-conflict:
+    description: tag conflict.
+    required: false
+    default: ""
+  changelog-section-file:
+    description: changelog section file.
+    required: false
+    default: ""
+  release-content-file:
+    description: release content file.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        TARGET_SCOPE: ${{ inputs.target-scope }}
+        ARTIFACT_TYPE: ${{ inputs.artifact-type }}
+        VERSION: ${{ inputs.version }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        RELEASE_NAME: ${{ inputs.release-name }}
+        TARGET_REF: ${{ inputs.target-ref }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        CREATE_TAG: ${{ inputs.create-tag }}
+        MAJOR_TAG: ${{ inputs.major-tag }}
+        UPDATE_MAJOR_TAG: ${{ inputs.update-major-tag }}
+        DRAFT: ${{ inputs.draft }}
+        CONTENT_SOURCE: ${{ inputs.content-source }}
+        RELEASE_URL: ${{ inputs.release-url }}
+        RELEASE_STATUS: ${{ inputs.release-status }}
+        RELEASE_ACTION: ${{ inputs.release-action }}
+        VALIDATION_OUTCOME: ${{ inputs.validation-outcome }}
+        TAG_CONFLICT: ${{ inputs.tag-conflict }}
+        CHANGELOG_SECTION_FILE: ${{ inputs.changelog-section-file }}
+        RELEASE_CONTENT_FILE: ${{ inputs.release-content-file }}
+      run: workspace-tools release-workflow-summary github-release

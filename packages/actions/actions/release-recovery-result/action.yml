@@ -1,0 +1,66 @@
+name: Render recovery stage result
+description: Summarize recovery job outcomes and enforce successful completion.
+inputs:
+  operation:
+    description: Recovery operation (reset-result or restore-result).
+    required: true
+  dry-run:
+    description: Preview mode.
+    required: true
+  resolve-result:
+    description: Resolution job result.
+    required: true
+  blocked:
+    description: Reset blocked.
+    required: false
+    default: ""
+  reset-result:
+    description: Reset job result.
+    required: false
+    default: ""
+  audit-finalized:
+    description: Finalized release audit only.
+    required: false
+    default: ""
+  skip-finalized:
+    description: Skip finalized releases.
+    required: false
+    default: ""
+  delete-result:
+    description: Deletion job result.
+    required: false
+    default: ""
+  restore-result:
+    description: Restore tag job result.
+    required: false
+    default: ""
+  draft-result:
+    description: Draft creation job result.
+    required: false
+    default: ""
+  seed-sha:
+    description: Existing seed SHA.
+    required: false
+    default: ""
+  suggested-seed-sha:
+    description: Suggested seed SHA.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        OPERATION: ${{ inputs.operation }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        RESOLVE_RESULT: ${{ inputs.resolve-result }}
+        BLOCKED: ${{ inputs.blocked }}
+        RESET_RESULT: ${{ inputs.reset-result }}
+        AUDIT_FINALIZED: ${{ inputs.audit-finalized }}
+        SKIP_FINALIZED: ${{ inputs.skip-finalized }}
+        DELETE_RESULT: ${{ inputs.delete-result }}
+        RESTORE_RESULT: ${{ inputs.restore-result }}
+        DRAFT_RESULT: ${{ inputs.draft-result }}
+        SEED_SHA: ${{ inputs.seed-sha }}
+        SUGGESTED_SEED_SHA: ${{ inputs.suggested-seed-sha }}
+      run: workspace-tools recovery-report "$OPERATION"

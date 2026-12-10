@@ -1,0 +1,24 @@
+name: Validate npm preparation inputs
+description: Validate npm preparation inputs using installed Workspace Tools.
+inputs:
+  version-mode:
+    description: version mode.
+    required: false
+    default: ""
+  version-bump:
+    description: version bump.
+    required: false
+    default: ""
+  exact-version:
+    description: exact version.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION_MODE: ${{ inputs.version-mode }}
+        VERSION_BUMP: ${{ inputs.version-bump }}
+        EXACT_VERSION: ${{ inputs.exact-version }}
+      run: workspace-tools npm-preparation-input

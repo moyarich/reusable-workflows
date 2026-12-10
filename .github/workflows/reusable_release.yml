@@ -185,6 +185,7 @@ jobs:
           sparse-checkout: actions
           sparse-checkout-cone-mode: false
       - name: Install version-matched Workspace Tools package
+        id: workspace-tools
         uses: ./.github/reusable-workflows-runtime/actions/setup-workspace-tools
         with:
           workspace-tools-source: checkout:upstream;sha:${{ job.workflow_sha }}
@@ -242,25 +243,20 @@ jobs:
       - name: Create immutable tag
         if: ${{ !inputs.dry-run && inputs.create-tag && steps.state.outputs.tag-exists != 'true' }}
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git tag "$RELEASE_TAG" HEAD
-          git push origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+          GH_TOKEN: ${{ github.token }}
+        uses: ./.github/reusable-workflows-runtime/actions/release-tag-operation
+        with:
+          operation: create
+          tag: ${{ inputs.release-tag }}
 
       - name: Verify immutable release tag
         if: ${{ !inputs.dry-run && inputs.create-tag }}
         env:
-          RELEASE_TAG: ${{ inputs.release-tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG" --force
-          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)" || {
-            echo "::error::Release tag does not point to the requested target commit"
-            exit 1
-          }
+          GH_TOKEN: ${{ github.token }}
+        uses: ./.github/reusable-workflows-runtime/actions/release-tag-operation
+        with:
+          operation: verify
+          tag: ${{ inputs.release-tag }}
 
       - name: Ensure GitHub Release
         id: release
@@ -282,86 +278,31 @@ jobs:
         if: ${{ !inputs.dry-run && inputs.update-major-tag && !inputs.draft && steps.release.outputs.status == 'published' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          MAJOR_TAG: ${{ inputs.major-tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # GitHub protects tags associated with immutable releases.
-          IMMUTABLE_ALIAS="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r --arg tag "$MAJOR_TAG" '[.[][] | select(.tag_name == $tag and .immutable == true)] | length')"
-          if [ "$IMMUTABLE_ALIAS" -gt 0 ]; then
-            echo "::error::Cannot move $MAJOR_TAG: an immutable GitHub Release uses this tag."
-            exit 1
-          fi
-          git tag --force "$MAJOR_TAG" HEAD
-          git push --force origin "refs/tags/$MAJOR_TAG:refs/tags/$MAJOR_TAG"
+        uses: ./.github/reusable-workflows-runtime/actions/release-tag-operation
+        with:
+          operation: move-major
+          tag: ${{ inputs.major-tag }}
 
       - name: GitHub Release summary
-        if: ${{ always() }}
-        env:
-          CHANGELOG_SECTION_FILE: ${{ steps.notes.outputs.changelog-section-file }}
-          RELEASE_CONTENT_FILE: ${{ steps.notes.outputs.release-content-file }}
-          CONTENT_SOURCE: ${{ steps.notes.outputs.source || 'unresolved' }}
-          RELEASE_URL: ${{ steps.release.outputs.url }}
-          RELEASE_STATUS: ${{ steps.release.outputs.status }}
-          RELEASE_ACTION: ${{ steps.release.outputs.action }}
-          VALIDATION_OUTCOME: ${{ steps.state.outcome }}
-          TAG_CONFLICT: ${{ steps.state.outputs.tag-conflict || 'false' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          printf '\nDraft lifecycle outcome: **%s**. Drafts removed: 0.\n' "${RELEASE_ACTION:-skipped}" >> "$GITHUB_STEP_SUMMARY"
-          {
-            echo "# GitHub Release"
-            echo
-            echo "| Setting | Value |"
-            echo "| --- | --- |"
-            printf '| Target scope | %s |\n' "${{ inputs.target-scope || 'legacy' }}"
-            printf '| Artifact type | %s |\n' "${{ inputs.artifact-type || 'legacy' }}"
-            printf '| Version | `%s` |\n' "${{ inputs.version }}"
-            printf '| Immutable tag | `%s` |\n' "${{ inputs.release-tag }}"
-            printf '| Release name | `%s` |\n' "${{ inputs.release-name }}"
-            printf '| Target ref | `%s` |\n' "${{ inputs.target-ref }}"
-            printf '| Dry run | **%s** |\n' "${{ inputs.dry-run }}"
-            printf '| Create immutable tag | **%s** |\n' "${{ inputs.create-tag }}"
-            printf '| Major alias | `%s` |\n' "${{ inputs.major-tag }}"
-            printf '| Update major alias | **%s** |\n' "${{ inputs.update-major-tag }}"
-            printf '| Final release state | **%s** |\n' "${{ inputs.draft && 'draft' || 'published' }}"
-            printf '| Release content source | `%s` |\n' "$CONTENT_SOURCE"
-
-            if [ "$VALIDATION_OUTCOME" = "failure" ]; then
-              echo "| Result | **failed validation** |"
-              echo "| GitHub Release | _not mutated_ |"
-            elif [ "${{ inputs.dry-run }}" = "true" ]; then
-              echo "| Result | **preview** |"
-              if [ "$TAG_CONFLICT" = "true" ]; then
-                echo "| Existing tag | **Points to a different commit; real release would be blocked** |"
-              fi
-              echo "| GitHub Release | _not mutated_ |"
-            else
-              printf '| Result | **%s** |\n' "${RELEASE_STATUS:-unresolved}"
-              if [ -n "$RELEASE_URL" ]; then
-                printf '| GitHub Release | [Open release](%s) |\n' "$RELEASE_URL"
-              else
-                echo "| GitHub Release | unavailable |"
-              fi
-            fi
-
-            echo
-            echo "## CHANGELOG.md content"
-            echo
-            if [ -n "$CHANGELOG_SECTION_FILE" ] && [ -s "$CHANGELOG_SECTION_FILE" ]; then
-              cat "$CHANGELOG_SECTION_FILE"
-            else
-              echo "> No matching `CHANGELOG.md` section was found for `${{ inputs.version }}`."
-            fi
-
-            echo
-            echo "## GitHub Release content"
-            echo
-            if [ -n "$RELEASE_CONTENT_FILE" ] && [ -s "$RELEASE_CONTENT_FILE" ]; then
-              cat "$RELEASE_CONTENT_FILE"
-            else
-              echo "> Release content could not be resolved."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ always() && steps.workspace-tools.outcome == 'success' }}
+        uses: ./.github/reusable-workflows-runtime/actions/release-workflow-summary
+        with:
+          target-scope: ${{ inputs.target-scope }}
+          artifact-type: ${{ inputs.artifact-type }}
+          version: ${{ inputs.version }}
+          release-tag: ${{ inputs.release-tag }}
+          release-name: ${{ inputs.release-name }}
+          target-ref: ${{ inputs.target-ref }}
+          dry-run: ${{ inputs.dry-run }}
+          create-tag: ${{ inputs.create-tag }}
+          major-tag: ${{ inputs.major-tag }}
+          update-major-tag: ${{ inputs.update-major-tag }}
+          draft: ${{ inputs.draft }}
+          content-source: ${{ steps.notes.outputs.source }}
+          release-url: ${{ steps.release.outputs.url }}
+          release-status: ${{ steps.release.outputs.status }}
+          release-action: ${{ steps.release.outputs.action }}
+          validation-outcome: ${{ steps.state.outcome }}
+          tag-conflict: ${{ steps.state.outputs.tag-conflict }}
+          changelog-section-file: ${{ steps.notes.outputs.changelog-section-file }}
+          release-content-file: ${{ steps.notes.outputs.release-content-file }}

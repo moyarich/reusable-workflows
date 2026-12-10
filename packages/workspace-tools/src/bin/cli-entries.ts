@@ -1,3 +1,6 @@
+import { createNpmPreparationInputCommand } from "../prepare-release/npm-preparation-input-cli.js";
+import { createReleaseWorkflowSummaryCommand } from "../release-finalize/release-workflow-summary-cli.js";
+import { createReleaseTagOperationCommand } from "../release-finalize/release-tag-operation-cli.js";
 import { createRecoveryReportCommand } from "../release-finalize/recovery-report-cli.js";
 /** Importable root Commander CLI factory. */
 
@@ -120,6 +123,9 @@ export function createRootCliCommand(): Command {
   program.addCommand(createReleaseDeleteOperationCommand());
   program.addCommand(createReleaseResetOperationCommand());
   program.addCommand(createReleaseTagMoveCommand());
+  program.addCommand(createReleaseTagOperationCommand());
+  program.addCommand(createNpmPreparationInputCommand());
+  program.addCommand(createReleaseWorkflowSummaryCommand());
   program.addCommand(createRecoveryOutputsCommand());
   program.addCommand(createRecoveryReportCommand());
   program.addCommand(createPublicationGuardsCommand());

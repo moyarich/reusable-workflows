@@ -1,7 +1,10 @@
+import { appendActionOutputs } from "../github-actions/outputs.js";
+import { requireActionEnvironment } from "../github-actions/environment.js";
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import {
   createPreparationBranch,
+  openNpmPreparationPullRequest,
   pushPreparationBranch,
   createPreparationPullRequest,
   runPreparationCommand,
@@ -41,5 +44,23 @@ export function createPreparationPrOperationsCommand(): Command {
         }),
       );
     });
+  program.command("open-npm").action(() => {
+    const env = process.env;
+    const output = requireActionEnvironment(env, "GITHUB_OUTPUT");
+    const url = openNpmPreparationPullRequest(runPreparationCommand, {
+      repository: env.GITHUB_REPOSITORY || "",
+      base: env.BASE || "",
+      branch: env.PREPARE_BRANCH || "",
+      packageName: env.PACKAGE_SELECTOR || "",
+      version: env.PACKAGE_VERSION || "",
+      runUrl:
+        (env.GITHUB_SERVER_URL || "") +
+        "/" +
+        env.GITHUB_REPOSITORY +
+        "/actions/runs/" +
+        env.GITHUB_RUN_ID,
+    });
+    appendActionOutputs(output, { url });
+  });
   return program;
 }
