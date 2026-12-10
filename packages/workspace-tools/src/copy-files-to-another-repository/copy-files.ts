@@ -144,7 +144,10 @@ export function copyFiles(options: CopyOptions): {
   const authenticatedGit = (...args: string[]) =>
     git("-c", "http.extraheader=" + auth, ...args);
   const github = (...args: string[]) =>
-    executeGitHubCommand(args, { cwd: destination, env: { ...process.env, GH_TOKEN: options.token } });
+    executeGitHubCommand(args, {
+      cwd: destination,
+      env: { ...process.env, GH_TOKEN: options.token },
+    });
   const existingPullRequest = (): { url?: string; title?: string } =>
     JSON.parse(
       github(

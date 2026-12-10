@@ -1,4 +1,9 @@
-import { execFileSync, spawnSync, type ExecFileSyncOptions, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
+import {
+  execFileSync,
+  spawnSync,
+  type ExecFileSyncOptions,
+  type SpawnSyncOptionsWithStringEncoding,
+} from "node:child_process";
 
 export type GitCommand = (args: string[]) => string;
 
@@ -16,11 +21,17 @@ export function createGitCommand(root?: string, trim = true): GitCommand {
 }
 
 /** Execute a Git mutation with caller-selected output handling. */
-export function executeGitMutation(args: string[], options: ExecFileSyncOptions = {}): void {
+export function executeGitMutation(
+  args: string[],
+  options: ExecFileSyncOptions = {},
+): void {
   execFileSync("git", args, { maxBuffer: 64 * 1024 * 1024, ...options });
 }
 
 /** Inspect Git exit status without interpreting an unsuccessful lookup as a thrown exception. */
-export function inspectGitCommand(args: string[], options: SpawnSyncOptionsWithStringEncoding) {
+export function inspectGitCommand(
+  args: string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+) {
   return spawnSync("git", args, options);
 }

@@ -73,7 +73,10 @@ export function trackedWorkspaceManifestFiles(
 ): string[] {
   if (!patterns.length) return [];
   const matches = workspaceMatcher(patterns);
-  const output = createGitCommand(root, false)(["ls-files", "--cached", "-z", "--", ":(glob)**/package.json"]);
+  const output = createGitCommand(
+    root,
+    false,
+  )(["ls-files", "--cached", "-z", "--", ":(glob)**/package.json"]);
   return [...new Set(output.split("\0").filter(Boolean))]
     .filter((file) => {
       const directory = path.posix.dirname(file);

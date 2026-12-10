@@ -159,7 +159,11 @@ export async function planWorkspacePrepareRelease(
         throw error;
       const prefixes = [target.manifest.name + "@", target.directory + "@"];
       if (target.directory === ".") prefixes.push("v");
-      const tags = createGitCommand(root)(["tag", "--list", ...prefixes.map((p) => p + "*")]);
+      const tags = createGitCommand(root)([
+        "tag",
+        "--list",
+        ...prefixes.map((p) => p + "*"),
+      ]);
       const current = target.manifest.version;
       const initial = values.initialVersion;
       if (

@@ -52,7 +52,16 @@ export function githubRepositoryPath(repository: string): string {
 }
 
 /** Execute non-API GitHub CLI commands with inherited or explicitly scoped authentication. */
-export function executeGitHubCommand(args: string[], options: Pick<GitHubApiExecutionOptions, "cwd" | "env" | "maxBuffer"> = {}): string {
-  if (!args.length || args[0] === "api") throw Error("Expected a non-API GitHub CLI command");
-  return execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024, ...options });
+export function executeGitHubCommand(
+  args: string[],
+  options: Pick<GitHubApiExecutionOptions, "cwd" | "env" | "maxBuffer"> = {},
+): string {
+  if (!args.length || args[0] === "api")
+    throw Error("Expected a non-API GitHub CLI command");
+  return execFileSync("gh", args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+    ...options,
+  });
 }

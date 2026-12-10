@@ -1,4 +1,8 @@
-import { executeGitMutation, inspectGitCommand, createGitCommand } from "../git/command.ts";
+import {
+  executeGitMutation,
+  inspectGitCommand,
+  createGitCommand,
+} from "../git/command.ts";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import {
   execFileSync,
@@ -455,7 +459,12 @@ function tagState(root: string, tag: string) {
 }
 
 function previousReleaseRef(root: string, selector: string): string | null {
-  const tags = createGitCommand(root)(["tag", "--list", `${selector}@*`, "--sort=-version:refname"]);
+  const tags = createGitCommand(root)([
+    "tag",
+    "--list",
+    `${selector}@*`,
+    "--sort=-version:refname",
+  ]);
 
   const tag = tags.split("\n").find(Boolean);
 
@@ -463,7 +472,14 @@ function previousReleaseRef(root: string, selector: string): string | null {
     return tag;
   }
 
-  const commit = createGitCommand(root)(["log", "-n", "1", "--format=%H", "--grep", `^release: ${selector}@[0-9]`]);
+  const commit = createGitCommand(root)([
+    "log",
+    "-n",
+    "1",
+    "--format=%H",
+    "--grep",
+    `^release: ${selector}@[0-9]`,
+  ]);
 
   return commit || null;
 }
@@ -490,7 +506,13 @@ function packageChanges(
 ): string[] {
   const range = previousRef ? `${previousRef}..HEAD` : "HEAD";
 
-  const log = createGitCommand(root)(["log", range, "--format=%B%x1e", "--", pkg.directory]);
+  const log = createGitCommand(root)([
+    "log",
+    range,
+    "--format=%B%x1e",
+    "--",
+    pkg.directory,
+  ]);
 
   return log
     ? log
@@ -670,9 +692,7 @@ export function release(argument: string, options: ReleaseOptions = {}) {
     throw new Error(`${pkg.manifest.name} is private and cannot be released.`);
   }
 
-  if (
-    createGitCommand(root)(["status", "--porcelain"])
-  ) {
+  if (createGitCommand(root)(["status", "--porcelain"])) {
     throw new Error(
       "Working tree must be clean before creating a package release.",
     );
@@ -768,13 +788,13 @@ ${plan.changelog.section}`);
       ...operationRunOptions,
     });
 
-    executeGitMutation( ["commit", "-m", `release: ${plan.identity.tagName}`], {
+    executeGitMutation(["commit", "-m", `release: ${plan.identity.tagName}`], {
       cwd: root,
       ...operationRunOptions,
     });
   }
 
-  executeGitMutation( ["tag", plan.identity.tagName], {
+  executeGitMutation(["tag", plan.identity.tagName], {
     cwd: root,
     ...operationRunOptions,
   });

@@ -33,15 +33,21 @@ export function hasChangesSinceRelease(
     ];
     if (!tags.length) return true;
     const latest = createGitCommand(root)([
-        "for-each-ref",
-        "--sort=-creatordate",
-        "--format=%(refname:short)",
-        ...tags.map((tag) => `refs/tags/${tag}`),
-      ])
+      "for-each-ref",
+      "--sort=-creatordate",
+      "--format=%(refname:short)",
+      ...tags.map((tag) => `refs/tags/${tag}`),
+    ])
       .trim()
       .split("\n")[0];
     if (!latest) return true;
-    const files = createGitCommand(root)(["diff", "--name-only", latest, "--", directory])
+    const files = createGitCommand(root)([
+      "diff",
+      "--name-only",
+      latest,
+      "--",
+      directory,
+    ])
       .trim()
       .split("\n")
       .filter(Boolean);
