@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -73,11 +73,7 @@ export function trackedWorkspaceManifestFiles(
 ): string[] {
   if (!patterns.length) return [];
   const matches = workspaceMatcher(patterns);
-  const output = execFileSync(
-    "git",
-    ["ls-files", "--cached", "-z", "--", ":(glob)**/package.json"],
-    { cwd: root, encoding: "utf8" },
-  );
+  const output = createGitCommand(root, false)(["ls-files", "--cached", "-z", "--", ":(glob)**/package.json"]);
   return [...new Set(output.split("\0").filter(Boolean))]
     .filter((file) => {
       const directory = path.posix.dirname(file);

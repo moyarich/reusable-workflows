@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 
 /** Determine whether a scoped package has release-relevant changes since its published tag. */
 export function hasDraftPackageChanges(
@@ -6,8 +6,8 @@ export function hasDraftPackageChanges(
   tag: string,
   cwd = process.cwd(),
 ): boolean {
-  const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd, encoding: "utf8" });
+  const command = createGitCommand(cwd, false);
+  const git = (...args: string[]) => command(args);
   const dir = directory.replace(/\/$/, "");
   const files = git(
     "diff",

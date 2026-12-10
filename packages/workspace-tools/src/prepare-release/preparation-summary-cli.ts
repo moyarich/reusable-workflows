@@ -5,7 +5,7 @@ import type {
   PreparationManifest,
   PreparationReport,
 } from "./preparation-report-types.ts";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import {
   readFileSync,
   appendFileSync,
@@ -25,8 +25,8 @@ export function createPreparationSummaryCommand(): Command {
       : null;
     const env = process.env;
     const config = resolvePreparationReportingConfiguration(env);
-    const git = (...args: string[]) =>
-      execFileSync("git", args, { encoding: "utf8" });
+    const command = createGitCommand(undefined, false);
+    const git = (...args: string[]) => command(args);
     const tracked = git("diff", "--name-only", "-z", "HEAD", "--")
       .split("\0")
       .filter(Boolean);

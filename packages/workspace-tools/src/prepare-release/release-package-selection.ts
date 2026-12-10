@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import semver from "semver";
@@ -116,8 +116,8 @@ export function selectChangedDraftPackages<T extends DraftCandidate>(
   packages: T[],
   bump = "patch",
 ): T[] {
-  const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const command = createGitCommand(root);
+  const git = (...args: string[]) => command(args);
   const manifests = new Map<string, WorkspaceManifest>();
   function manifest(pkg: T): WorkspaceManifest {
     const cached = manifests.get(pkg.name);

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.ts";
 import { readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import {
@@ -145,10 +145,7 @@ export function packageInfo(root: string, selector: string): WorkspacePackage {
  * @throws Error outside a Git checkout or when Git fails.
  */
 export function repositoryRoot(): string {
-  return execFileSync("git", ["rev-parse", "--show-toplevel"], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  return createGitCommand()(["rev-parse", "--show-toplevel"]);
 }
 
 /**

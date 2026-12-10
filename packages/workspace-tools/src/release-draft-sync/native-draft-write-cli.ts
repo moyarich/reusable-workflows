@@ -1,6 +1,6 @@
 import { Command } from "commander";
 import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import { hasDraftPackageChanges } from "./has-draft-package-changes.js";
 import { prepareNativeDraftWrite } from "./prepare-native-draft-write.js";
 
@@ -51,9 +51,7 @@ export function createPrepareNativeDraftWriteCommand(): Command {
         ".github/release-drafter-write.json",
         JSON.stringify(result.config),
       );
-      const head = execFileSync("git", ["rev-parse", "HEAD"], {
-        encoding: "utf8",
-      }).trim();
+      const head = createGitCommand()(["rev-parse", "HEAD"]);
       appendFileSync(e.GITHUB_OUTPUT, "eligible=true\nhead=" + head + "\n");
     });
 }

@@ -1,6 +1,6 @@
 import { Argument, Command } from "commander";
 import { readFileSync, appendFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import { planRepositoryRelease } from "./repository-release-plan.ts";
 
 /** Create the repository-release-plan command. */
@@ -35,9 +35,7 @@ export function createRepositoryReleasePlanCommand(): Command {
         },
         command === "prepare",
       );
-      const sha = execFileSync("git", ["rev-parse", "HEAD"], {
-        encoding: "utf8",
-      }).trim();
+      const sha = createGitCommand()(["rev-parse", "HEAD"]);
       if (env.GITHUB_OUTPUT)
         appendFileSync(
           env.GITHUB_OUTPUT,

@@ -33,7 +33,7 @@ import {
   discoverReleasePreparationPackages,
   selectReleasePreparationPackages,
 } from "./release-preparation-packages.js";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 
 export interface WorkspacePrepareReleaseOptions {
   package: string;
@@ -159,14 +159,7 @@ export async function planWorkspacePrepareRelease(
         throw error;
       const prefixes = [target.manifest.name + "@", target.directory + "@"];
       if (target.directory === ".") prefixes.push("v");
-      const tags = execFileSync(
-        "git",
-        ["tag", "--list", ...prefixes.map((p) => p + "*")],
-        {
-          cwd: root,
-          encoding: "utf8",
-        },
-      ).trim();
+      const tags = createGitCommand(root)(["tag", "--list", ...prefixes.map((p) => p + "*")]);
       const current = target.manifest.version;
       const initial = values.initialVersion;
       if (

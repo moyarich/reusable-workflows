@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.ts";
 
 /** Package-scoped Git history used for release notes. */
 export interface GitReleaseBaseline {
@@ -19,12 +19,8 @@ export function gitReleaseNotes(
   publishedVersion: string | null,
   reportBaseline: (baseline: GitReleaseBaseline) => void = () => {},
 ) {
-  const git = (...args: string[]) =>
-    execFileSync("git", args, {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
+  const command = createGitCommand(root);
+  const git = (...args: string[]) => command(args);
   if (git("rev-parse", "--is-shallow-repository") === "true")
     throw new Error(
       "Git changelog requires full history; fetch tags and unshallow the checkout",

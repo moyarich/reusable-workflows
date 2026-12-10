@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -24,10 +24,7 @@ export function hasChangesSinceRelease(
     const tags = [
       ...new Set(
         prefixes.flatMap((prefix) =>
-          execFileSync("git", ["tag", "--list", `${prefix}@*`], {
-            cwd: root,
-            encoding: "utf8",
-          })
+          createGitCommand(root)(["tag", "--list", `${prefix}@*`])
             .trim()
             .split("\n")
             .filter(Boolean),
@@ -35,30 +32,16 @@ export function hasChangesSinceRelease(
       ),
     ];
     if (!tags.length) return true;
-    const latest = execFileSync(
-      "git",
-      [
+    const latest = createGitCommand(root)([
         "for-each-ref",
         "--sort=-creatordate",
         "--format=%(refname:short)",
         ...tags.map((tag) => `refs/tags/${tag}`),
-      ],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
+      ])
       .trim()
       .split("\n")[0];
     if (!latest) return true;
-    const files = execFileSync(
-      "git",
-      ["diff", "--name-only", latest, "--", directory],
-      {
-        cwd: root,
-        encoding: "utf8",
-      },
-    )
+    const files = createGitCommand(root)(["diff", "--name-only", latest, "--", directory])
       .trim()
       .split("\n")
       .filter(Boolean);
@@ -67,10 +50,7 @@ export function hasChangesSinceRelease(
       files,
       (file) =>
         JSON.parse(
-          execFileSync("git", ["show", `${latest}:${file}`], {
-            cwd: root,
-            encoding: "utf8",
-          }),
+          createGitCommand(root, false)(["show", `${latest}:${file}`]),
         ),
       () => JSON.parse(readFileSync(pkg.file, "utf8")),
     );
