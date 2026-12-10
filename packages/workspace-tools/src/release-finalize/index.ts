@@ -42,3 +42,4 @@ export * from "./recovery-dependencies.js";
 export * from "./release-tag-move-report.js";
 export * from "./staged-release-api.js";
 export * from "./staged-release-archive.js";
+export * from "./staged-release-batch.js";
