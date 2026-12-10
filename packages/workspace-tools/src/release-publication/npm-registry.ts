@@ -1,4 +1,4 @@
-import { executeRegistryCommand } from "./registry-command.js";
+import { executeRegistryCommand } from "./registry-transport.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

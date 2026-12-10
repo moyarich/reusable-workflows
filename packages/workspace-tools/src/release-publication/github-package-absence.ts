@@ -1,7 +1,7 @@
 import {
   executeRegistryCommand,
   type RegistryCommand,
-} from "./registry-command.ts";
+} from "./registry-transport.ts";
 import {
   parseGitHubApiPages,
   githubApiPaginationArgs,

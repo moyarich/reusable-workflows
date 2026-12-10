@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import {
   npmRegistryErrorCode,
   executeRegistryCommand,
-} from "../../src/release-publication/registry-command.js";
+} from "../../src/release-publication/registry-transport.js";
 test("recognizes only structured npm error codes", () => {
   expect(
     npmRegistryErrorCode({ stdout: Buffer.from('{"error":{"code":"E404"}}') }),

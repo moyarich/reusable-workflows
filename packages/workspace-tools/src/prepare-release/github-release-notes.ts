@@ -6,7 +6,7 @@ import {
   githubApiPaginationArgs,
   parseGitHubApiPages,
 } from "../github-api/pagination.ts";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.ts";
 import type { GitReleaseBaseline, NotesPackage } from "./git-release-notes.ts";
 
 interface GitHubDraft {
@@ -60,14 +60,13 @@ export function githubReleaseNotes(
   if (!baseline)
     throw new Error("Git baseline required for pull request notes");
   const range = baseline.range;
-  const commits = execFileSync(
-    "git",
-    ["log", "--format=%H", range, "--", pkg.directory],
-    {
-      cwd: root,
-      encoding: "utf8",
-    },
-  )
+  const commits = createGitCommand(root, true, "inherit")([
+    "log",
+    "--format=%H",
+    range,
+    "--",
+    pkg.directory,
+  ])
     .trim()
     .split("\n")
     .filter(Boolean);

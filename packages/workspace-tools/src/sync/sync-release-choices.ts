@@ -6,7 +6,6 @@ import {
   syncYamlValues,
   type YamlUpdate,
 } from "../sync-yaml-values/sync-yaml-values.js";
-import { InvalidArgumentError } from "commander";
 
 const WORKFLOW_PREFIX = ".github/workflows/";
 const VSCODE_WORKFLOWS = ["publish-vscode-vsx.yml", "publish-vscode.yml"];
@@ -26,14 +25,14 @@ const parseJson = (value: string, fallback: string): unknown => {
   try {
     return JSON.parse(value || fallback);
   } catch {
-    throw new InvalidArgumentError("must be valid JSON");
+    throw new Error("must be valid JSON");
   }
 };
 
 export const parseFileList = (value: string): string[] => {
   const parsed = parseJson(value, "[]");
   if (!Array.isArray(parsed) || parsed.some((x) => typeof x !== "string")) {
-    throw new InvalidArgumentError("must be a JSON array of strings");
+    throw new Error("must be a JSON array of strings");
   }
   return parsed;
 };
