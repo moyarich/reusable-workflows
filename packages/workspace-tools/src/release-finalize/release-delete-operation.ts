@@ -1,3 +1,5 @@
+import { parseGitHubResourceId } from "../github-api/resource-id.js";
+import { isFullGitSha } from "../git/reference.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 import { listGitHubReleases } from "./github-releases.js";
 import {
@@ -39,7 +41,7 @@ export function assertReleaseDeleteRef(
 ): void {
   const known = requireKnownGitHubTagRef(ref);
   const actual = known.state === "present" ? known.sha : "";
-  if (actual !== expectedSha) throw Error("Tag changed since resolution");
+  if ((known.state === "present" && !isFullGitSha(known.sha)) || actual !== expectedSha) throw Error("Tag changed since resolution");
 }
 
 /** Delete only the exact release and reference selected during resolution. */
@@ -51,10 +53,10 @@ export function executeReleaseDelete(
   if (
     !tag ||
     /[\r\n\0]/.test(tag) ||
-    (releaseId && !/^[1-9][0-9]*$/.test(releaseId)) ||
-    (tagSha && !/^[a-f0-9]{40}$/i.test(tagSha))
+    (tagSha && !isFullGitSha(tagSha))
   )
     throw Error("Invalid deletion expectation");
+  if (releaseId) parseGitHubResourceId(releaseId);
   verifyRecoveryMutation(api.releases(), tag, { expectedId: releaseId });
   assertReleaseDeleteRef(api.ref(tag), tagSha);
   if (releaseId) api.deleteRelease(releaseId);

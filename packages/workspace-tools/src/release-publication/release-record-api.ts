@@ -9,7 +9,7 @@ import {
 } from "../github-api/transport.js";
 import { listGitHubReleases } from "../release-finalize/github-releases.js";
 import { validateReleaseRecordResponse } from "../release-finalize/github-release-response.js";
-import { isFullGitSha } from "../git/reference.js";
+import { validateGitHubReferenceResponse } from "../github-api/reference-response.js";
 import type { ReleaseRecordApi } from "./release-record.js";
 
 /** Compose the release-record API using shared transport and response validation. */
@@ -38,19 +38,12 @@ export function createReleaseRecordApi(
     branchCommit: (branch) => {
       if (!branch || /[\r\n\0]/.test(branch))
         throw Error("Invalid release branch");
-      const value = gh([
-        root + "/git/ref/heads/" + encodeURIComponent(branch),
-      ]) as {
-        ref?: unknown;
-        object?: { sha?: unknown; type?: unknown };
-      } | null;
-      if (
-        value?.ref !== "refs/heads/" + branch ||
-        value.object?.type !== "commit" ||
-        !isFullGitSha(value.object.sha)
-      )
+      const value = gh([root + "/git/ref/heads/" + encodeURIComponent(branch)]);
+      try {
+        return validateGitHubReferenceResponse(value, "refs/heads/" + branch, "commit").sha;
+      } catch {
         throw Error("Invalid release branch response");
-      return value.object.sha;
+      }
     },
   };
 }

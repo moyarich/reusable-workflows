@@ -1,4 +1,4 @@
-import { isFullGitSha } from "../git/reference.js";
+import { validateGitHubReferenceResponse } from "../github-api/reference-response.js";
 import { githubApiHttpStatus } from "../github-api/http-error.js";
 import {
   executeGitHubApi,
@@ -28,17 +28,17 @@ export function lookupGitHubTagRef(
     if (githubApiHttpStatus(error) === 404) return { state: "absent" };
     return { state: "unknown", reason: "GitHub tag lookup failed" };
   }
+  let value: unknown;
   try {
-    const result = JSON.parse(response);
-    const sha = result?.object?.sha;
-    if (result?.ref !== "refs/tags/" + tag || !isFullGitSha(sha))
-      return {
-        state: "unknown",
-        reason: "Invalid GitHub tag reference response",
-      };
-    return { state: "present", sha };
+    value = JSON.parse(response);
   } catch {
     return { state: "unknown", reason: "Invalid GitHub tag reference JSON" };
+  }
+  try {
+    const { sha } = validateGitHubReferenceResponse(value, "refs/tags/" + tag);
+    return { state: "present", sha };
+  } catch {
+    return { state: "unknown", reason: "Invalid GitHub tag reference response" };
   }
 }
 

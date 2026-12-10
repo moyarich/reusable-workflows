@@ -1,3 +1,4 @@
+import { isGitHubResourceId, parseGitHubResourceId } from "../github-api/resource-id.js";
 import { assertMutableRelease } from "./immutable-release-policy.js";
 import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
@@ -8,6 +9,7 @@ export function verifyRecoveryMutation<T extends ReleaseCandidate>(
   tag: string,
   options: { expectedId?: string; requireDraft?: boolean } = {},
 ): T | null {
+  if (options.expectedId) parseGitHubResourceId(options.expectedId);
   const { release } = selectRecoveryRelease(releases, [], tag, "package-json");
   if (
     options.expectedId !== undefined &&
@@ -16,8 +18,7 @@ export function verifyRecoveryMutation<T extends ReleaseCandidate>(
     throw Error("Recovery release changed since resolution");
   if (release) {
     if (
-      !Number.isSafeInteger(release.id) ||
-      release.id <= 0 ||
+      !isGitHubResourceId(release.id) ||
       typeof release.draft !== "boolean"
     )
       throw Error("Invalid live recovery release");

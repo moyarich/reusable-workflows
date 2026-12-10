@@ -37,6 +37,7 @@ export function executeReleaseReset(
   releaseId: string,
   dryRun: boolean,
 ): "preview" | "reset" {
+  if (typeof dryRun !== "boolean") throw Error("Invalid reset dry-run flag");
   const releases = api.releases();
   const release: ReleaseResetRecord | null = verifyRecoveryMutation(
     releases,
