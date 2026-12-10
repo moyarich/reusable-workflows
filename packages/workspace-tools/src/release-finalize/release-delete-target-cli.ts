@@ -22,12 +22,12 @@ export function createReleaseDeleteTargetCommand(): Command {
         );
         if (target.state === "ambiguous") {
           appendActionSummary(
-              "## Ambiguous release search\n\n" +
-                target.matches
-                  .map((tag) => "- " + escapeMarkdownCell(tag))
-                  .join("\n") +
-                "\n",
-            );
+            "## Ambiguous release search\n\n" +
+              target.matches
+                .map((tag) => "- " + escapeMarkdownCell(tag))
+                .join("\n") +
+              "\n",
+          );
           throw Error(
             "Release search matched " +
               target.matches.length +

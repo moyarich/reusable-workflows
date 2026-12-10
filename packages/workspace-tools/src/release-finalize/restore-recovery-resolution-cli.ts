@@ -15,10 +15,7 @@ import {
 export function createRestoreRecoveryResolutionCommand(): Command {
   return new Command("restore-recovery-resolution").action(() => {
     const env = process.env;
-    const { input, output } = readRecoveryActionInput(
-      env,
-      repositoryRoot(),
-    );
+    const { input, output } = readRecoveryActionInput(env, repositoryRoot());
     const outcome = resolveRestoreRecovery({
       ...input,
       source: env.RESTORE_SOURCE ?? "",

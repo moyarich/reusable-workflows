@@ -14,13 +14,13 @@ import {
 export function createResetRecoveryResolutionCommand(): Command {
   return new Command("reset-recovery-resolution").action(() => {
     const env = process.env;
-    const { input, output } = readRecoveryActionInput(
-      env,
-      repositoryRoot(),
-    );
+    const { input, output } = readRecoveryActionInput(env, repositoryRoot());
     const outcome = resolveResetRecovery(input);
     const dryRun = input.dryRun;
-    appendActionSummary(renderRecoveryRegistryReport(outcome.registry, true), env);
+    appendActionSummary(
+      renderRecoveryRegistryReport(outcome.registry, true),
+      env,
+    );
     if (outcome.state === "blocked") {
       if (!dryRun)
         throw Error(

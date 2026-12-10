@@ -32,7 +32,10 @@ export function createReleaseTagMoveCommand(): Command {
             tag,
             commit,
             dryRun: requireActionBoolean(options.dryRun, "dry-run"),
-            requireBranchHead: requireActionBoolean(options.requireBranchHead, "require-branch-head"),
+            requireBranchHead: requireActionBoolean(
+              options.requireBranchHead,
+              "require-branch-head",
+            ),
           },
         );
         appendActionSummary(renderReleaseTagMoveReport(tag, result));

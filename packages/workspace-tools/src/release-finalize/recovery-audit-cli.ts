@@ -43,7 +43,14 @@ export function createRecoveryAuditCommand(): Command {
         } else {
           const { snapshot, warnings } = observation;
           writeFileSync("after.json", JSON.stringify(snapshot, null, 2) + "\n");
-          appendActionSummary(renderRecoveryAfterAudit(snapshot, operation, dryRun, options.resolveResult));
+          appendActionSummary(
+            renderRecoveryAfterAudit(
+              snapshot,
+              operation,
+              dryRun,
+              options.resolveResult,
+            ),
+          );
           for (const warning of warnings)
             console.warn(formatActionAnnotation("warning", warning));
         }
