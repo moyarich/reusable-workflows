@@ -2,7 +2,10 @@ import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import { createGitCommand } from "../git/command.js";
 import { resolveGitCommit } from "../git/reference.js";
-import { requireActionEnvironment, requireActionBoolean } from "../github-actions/environment.js";
+import {
+  requireActionEnvironment,
+  requireActionBoolean,
+} from "../github-actions/environment.js";
 import { appendActionOutputs } from "../github-actions/outputs.js";
 import { createReleaseRecordApi } from "./release-record-api.js";
 import { ensureReleaseRecord } from "./release-record.js";

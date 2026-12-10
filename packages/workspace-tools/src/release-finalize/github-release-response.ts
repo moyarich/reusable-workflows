@@ -67,10 +67,17 @@ export function validateStagedReleaseRecord(
 }
 
 /** Require the identity and URL used by release-record reconciliation. */
-export function validateReleaseRecordResponse(value: unknown, expectedId?: number): GitHubRelease {
+export function validateReleaseRecordResponse(
+  value: unknown,
+  expectedId?: number,
+): GitHubRelease {
   const record = validateGitHubReleaseRecord(value) as GitHubRelease;
-  if ((expectedId !== undefined && record.id !== expectedId) ||
-      typeof record.html_url !== "string" || !record.html_url || /[\r\n\0]/.test(record.html_url))
+  if (
+    (expectedId !== undefined && record.id !== expectedId) ||
+    typeof record.html_url !== "string" ||
+    !record.html_url ||
+    /[\r\n\0]/.test(record.html_url)
+  )
     throw Error("Invalid release record response");
   return record;
 }
