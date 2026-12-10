@@ -1,21 +1,9 @@
+import { executeRegistryCommand, type RegistryCommand } from "./registry-command.ts";
 import {
   parseGitHubApiPages,
   githubApiPaginationArgs,
 } from "../github-api/pagination.ts";
 import { githubApiHttpStatus } from "../github-api/http-error.ts";
-import { executeGitHubApi } from "../github-api/transport.ts";
-
-/** Injectable npm command runner for registry discovery. */
-export type RegistryCommand = (
-  command: string,
-  args: string[],
-  options: {
-    cwd: string;
-    encoding: "utf8";
-    stdio: ["ignore", "pipe", "pipe"];
-    env?: NodeJS.ProcessEnv;
-  },
-) => string;
 
 /** Verify a GitHub Packages miss with an owner-wide, authenticated inventory.
  * Repository-scoped tokens cannot prove owner-wide absence; require a
@@ -25,7 +13,7 @@ export function verifyGitHubPackageAbsence(
   root: string,
   packageName: string,
   ownerToken: string | undefined,
-  run?: RegistryCommand,
+  run: RegistryCommand = executeRegistryCommand,
 ): boolean {
   if (!ownerToken) return false;
   const match = /^@([a-z\d-]+)\/([a-z\d._-]+)$/i.exec(packageName);
@@ -38,7 +26,7 @@ export function verifyGitHubPackageAbsence(
     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
   };
   const request = (args: string[]) =>
-    run ? run("gh", args, options) : executeGitHubApi(args, options);
+    run("gh", args, options);
   try {
     const account = JSON.parse(request(["api", "user"]));
     if (account?.login?.toLowerCase() !== owner.toLowerCase()) {

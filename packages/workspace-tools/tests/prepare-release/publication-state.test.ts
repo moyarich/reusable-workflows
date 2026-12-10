@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { discoverPublishedVersions } from "../../src/prepare-release/publication-state.ts";
-import type { RegistryCommand } from "../../src/release-publication/github-package-absence.ts";
+import type { RegistryCommand } from "../../src/release-publication/registry-command.ts";
 import type { WorkspacePackage } from "../../src/workspace/workspace.ts";
 
 const pkg: WorkspacePackage = {

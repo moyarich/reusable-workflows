@@ -1,8 +1,7 @@
 import {
   verifyGitHubPackageAbsence,
-  type RegistryCommand,
 } from "../release-publication/github-package-absence.ts";
-import { execFileSync } from "node:child_process";
+import { executeRegistryCommand, npmRegistryErrorCode, type RegistryCommand } from "../release-publication/registry-command.ts";
 import semver from "semver";
 import type { WorkspacePackage } from "../workspace/workspace.ts";
 
@@ -42,7 +41,7 @@ export function discoverPublishedVersions(
   packages: WorkspacePackage[],
   run?: RegistryCommand,
 ): PublishedVersions {
-  const runRegistry: RegistryCommand = run ?? execFileSync;
+  const runRegistry: RegistryCommand = run ?? executeRegistryCommand;
   const published: PublishedVersions = Object.create(null);
   for (const pkg of packages) {
     const name = pkg.manifest.name;
@@ -67,15 +66,7 @@ export function discoverPublishedVersions(
     } catch (error) {
       // A registry may conceal unauthorized packages with 404. Do not
       // infer a first release or fall back to a version bump on this error.
-      let notFound = false;
-      if (error && typeof error === "object" && "stdout" in error) {
-        try {
-          const response = JSON.parse(String(error.stdout));
-          notFound = response?.error?.code === "E404";
-        } catch {
-          // Unstructured failures are not eligible for a provisional draft.
-        }
-      }
+      const notFound = npmRegistryErrorCode(error) === "E404";
       if (
         notFound &&
         pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") ===
