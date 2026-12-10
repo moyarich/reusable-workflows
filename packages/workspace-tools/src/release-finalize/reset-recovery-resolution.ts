@@ -1,3 +1,4 @@
+import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
 import { execFileSync } from "node:child_process";
 import { resolveRecoveryPackage } from "../release-identity/recovery-package.js";
 import { resolveRecoveryIdentity } from "../release-identity/recovery-identity.js";
@@ -16,15 +17,7 @@ import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";
 import type { ResetRecoveryResolution } from "./recovery-outputs.js";
 
-export interface ResetRecoveryInput {
-  root: string;
-  repository: string;
-  selector: string;
-  matchMode: "exact" | "package-json";
-  exactTag: string;
-  customTagPrefix: string;
-  dryRun: boolean;
-}
+export type ResetRecoveryInput = RecoveryInput;
 
 export interface ResetRecoveryDependencies {
   package: typeof resolveRecoveryPackage;
@@ -70,6 +63,7 @@ export function resolveResetRecovery(
     input.root,
   ),
 ): ResetRecoveryOutcome {
+  validateRecoveryInput(input);
   const pkg = dependencies.package(input.root, input.selector);
   const identity = resolveRecoveryIdentity({
     packageName: pkg.name,

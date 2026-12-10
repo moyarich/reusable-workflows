@@ -37,3 +37,4 @@ export * from "./restore-recovery-resolution.js";
 export * from "./restore-recovery-resolution-cli.js";
 export * from "./reset-recovery-resolution.js";
 export * from "./reset-recovery-resolution-cli.js";
+export * from "./recovery-input.js";

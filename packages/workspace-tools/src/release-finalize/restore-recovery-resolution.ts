@@ -1,3 +1,4 @@
+import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
 import { resolveRecoveryPackage } from "../release-identity/recovery-package.js";
 import { resolveRecoveryIdentity } from "../release-identity/recovery-identity.js";
 import { resolveRestoreSource } from "../release-identity/restore-source.js";
@@ -16,15 +17,8 @@ import { selectRecoveryRelease } from "./recovery-release-selection.js";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";
 import type { RestoreRecoveryResolution } from "./recovery-outputs.js";
 
-export interface RestoreRecoveryInput {
-  root: string;
-  repository: string;
-  selector: string;
+export interface RestoreRecoveryInput extends RecoveryInput {
   source: string;
-  matchMode: "exact" | "package-json";
-  exactTag: string;
-  customTagPrefix: string;
-  dryRun: boolean;
   skipFinalized: boolean;
 }
 
@@ -65,6 +59,7 @@ export function resolveRestoreRecovery(
     input.root,
   ),
 ): RestoreRecoveryOutcome {
+  validateRecoveryInput(input);
   const source = dependencies.source(input.source, input.repository);
   if (!/^[a-f0-9]{40}$/i.test(source.commit))
     throw Error("Invalid restore commit");
