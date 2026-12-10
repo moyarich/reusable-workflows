@@ -1,3 +1,4 @@
+import { isFullGitSha } from "../git/reference.js";
 import {
   createRecoveryDependencies,
   resolveRecoveryPackageIdentity,
@@ -53,7 +54,7 @@ export function resolveRestoreRecovery(
   if (!input.source || typeof input.skipFinalized !== "boolean")
     throw Error("Invalid restore source or skip-finalized flag");
   const source = dependencies.source(input.source, input.repository);
-  if (!/^[a-f0-9]{40}$/i.test(source.commit))
+  if (!isFullGitSha(source.commit))
     throw Error("Invalid restore commit");
   const { package: pkg, identity } = resolveRecoveryPackageIdentity(
     input,

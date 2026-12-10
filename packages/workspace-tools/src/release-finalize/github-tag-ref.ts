@@ -1,3 +1,4 @@
+import { isFullGitSha } from "../git/reference.js";
 import { githubApiHttpStatus } from "../github-api/http-error.js";
 import {
   executeGitHubApi,
@@ -32,8 +33,7 @@ export function lookupGitHubTagRef(
     const sha = result?.object?.sha;
     if (
       result?.ref !== "refs/tags/" + tag ||
-      typeof sha !== "string" ||
-      !/^[a-f0-9]{40}$/i.test(sha)
+      !isFullGitSha(sha)
     )
       return {
         state: "unknown",

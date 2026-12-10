@@ -2,7 +2,8 @@ import {
   executeGitHubApi,
   githubRepositoryPath,
 } from "../github-api/transport.ts";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.ts";
+import { isFullGitSha, resolveGitCommit } from "../git/reference.ts";
 
 export type RestoreSourceKind =
   "commit" | "tag" | "run" | "artifact" | "github-url";
@@ -35,17 +36,15 @@ type RestoreSourceResolver = (
 
 function defaultCommand(command: string, args: string[]): string {
   if (command === "gh") return executeGitHubApi(args).trim();
-  return execFileSync(command, args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  if (command !== "git") throw Error("Unsupported restore command");
+  return createGitCommand()(args);
 }
 
 function resolveCommit(value: string, command: RestoreCommand): string {
   if (!value) throw new Error("commit: requires a SHA.");
 
   try {
-    return command("git", ["rev-parse", "--verify", `${value}^{commit}`]);
+    return resolveGitCommit((args) => command("git", args), value);
   } catch {
     throw new Error(`Commit does not exist: ${value}`);
   }
@@ -55,11 +54,7 @@ function resolveTag(value: string, command: RestoreCommand): string {
   if (!value) throw new Error("tag: requires a tag name.");
 
   try {
-    return command("git", [
-      "rev-parse",
-      "--verify",
-      `refs/tags/${value}^{commit}`,
-    ]);
+    return resolveGitCommit((args) => command("git", args), `refs/tags/${value}`);
   } catch {
     throw new Error(`Tag does not exist: ${value}`);
   }
@@ -75,12 +70,14 @@ function resolveRun(
   }
 
   try {
-    return command("gh", [
+    const sha = command("gh", [
       "api",
       `${githubRepositoryPath(repository)}/actions/runs/${value}`,
       "--jq",
       ".head_sha",
     ]);
+    if (!isFullGitSha(sha)) throw Error("Invalid workflow run commit");
+    return sha;
   } catch {
     throw new Error(`Workflow run does not exist or is inaccessible: ${value}`);
   }
@@ -103,7 +100,7 @@ function resolveArtifact(
       ".workflow_run.head_sha // empty",
     ]);
 
-    if (!sha) {
+    if (!isFullGitSha(sha)) {
       throw new Error();
     }
 
@@ -228,7 +225,7 @@ export function resolveRestoreSource(
   const value = source.slice(separator + 1);
   const resolver = restoreSourceDispatch[kind];
 
-  if (!resolver) {
+  if (!Object.hasOwn(restoreSourceDispatch, kind) || !resolver) {
     throw new Error(
       `Unsupported restore-source kind: ${kind}. Use commit, tag, run, artifact, or github-url.`,
     );

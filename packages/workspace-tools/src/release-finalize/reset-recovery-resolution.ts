@@ -4,7 +4,8 @@ import {
   type RecoveryDependencies,
 } from "./recovery-dependencies.js";
 import { validateRecoveryInput, type RecoveryInput } from "./recovery-input.js";
-import { execFileSync } from "node:child_process";
+import { createGitCommand } from "../git/command.js";
+import { resolveGitCommit } from "../git/reference.js";
 import {
   evaluateRecoveryRegistryEligibility,
   type RecoveryRegistryState,
@@ -40,12 +41,7 @@ export function createResetRecoveryDependencies(
   return {
     ...createRecoveryDependencies(root),
     ref: lookupGitHubTagRef,
-    git: (args) =>
-      execFileSync("git", args, {
-        cwd: root,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim(),
+    git: createGitCommand(root),
   };
 }
 
@@ -68,17 +64,14 @@ export function resolveResetRecovery(
       "Unable to establish registry state for " + pkg.name + "@" + pkg.version,
     );
   if (!eligibility.resetAllowed) return { state: "blocked", registry };
-  const commit = dependencies.git(["rev-parse", "--verify", "HEAD^{commit}"]);
-  if (!/^[a-f0-9]{40}$/i.test(commit)) throw Error("Invalid reset commit");
+  const commit = resolveGitCommit(dependencies.git, "HEAD");
   const ref = requireKnownGitHubTagRef(
     dependencies.ref(input.repository, identity.tag),
   );
   const previousTagCommit =
     ref.state === "present"
-      ? dependencies.git(["rev-parse", "--verify", ref.sha + "^{commit}"])
+      ? resolveGitCommit(dependencies.git, ref.sha)
       : "";
-  if (ref.state === "present" && !/^[a-f0-9]{40}$/i.test(previousTagCommit))
-    throw Error("Invalid previous tag commit");
   const { release } = selectRecoveryRelease(
     dependencies.releases(input.repository),
     [],
