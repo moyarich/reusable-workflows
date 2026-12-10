@@ -33,8 +33,12 @@ export function resolveRemoteRecoveryPackage(
   );
   const sha = commit?.sha;
   if (!isFullGitSha(sha)) throw Error("Invalid remote package commit");
-  const paths = parseRemoteGitTree(request(root + "/git/trees/" + sha + "?recursive=1"))
-    .filter((entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path))
+  const paths = parseRemoteGitTree(
+    request(root + "/git/trees/" + sha + "?recursive=1"),
+  )
+    .filter(
+      (entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path),
+    )
     .map((entry) => entry.path);
   const read = (path: string): WorkspaceManifest => {
     const record = JSON.parse(

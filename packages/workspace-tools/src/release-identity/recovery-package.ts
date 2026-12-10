@@ -75,7 +75,8 @@ function resolveCurrentManifest(base: string, selector: string) {
     )
       throw new Error("Package manifest escapes repository: " + selector);
     const resolvedPath = path.split(sep).join("/");
-    if (!isRecoveryManifestPath(resolvedPath)) throw Error("Invalid recovery manifest path");
+    if (!isRecoveryManifestPath(resolvedPath))
+      throw Error("Invalid recovery manifest path");
     return {
       manifestPath: resolvedPath,
       manifest: JSON.parse(
@@ -85,7 +86,11 @@ function resolveCurrentManifest(base: string, selector: string) {
   };
   const direct = resolve(base, selector, "package.json");
   const directPath = relative(base, direct).split(sep).join("/");
-  if (isRecoveryManifestPath(directPath) && existsSync(direct) && statSync(direct).isFile())
+  if (
+    isRecoveryManifestPath(directPath) &&
+    existsSync(direct) &&
+    statSync(direct).isFile()
+  )
     return read(directPath);
   const paths = [
     resolve(base, "package.json"),
@@ -103,7 +108,9 @@ function resolveHistoricalManifest(
 ) {
   const git = createGitCommand(base, false);
   const paths = parseGitTree(git(["ls-tree", "-r", "-z", commit]))
-    .filter((entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path))
+    .filter(
+      (entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path),
+    )
     .map((entry) => entry.path);
   const read = (manifestPath: string) => ({
     manifestPath,
