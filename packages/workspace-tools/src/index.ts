@@ -28,3 +28,4 @@ export * from "./cli/index.js";
 export * from "./github-api/index.js";
 export * from "./git/index.js";
 export * from "./markdown/index.js";
+export * from "./github-actions/index.js";

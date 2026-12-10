@@ -1,14 +1,14 @@
+import { appendActionOutputs } from "../github-actions/outputs.js";
+import { requireActionBoolean } from "../github-actions/environment.js";
 import { Command } from "commander";
 import { appendFileSync } from "node:fs";
 import { repositoryRoot } from "../workspace/workspace.js";
 import {
   readRecoveryActionInput,
-  requireRecoveryBoolean,
 } from "./recovery-input.js";
 import { resolveRestoreRecovery } from "./restore-recovery-resolution.js";
 import {
   restoreRecoveryOutputs,
-  serializeRecoveryOutputs,
 } from "./recovery-outputs.js";
 import {
   renderRestoreMismatchReport,
@@ -26,7 +26,7 @@ export function createRestoreRecoveryResolutionCommand(): Command {
     const outcome = resolveRestoreRecovery({
       ...input,
       source: env.RESTORE_SOURCE ?? "",
-      skipFinalized: requireRecoveryBoolean(
+      skipFinalized: requireActionBoolean(
         env.ACTION_SKIP_FINALIZED,
         "skip-finalized",
       ),
@@ -35,10 +35,7 @@ export function createRestoreRecoveryResolutionCommand(): Command {
       appendFileSync(summary, renderRestoreMismatchReport(outcome.attempts));
       throw Error("Restore source does not match any published copy");
     }
-    appendFileSync(
-      output,
-      serializeRecoveryOutputs(restoreRecoveryOutputs(outcome.result)),
-    );
+    appendActionOutputs(output, restoreRecoveryOutputs(outcome.result));
     appendFileSync(summary, renderRestoreRecoveryReport(outcome.result));
   });
 }

@@ -1,8 +1,8 @@
+import { serializeActionOutputs } from "../../src/github-actions/outputs.js";
 import { expect, test } from "vitest";
 import {
   resetRecoveryOutputs,
   restoreRecoveryOutputs,
-  serializeRecoveryOutputs,
   type RecoveryResolution,
 } from "../../src/release-finalize/recovery-outputs.js";
 
@@ -61,14 +61,14 @@ test("restore reports audit-only state and serializes attempts", () => {
   });
   expect(outputs["audit-finalized"]).toBe("true");
   expect(outputs["equivalence-results"]).toBe('[{"equivalent":true}]');
-  expect(serializeRecoveryOutputs(outputs)).toContain(
+  expect(serializeActionOutputs(outputs)).toContain(
     "restore-source=commit:abc\n",
   );
 });
 
 test("rejects output record injection", () => {
   expect(() =>
-    serializeRecoveryOutputs({ name: "pkg\naudit-finalized=false" }),
+    serializeActionOutputs({ name: "pkg\naudit-finalized=false" }),
   ).toThrow();
-  expect(() => serializeRecoveryOutputs({ "bad=key": "value" })).toThrow();
+  expect(() => serializeActionOutputs({ "bad=key": "value" })).toThrow();
 });

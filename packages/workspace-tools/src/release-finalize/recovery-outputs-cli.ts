@@ -1,9 +1,9 @@
+import { serializeActionOutputs } from "../github-actions/outputs.js";
 import { Argument, Command } from "commander";
 import { readFileSync } from "node:fs";
 import {
   resetRecoveryOutputs,
   restoreRecoveryOutputs,
-  serializeRecoveryOutputs,
 } from "./recovery-outputs.js";
 
 /** Convert a structured recovery resolution into GitHub action outputs. */
@@ -13,7 +13,7 @@ export function createRecoveryOutputsCommand(): Command {
     .action((operation: "reset" | "restore") => {
       const input = JSON.parse(readFileSync(0, "utf8"));
       process.stdout.write(
-        serializeRecoveryOutputs(
+        serializeActionOutputs(
           operation === "reset"
             ? resetRecoveryOutputs(input)
             : restoreRecoveryOutputs(input),

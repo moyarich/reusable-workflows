@@ -1,3 +1,4 @@
+import { requireActionBoolean, requireActionEnvironment } from "../github-actions/environment.js";
 import { githubRepositoryPath } from "../github-api/transport.js";
 import { validateRecoveryPackageSelector } from "../release-identity/recovery-package.js";
 
@@ -17,16 +18,6 @@ export interface RecoveryActionInput {
   input: RecoveryInput;
   output: string;
   summary: string;
-}
-
-/** Reject malformed flags instead of silently coercing them to false. */
-export function requireRecoveryBoolean(
-  value: string | undefined,
-  name: string,
-): boolean {
-  if (value !== "true" && value !== "false")
-    throw Error("Invalid recovery flag: " + name);
-  return value === "true";
 }
 
 /** Validate the common reset and restore contract before repository queries. */
@@ -54,8 +45,8 @@ export function readRecoveryActionInput(
   env: Record<string, string | undefined>,
   root: string,
 ): RecoveryActionInput {
-  if (!env.GITHUB_OUTPUT || !env.GITHUB_STEP_SUMMARY)
-    throw Error("Missing recovery output environment");
+  const output = requireActionEnvironment(env, "GITHUB_OUTPUT");
+  const summary = requireActionEnvironment(env, "GITHUB_STEP_SUMMARY");
   if (
     !env.ACTION_REPOSITORY ||
     (env.GH_REPO && env.GH_REPO !== env.ACTION_REPOSITORY)
@@ -71,8 +62,8 @@ export function readRecoveryActionInput(
     matchMode,
     exactTag: env.EXACT_TAG ?? "",
     customTagPrefix: env.CUSTOM_TAG_PREFIX ?? "",
-    dryRun: requireRecoveryBoolean(env.ACTION_DRY_RUN, "dry-run"),
+    dryRun: requireActionBoolean(env.ACTION_DRY_RUN, "dry-run"),
   };
   validateRecoveryInput(input);
-  return { input, output: env.GITHUB_OUTPUT, summary: env.GITHUB_STEP_SUMMARY };
+  return { input, output, summary };
 }

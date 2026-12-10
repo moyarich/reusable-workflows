@@ -1,7 +1,7 @@
+import { requireActionBoolean } from "../../src/github-actions/environment.js";
 import { expect, test } from "vitest";
 import {
   readRecoveryActionInput,
-  requireRecoveryBoolean,
   validateRecoveryInput,
 } from "../../src/release-finalize/recovery-input.js";
 
@@ -41,7 +41,7 @@ test("rejects inconsistent identities, missing exact tags and invalid flags", ()
     { GITHUB_OUTPUT: "" },
   ])
     expect(() => readRecoveryActionInput({ ...env, ...change }, ".")).toThrow();
-  expect(() => requireRecoveryBoolean(undefined, "skip-finalized")).toThrow();
+  expect(() => requireActionBoolean(undefined, "skip-finalized")).toThrow();
   expect(() =>
     validateRecoveryInput({
       ...readRecoveryActionInput(env, ".").input,

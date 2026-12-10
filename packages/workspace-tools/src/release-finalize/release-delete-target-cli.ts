@@ -4,7 +4,7 @@ import {
   resolveReleaseDeleteTarget,
   releaseDeleteTargetOutputs,
 } from "./release-delete-target.js";
-import { serializeRecoveryOutputs } from "./recovery-outputs.js";
+import { serializeActionOutputs } from "../github-actions/outputs.js";
 
 /** Resolve deletion identity and write the action output contract. */
 export function createReleaseDeleteTargetCommand(): Command {
@@ -36,7 +36,7 @@ export function createReleaseDeleteTargetCommand(): Command {
           );
         }
         process.stdout.write(
-          serializeRecoveryOutputs(releaseDeleteTargetOutputs(target)),
+          serializeActionOutputs(releaseDeleteTargetOutputs(target)),
         );
       },
     );
