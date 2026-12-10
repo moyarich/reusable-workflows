@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import type { GitHubReleaseListRequest } from "./github-releases.js";
 
 /** Parse paginated tag names, rejecting malformed or duplicate records. */
@@ -25,21 +28,10 @@ export function parseGitHubTagPages(response: string): string[] {
 /** Retrieve a verified tag inventory for release selection. */
 export function listGitHubTags(
   repository: string,
-  request: GitHubReleaseListRequest = (args) =>
-    execFileSync("gh", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    }),
+  request: GitHubReleaseListRequest = executeGitHubApi,
 ): string[] {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
-    throw Error("Invalid GitHub repository");
+  const root = githubRepositoryPath(repository);
   return parseGitHubTagPages(
-    request([
-      "api",
-      "--paginate",
-      "--slurp",
-      "repos/" + repository + "/tags?per_page=100",
-    ]),
+    request(["api", "--paginate", "--slurp", root + "/tags?per_page=100"]),
   );
 }

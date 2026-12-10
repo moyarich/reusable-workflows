@@ -6,11 +6,10 @@ import {
   type RestoreEquivalenceAttempt,
 } from "../release-identity/restore-equivalence.js";
 import {
-  inspectRecoveryRegistryState,
+  createRecoveryRegistryInspector,
   evaluateRecoveryRegistryEligibility,
   type RecoveryRegistryState,
 } from "../release-publication/recovery-registry-state.js";
-import { verifyGitHubPackageAbsence } from "../release-publication/github-package-absence.js";
 import { listGitHubTags } from "./github-tags.js";
 import { listGitHubReleases } from "./github-releases.js";
 import { selectRecoveryRelease } from "./recovery-release-selection.js";
@@ -52,18 +51,7 @@ export function createRestoreRecoveryDependencies(
   return {
     source: resolveRestoreSource,
     package: resolveRecoveryPackage,
-    registry: (identity) =>
-      inspectRecoveryRegistryState(
-        identity,
-        process.env.GH_TOKEN,
-        undefined,
-        (name) =>
-          verifyGitHubPackageAbsence(
-            root,
-            name,
-            process.env.GH_PACKAGE_OWNER_TOKEN,
-          ),
-      ),
+    registry: createRecoveryRegistryInspector(root),
     equivalence: verifyRestoreArtifactEquivalenceAny,
     tags: listGitHubTags,
     releases: listGitHubReleases,

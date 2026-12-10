@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import { posix } from "node:path";
 import type { WorkspaceManifest } from "../workspace/workspace.js";
 import {
@@ -14,20 +17,12 @@ export function resolveRemoteRecoveryPackage(
   ref: string,
   selector: string,
   request: RemoteRecoveryPackageRequest = (path) =>
-    execFileSync("gh", ["api", path], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    }),
+    executeGitHubApi(["api", path]),
 ): ReturnType<typeof recoveryPackageIdentity> {
   validateRecoveryPackageSelector(selector);
-  if (
-    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
-    !ref ||
-    /[\r\n\0]/.test(ref)
-  )
+  const root = githubRepositoryPath(repository);
+  if (!ref || /[\r\n\0]/.test(ref))
     throw Error("Invalid remote package source");
-  const root = "repos/" + repository;
   const commit = JSON.parse(
     request(root + "/commits/" + encodeURIComponent(ref)),
   );

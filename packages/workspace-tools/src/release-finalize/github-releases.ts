@@ -1,4 +1,7 @@
-import { execFileSync } from "node:child_process";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 
 export type GitHubReleaseListRequest = (args: string[]) => string;
@@ -45,22 +48,16 @@ export function parseGitHubReleasePages(response: string): ReleaseCandidate[] {
 /** Retrieve all release pages without treating API failures as an empty inventory. */
 export function queryGitHubReleases(
   repository: string,
-  request: GitHubReleaseListRequest = (args) =>
-    execFileSync("gh", args, {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    }),
+  request: GitHubReleaseListRequest = executeGitHubApi,
 ): GitHubReleaseListResult {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository))
-    throw Error("Invalid GitHub repository");
+  const root = githubRepositoryPath(repository);
   try {
     const releases = parseGitHubReleasePages(
       request([
         "api",
         "--paginate",
         "--slurp",
-        "repos/" + repository + "/releases?per_page=100",
+        root + "/releases?per_page=100",
       ]),
     );
     return { state: "known", releases };
