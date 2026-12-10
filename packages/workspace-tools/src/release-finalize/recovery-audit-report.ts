@@ -9,9 +9,7 @@ import type {
 export function renderRecoveryBeforeAudit(
   snapshot: RecoveryBeforeSnapshot,
 ): string {
-  return (
-    "## Before recovery (GitHub API)\n\n" + renderMarkdownJson(snapshot)
-  );
+  return "## Before recovery (GitHub API)\n\n" + renderMarkdownJson(snapshot);
 }
 
 /** Render the independently observed after-state, without claiming a successful mutation. */

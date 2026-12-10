@@ -1,4 +1,8 @@
-import { escapeMarkdownCell, renderMarkdownJson, renderMarkdownTable } from "../markdown/render.js";
+import {
+  escapeMarkdownCell,
+  renderMarkdownJson,
+  renderMarkdownTable,
+} from "../markdown/render.js";
 import type { RecoveryReleaseBackup } from "./recovery-release-backup.js";
 
 export interface RecoveryReportRegistry {
@@ -104,7 +108,8 @@ export function renderRestoreRecoveryReport(
       "Status: **" + escapeMarkdownCell(report.status) + "**",
       "",
       report.status === "matched"
-        ? "Matched published copy: " + escapeMarkdownCell(report.matchedRegistry)
+        ? "Matched published copy: " +
+          escapeMarkdownCell(report.matchedRegistry)
         : "No supported registry contains this exact version, so published-artifact equivalence is not required.",
       "",
       ...(report.attempts.length ? [renderMarkdownJson(report.attempts)] : []),
