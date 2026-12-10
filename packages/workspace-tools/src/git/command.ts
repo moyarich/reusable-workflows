@@ -8,7 +8,11 @@ import {
 export type GitCommand = (args: string[]) => string;
 
 /** Bind Git execution to an optional checkout without invoking a shell. */
-export function createGitCommand(root?: string, trim = true, stderr: "pipe" | "inherit" = "pipe"): GitCommand {
+export function createGitCommand(
+  root?: string,
+  trim = true,
+  stderr: "pipe" | "inherit" = "pipe",
+): GitCommand {
   return (args) => {
     const output = execFileSync("git", args, {
       cwd: root,

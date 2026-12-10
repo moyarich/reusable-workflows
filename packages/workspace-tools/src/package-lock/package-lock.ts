@@ -151,7 +151,7 @@ export function updateWorkspacePackageLock(
       if (staged !== "package-lock.json")
         throw new Error("Refusing to commit unexpected staged files.");
 
-      executeGitMutation( ["config", "user.name", "github-actions[bot]"], {
+      executeGitMutation(["config", "user.name", "github-actions[bot]"], {
         cwd: root,
       });
       executeGitMutation(

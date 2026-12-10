@@ -177,16 +177,25 @@ test("shared infrastructure cannot import executable adapters even through dynam
   expect(violations).toEqual([]);
 });
 
-
 test("package-wide direct Git and GitHub subprocess execution is owned by infrastructure", () => {
   const violations: string[] = [];
   for (const source of sources(root)) {
     const path = relative(root, source.fileName);
-    if (path === "git/command.ts" || path === "github-api/transport.ts") continue;
+    if (path === "git/command.ts" || path === "github-api/transport.ts")
+      continue;
     visitCalls(source, (node) => {
       const executable = node.arguments[0];
-      if (!executable || !ts.isStringLiteralLike(executable) || !["git", "gh"].includes(executable.text)) return;
-      if (/(?:^|\.)(?:execFileSync|execFile|spawnSync|spawn)$/.test(node.expression.getText(source)))
+      if (
+        !executable ||
+        !ts.isStringLiteralLike(executable) ||
+        !["git", "gh"].includes(executable.text)
+      )
+        return;
+      if (
+        /(?:^|\.)(?:execFileSync|execFile|spawnSync|spawn)$/.test(
+          node.expression.getText(source),
+        )
+      )
         violations.push(path + ": " + node.getText(source));
     });
   }
@@ -197,7 +206,12 @@ test("only CLI adapters and composition modules import Commander", () => {
   const violations: string[] = [];
   for (const source of sources(root)) {
     const path = relative(root, source.fileName);
-    if (/^(?:bin|cli)\//.test(path) || /(?:^|\/)index\.ts$/.test(path) || /-(?:cli|bin|command)\.ts$/.test(path)) continue;
+    if (
+      /^(?:bin|cli)\//.test(path) ||
+      /(?:^|\/)index\.ts$/.test(path) ||
+      /-(?:cli|bin|command)\.ts$/.test(path)
+    )
+      continue;
     if (moduleDependencies(source).includes("commander")) violations.push(path);
   }
   expect(violations).toEqual([]);
