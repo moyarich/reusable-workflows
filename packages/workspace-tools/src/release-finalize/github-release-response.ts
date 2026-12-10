@@ -4,7 +4,7 @@ import type { ReleaseAsset } from "../release-publication/release-artifact.js";
 
 /** Validate the common release identity contract without discarding API metadata. */
 export function validateGitHubReleaseRecord(value: unknown): ReleaseCandidate {
-      if (!value || typeof entry !== "object")
+      if (!value || typeof value !== "object" || Array.isArray(value))
         throw Error("Invalid GitHub release record");
       const record = value as ReleaseCandidate;
       if (
