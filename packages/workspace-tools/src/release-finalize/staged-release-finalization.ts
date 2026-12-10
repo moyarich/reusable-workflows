@@ -1,7 +1,18 @@
-import type { StagedGitHubRelease, StagedReleaseApi, StagedReleaseQuery } from "./finalize-staged-releases.js";
-import type { StagedReleaseBatchReporter, StagedReleaseBatchResult, StagedFinalizationInput } from "./staged-release-batch.js";
+import type {
+  StagedGitHubRelease,
+  StagedReleaseApi,
+  StagedReleaseQuery,
+} from "./finalize-staged-releases.js";
+import type {
+  StagedReleaseBatchReporter,
+  StagedReleaseBatchResult,
+  StagedFinalizationInput,
+} from "./staged-release-batch.js";
 import { readPublication } from "../release-publication/publication.js";
-import { finalizeRelease, stagedReleaseErrorMessage } from "./finalize-staged-releases.js";
+import {
+  finalizeRelease,
+  stagedReleaseErrorMessage,
+} from "./finalize-staged-releases.js";
 import { renderStagedReleaseEntry } from "./staged-release-report.js";
 
 /** Verify and finalize drafts in the requested release scope. */
@@ -12,7 +23,8 @@ export async function runStagedFinalization(
   query: StagedReleaseQuery,
   reporter: StagedReleaseBatchReporter,
 ): Promise<StagedReleaseBatchResult> {
-  if (typeof input.dryRun !== "boolean") throw Error("Invalid staged release dry-run flag");
+  if (typeof input.dryRun !== "boolean")
+    throw Error("Invalid staged release dry-run flag");
   let failed = false;
   let eligible = 0;
   let skipped = 0;
@@ -102,14 +114,29 @@ export async function runStagedFinalization(
         (message) => reporter.log("  " + message),
       );
       counts.set(status, (counts.get(status) ?? 0) + 1);
-      summary(renderStagedReleaseEntry({ id: release.id, label, url: release.html_url, status, registryRows: [...rows] }));
+      summary(
+        renderStagedReleaseEntry({
+          id: release.id,
+          label,
+          url: release.html_url,
+          status,
+          registryRows: [...rows],
+        }),
+      );
     } catch (error) {
       failed = true;
       counts.set("blocked", (counts.get("blocked") ?? 0) + 1);
       reporter.error(
         "Release " + release.id + ": " + stagedReleaseErrorMessage(error),
       );
-      summary(renderStagedReleaseEntry({ id: release.id, label, status: "blocked — " + stagedReleaseErrorMessage(error), registryRows: [...rows] }));
+      summary(
+        renderStagedReleaseEntry({
+          id: release.id,
+          label,
+          status: "blocked — " + stagedReleaseErrorMessage(error),
+          registryRows: [...rows],
+        }),
+      );
     }
   }
   summary(

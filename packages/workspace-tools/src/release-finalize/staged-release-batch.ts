@@ -1,5 +1,9 @@
 import type { PublicationTarget } from "../release-publication/publication.js";
-import type { StagedGitHubRelease, StagedReleaseApi, StagedReleaseQuery } from "./finalize-staged-releases.js";
+import type {
+  StagedGitHubRelease,
+  StagedReleaseApi,
+  StagedReleaseQuery,
+} from "./finalize-staged-releases.js";
 
 export interface StagedFinalizationInput {
   repository: string;
@@ -35,12 +39,29 @@ export async function runStagedReleaseBatch(
   input: StagedReleaseBatchInput,
   api: StagedReleaseApi,
   query: StagedReleaseQuery,
-  reporter: StagedReleaseBatchReporter = { log: () => {}, error: () => {}, summary: () => {} },
+  reporter: StagedReleaseBatchReporter = {
+    log: () => {},
+    error: () => {},
+    summary: () => {},
+  },
 ): Promise<StagedReleaseBatchResult> {
-  if (typeof input.dryRun !== "boolean") throw Error("Invalid staged release dry-run flag");
-  reporter.log("Discover GitHub releases in " + input.repository + " (" + (input.dryRun ? "dry run" : "live") + ")");
+  if (typeof input.dryRun !== "boolean")
+    throw Error("Invalid staged release dry-run flag");
+  reporter.log(
+    "Discover GitHub releases in " +
+      input.repository +
+      " (" +
+      (input.dryRun ? "dry run" : "live") +
+      ")",
+  );
   const releases: StagedGitHubRelease[] = await api.listReleases();
   return input.backfill
-    ? runStagedBackfill({ ...input.backfill, dryRun: input.dryRun }, releases, api, query, reporter)
+    ? runStagedBackfill(
+        { ...input.backfill, dryRun: input.dryRun },
+        releases,
+        api,
+        query,
+        reporter,
+      )
     : runStagedFinalization(input, releases, api, query, reporter);
 }
