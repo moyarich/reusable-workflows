@@ -1,3 +1,4 @@
+import { parseGitTree, isRegularGitBlob } from "../git/tree.js";
 import { createGitCommand } from "../git/command.js";
 import { isFullGitSha } from "../git/reference.js";
 import {
@@ -73,16 +74,19 @@ function resolveCurrentManifest(base: string, selector: string) {
       isAbsolute(path)
     )
       throw new Error("Package manifest escapes repository: " + selector);
+    const resolvedPath = path.split(sep).join("/");
+    if (!isRecoveryManifestPath(resolvedPath)) throw Error("Invalid recovery manifest path");
     return {
-      manifestPath: path.split(sep).join("/"),
+      manifestPath: resolvedPath,
       manifest: JSON.parse(
         readFileSync(canonical, "utf8"),
       ) as WorkspaceManifest,
     };
   };
   const direct = resolve(base, selector, "package.json");
-  if (existsSync(direct) && statSync(direct).isFile())
-    return read(relative(base, direct).split(sep).join("/"));
+  const directPath = relative(base, direct).split(sep).join("/");
+  if (isRecoveryManifestPath(directPath) && existsSync(direct) && statSync(direct).isFile())
+    return read(directPath);
   const paths = [
     resolve(base, "package.json"),
     ...workspaceManifestFiles(base, ["**"]),
@@ -97,20 +101,10 @@ function resolveHistoricalManifest(
   selector: string,
   commit: string,
 ) {
-  const git = createGitCommand(base);
-  const paths = git(["ls-tree", "-r", "-z", commit])
-    .split("\0")
-    .filter(Boolean)
-    .flatMap((entry) => {
-      const tab = entry.indexOf("\t");
-      if (tab < 0) throw Error("Invalid Git tree entry");
-      const metadata = entry.slice(0, tab);
-      const path = entry.slice(tab + 1);
-      return /^100(?:644|755) blob /.test(metadata) &&
-        isRecoveryManifestPath(path)
-        ? [path]
-        : [];
-    });
+  const git = createGitCommand(base, false);
+  const paths = parseGitTree(git(["ls-tree", "-r", "-z", commit]))
+    .filter((entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path))
+    .map((entry) => entry.path);
   const read = (manifestPath: string) => ({
     manifestPath,
     manifest: JSON.parse(

@@ -1,3 +1,4 @@
+import { isRegularGitBlob, parseRemoteGitTree } from "../git/tree.js";
 import {
   executeGitHubApi,
   githubRepositoryPath,
@@ -32,18 +33,9 @@ export function resolveRemoteRecoveryPackage(
   );
   const sha = commit?.sha;
   if (!isFullGitSha(sha)) throw Error("Invalid remote package commit");
-  const tree = JSON.parse(request(root + "/git/trees/" + sha + "?recursive=1"));
-  if (tree?.truncated !== false || !Array.isArray(tree.tree))
-    throw Error("Repository tree is truncated or unverifiable");
-  const paths: string[] = tree.tree
-    .filter(
-      (entry: { type?: string; mode?: string; path?: string }) =>
-        entry?.type === "blob" &&
-        /^100(?:644|755)$/.test(entry.mode ?? "") &&
-        typeof entry.path === "string" &&
-        isRecoveryManifestPath(entry.path),
-    )
-    .map((entry: { path: string }) => entry.path);
+  const paths = parseRemoteGitTree(request(root + "/git/trees/" + sha + "?recursive=1"))
+    .filter((entry) => isRegularGitBlob(entry) && isRecoveryManifestPath(entry.path))
+    .map((entry) => entry.path);
   const read = (path: string): WorkspaceManifest => {
     const record = JSON.parse(
       request(
