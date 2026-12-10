@@ -69,9 +69,7 @@ export function resolveResetRecovery(
     dependencies.ref(input.repository, identity.tag),
   );
   const previousTagCommit =
-    ref.state === "present"
-      ? resolveGitCommit(dependencies.git, ref.sha)
-      : "";
+    ref.state === "present" ? resolveGitCommit(dependencies.git, ref.sha) : "";
   const { release } = selectRecoveryRelease(
     dependencies.releases(input.repository),
     [],

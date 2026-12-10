@@ -3,7 +3,10 @@ import {
   githubRepositoryPath,
 } from "../github-api/transport.js";
 import { isFullGitSha } from "../git/reference.js";
-import { isRecoveryManifestPath, selectRecoveryManifest } from "./recovery-manifest-selection.js";
+import {
+  isRecoveryManifestPath,
+  selectRecoveryManifest,
+} from "./recovery-manifest-selection.js";
 import type { WorkspaceManifest } from "../workspace/workspace.js";
 import {
   recoveryPackageIdentity,
@@ -28,8 +31,7 @@ export function resolveRemoteRecoveryPackage(
     request(root + "/commits/" + encodeURIComponent(ref)),
   );
   const sha = commit?.sha;
-  if (!isFullGitSha(sha))
-    throw Error("Invalid remote package commit");
+  if (!isFullGitSha(sha)) throw Error("Invalid remote package commit");
   const tree = JSON.parse(request(root + "/git/trees/" + sha + "?recursive=1"));
   if (tree?.truncated !== false || !Array.isArray(tree.tree))
     throw Error("Repository tree is truncated or unverifiable");

@@ -47,10 +47,7 @@ export function executeReleaseTagMove(
     throw Error("An exact tag and full commit SHA are required");
   const ref = "refs/tags/" + tag;
   api.git(["check-ref-format", ref]);
-  if (
-    resolveGitCommit(api.git, commit) !==
-    commit.toLowerCase()
-  )
+  if (resolveGitCommit(api.git, commit) !== commit.toLowerCase())
     throw Error("Requested object is not the exact commit");
   if (
     requireBranchHead &&
@@ -62,9 +59,7 @@ export function executeReleaseTagMove(
   });
   const before = requireKnownGitHubTagRef(api.ref(tag));
   const expected = before.state === "present" ? before.sha : "";
-  const previous = expected
-    ? resolveGitCommit(api.git, expected)
-    : "";
+  const previous = expected ? resolveGitCommit(api.git, expected) : "";
   if (dryRun) return { previous, commit, dryRun };
   verifyRecoveryMutation(api.releases(), tag, {
     requireDraft: true,

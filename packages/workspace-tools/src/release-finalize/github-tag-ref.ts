@@ -31,10 +31,7 @@ export function lookupGitHubTagRef(
   try {
     const result = JSON.parse(response);
     const sha = result?.object?.sha;
-    if (
-      result?.ref !== "refs/tags/" + tag ||
-      !isFullGitSha(sha)
-    )
+    if (result?.ref !== "refs/tags/" + tag || !isFullGitSha(sha))
       return {
         state: "unknown",
         reason: "Invalid GitHub tag reference response",

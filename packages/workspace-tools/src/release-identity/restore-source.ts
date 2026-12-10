@@ -54,7 +54,10 @@ function resolveTag(value: string, command: RestoreCommand): string {
   if (!value) throw new Error("tag: requires a tag name.");
 
   try {
-    return resolveGitCommit((args) => command("git", args), `refs/tags/${value}`);
+    return resolveGitCommit(
+      (args) => command("git", args),
+      `refs/tags/${value}`,
+    );
   } catch {
     throw new Error(`Tag does not exist: ${value}`);
   }

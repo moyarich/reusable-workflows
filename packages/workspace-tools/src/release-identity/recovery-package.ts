@@ -1,6 +1,9 @@
 import { createGitCommand } from "../git/command.js";
 import { isFullGitSha } from "../git/reference.js";
-import { selectRecoveryManifest, isRecoveryManifestPath } from "./recovery-manifest-selection.js";
+import {
+  selectRecoveryManifest,
+  isRecoveryManifestPath,
+} from "./recovery-manifest-selection.js";
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { resolve, relative, isAbsolute, sep, posix } from "node:path";
 import { workspaceManifestFiles } from "../workspace/discovery.js";
@@ -63,17 +66,27 @@ function resolveCurrentManifest(base: string, selector: string) {
   const read = (manifestPath: string) => {
     const canonical = realpathSync(resolve(base, manifestPath));
     const path = relative(base, canonical);
-    if (!path || path === ".." || path.startsWith(".." + sep) || isAbsolute(path))
+    if (
+      !path ||
+      path === ".." ||
+      path.startsWith(".." + sep) ||
+      isAbsolute(path)
+    )
       throw new Error("Package manifest escapes repository: " + selector);
     return {
       manifestPath: path.split(sep).join("/"),
-      manifest: JSON.parse(readFileSync(canonical, "utf8")) as WorkspaceManifest,
+      manifest: JSON.parse(
+        readFileSync(canonical, "utf8"),
+      ) as WorkspaceManifest,
     };
   };
   const direct = resolve(base, selector, "package.json");
   if (existsSync(direct) && statSync(direct).isFile())
     return read(relative(base, direct).split(sep).join("/"));
-  const paths = [resolve(base, "package.json"), ...workspaceManifestFiles(base, ["**"])]
+  const paths = [
+    resolve(base, "package.json"),
+    ...workspaceManifestFiles(base, ["**"]),
+  ]
     .filter((file) => existsSync(file))
     .map((file) => relative(base, file).split(sep).join("/"));
   return selectRecoveryManifest(selector, paths, read);

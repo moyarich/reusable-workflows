@@ -54,8 +54,7 @@ export function resolveRestoreRecovery(
   if (!input.source || typeof input.skipFinalized !== "boolean")
     throw Error("Invalid restore source or skip-finalized flag");
   const source = dependencies.source(input.source, input.repository);
-  if (!isFullGitSha(source.commit))
-    throw Error("Invalid restore commit");
+  if (!isFullGitSha(source.commit)) throw Error("Invalid restore commit");
   const { package: pkg, identity } = resolveRecoveryPackageIdentity(
     input,
     dependencies.package,

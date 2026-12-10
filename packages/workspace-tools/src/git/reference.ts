@@ -9,7 +9,12 @@ export function isFullGitSha(value: unknown): value is string {
 export function resolveGitCommit(git: GitCommand, revision: string): string {
   if (!revision || revision.startsWith("-") || /[\r\n\0]/.test(revision))
     throw Error("Invalid Git revision");
-  const commit = git(["rev-parse", "--verify", "--end-of-options", revision + "^{commit}"]);
+  const commit = git([
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    revision + "^{commit}",
+  ]);
   if (!isFullGitSha(commit)) throw Error("Invalid resolved Git commit");
   return commit.toLowerCase();
 }
