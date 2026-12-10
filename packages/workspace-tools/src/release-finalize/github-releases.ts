@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import type { ReleaseCandidate } from "./find-canonical-release.js";
 
 export type GitHubReleaseListRequest = (args: string[]) => string;

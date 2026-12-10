@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import { posix } from "node:path";
 import type { WorkspaceManifest } from "../workspace/workspace.js";
 import {
@@ -13,7 +16,8 @@ export function resolveRemoteRecoveryPackage(
   repository: string,
   ref: string,
   selector: string,
-  request: RemoteRecoveryPackageRequest = (path) => executeGitHubApi(["api", path]),
+  request: RemoteRecoveryPackageRequest = (path) =>
+    executeGitHubApi(["api", path]),
 ): ReturnType<typeof recoveryPackageIdentity> {
   validateRecoveryPackageSelector(selector);
   const root = githubRepositoryPath(repository);

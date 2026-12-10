@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 import type { GitHubReleaseListRequest } from "./github-releases.js";
 
 /** Parse paginated tag names, rejecting malformed or duplicate records. */
@@ -29,11 +32,6 @@ export function listGitHubTags(
 ): string[] {
   const root = githubRepositoryPath(repository);
   return parseGitHubTagPages(
-    request([
-      "api",
-      "--paginate",
-      "--slurp",
-      root + "/tags?per_page=100",
-    ]),
+    request(["api", "--paginate", "--slurp", root + "/tags?per_page=100"]),
   );
 }

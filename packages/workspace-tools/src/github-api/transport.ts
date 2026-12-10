@@ -12,8 +12,10 @@ export function executeGitHubApi(args: string[]): string {
 
 /** Build a repository API root from a validated owner and repository name. */
 export function githubRepositoryPath(repository: string): string {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
-      repository.split("/").some((part) => part === "." || part === ".."))
+  if (
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) ||
+    repository.split("/").some((part) => part === "." || part === "..")
+  )
     throw Error("Invalid GitHub repository");
   return "repos/" + repository;
 }

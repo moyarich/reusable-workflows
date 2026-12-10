@@ -1,4 +1,7 @@
-import { executeGitHubApi, githubRepositoryPath } from "../github-api/transport.js";
+import {
+  executeGitHubApi,
+  githubRepositoryPath,
+} from "../github-api/transport.js";
 
 export type GitHubTagRef =
   | { state: "present"; sha: string }
@@ -18,9 +21,7 @@ export function lookupGitHubTagRef(
     throw Error("Invalid GitHub tag lookup identity");
   let response: string;
   try {
-    response = request(
-      root + "/git/ref/tags/" + encodeURIComponent(tag),
-    );
+    response = request(root + "/git/ref/tags/" + encodeURIComponent(tag));
   } catch (error) {
     const stderr = String(
       (error as { stderr?: unknown } | null)?.stderr ?? "",
