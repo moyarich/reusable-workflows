@@ -35,3 +35,5 @@ export * from "./release-tag-move-cli.js";
 export * from "./release-delete-report.js";
 export * from "./restore-recovery-resolution.js";
 export * from "./restore-recovery-resolution-cli.js";
+export * from "./reset-recovery-resolution.js";
+export * from "./reset-recovery-resolution-cli.js";

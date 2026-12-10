@@ -1,7 +1,6 @@
-import { verifyGitHubPackageAbsence } from "./github-package-absence.js";
 import { Command } from "commander";
 import {
-  inspectRecoveryRegistryState,
+  createRecoveryRegistryInspector,
   evaluateRecoveryRegistryEligibility,
 } from "./recovery-registry-state.js";
 
@@ -11,17 +10,7 @@ export function createRecoveryRegistryStateCommand(): Command {
     .argument("<name>")
     .argument("<version>")
     .action((name: string, version: string) => {
-      const state = inspectRecoveryRegistryState(
-        { name, version },
-        process.env.GH_TOKEN,
-        undefined,
-        (name) =>
-          verifyGitHubPackageAbsence(
-            process.cwd(),
-            name,
-            process.env.GH_PACKAGE_OWNER_TOKEN,
-          ),
-      );
+      const state = createRecoveryRegistryInspector(process.cwd())({ name, version });
       console.log(
         JSON.stringify({
           ...state,
