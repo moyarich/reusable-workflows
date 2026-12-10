@@ -1,26 +1,7 @@
 import { appendActionSummary } from "../github-actions/summary.js";
-import { listGitHubReleases } from "./github-releases.js";
-import {
-  requireKnownGitHubTagRef,
-  lookupGitHubTagRef,
-} from "./github-tag-ref.js";
-import {
-  executeGitHubApi,
-  executeGitHubApiBinary,
-  githubRepositoryPath,
-} from "../github-api/transport.js";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
-import { createHash } from "node:crypto";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { createStagedReleaseApi } from "./staged-release-api.js";
 import { Argument, Command } from "commander";
-import {
-  verifyArtifact,
-  verifyNpmZip,
-  archiveChecksums,
-  type ArtifactType,
-  type ReleaseAsset,
-} from "../release-publication/release-artifact.ts";
+import type { ArtifactType } from "../release-publication/release-artifact.ts";
 import {
   readPublication,
   validatePublication,
@@ -33,7 +14,6 @@ import {
   stagedReleaseErrorMessage,
   finalizeRelease,
   recordPendingPublication,
-  type StagedGitHubRelease,
 } from "./finalize-staged-releases.ts";
 import { loadRegistryPolicy } from "../release-publication/load-registry-policy.js";
 
@@ -41,118 +21,7 @@ import { loadRegistryPolicy } from "../release-publication/load-registry-policy.
 export async function runStagedRelease(operation: "finalize" | "mark") {
   const e = process.env,
     repo = e.GITHUB_REPOSITORY;
-  const root = githubRepositoryPath(repo ?? "");
-  const gh = (...args: string[]) => executeGitHubApi(args);
-  const get = (path: string) => JSON.parse(gh("api", path));
-  const paginatedReleases = (): StagedGitHubRelease[] =>
-    listGitHubReleases(repo ?? "") as StagedGitHubRelease[];
-  const api = {
-    listReleases: paginatedReleases,
-    updateBody: (id: number, body: string): StagedGitHubRelease =>
-      JSON.parse(
-        gh(
-          "api",
-          "--method",
-          "PATCH",
-          root + "/releases/" + id,
-          "-f",
-          "body=" + body,
-        ),
-      ),
-    release: (id: number): StagedGitHubRelease => get(root + "/releases/" + id),
-    commit: (tag: string): string =>
-      get(root + "/commits/" + encodeURIComponent(tag)).sha,
-    tagExists: (tag: string) =>
-      !!tag &&
-      requireKnownGitHubTagRef(lookupGitHubTagRef(repo ?? "", tag)).state ===
-        "present",
-    publish: (id: number, tag: string) => {
-      const result = JSON.parse(
-        gh(
-          "api",
-          "--method",
-          "PATCH",
-          root + "/releases/" + id,
-          "-F",
-          "draft=false",
-          "-f",
-          "tag_name=" + tag,
-        ),
-      );
-      if (result.draft !== false || result.tag_name !== tag)
-        throw Error("Release publication not confirmed");
-    },
-    archive: (
-      asset: ReleaseAsset,
-      info: Publication,
-      companionAssets?: ReleaseAsset[],
-    ) => {
-      const dir = mkdtempSync(join(tmpdir(), "release-archive-"));
-      try {
-        const download = (asset: ReleaseAsset) =>
-          executeGitHubApiBinary(
-            [
-              "api",
-              "-H",
-              "Accept: application/octet-stream",
-              root + "/releases/assets/" + asset.id,
-            ],
-            { maxBuffer: 128 * 1024 * 1024 },
-          );
-        const file = join(dir, "package.tgz");
-        const bytes = download(asset);
-        writeFileSync(file, bytes);
-        const digest =
-          "sha256:" + createHash("sha256").update(bytes).digest("hex");
-        console.log(
-          "  Archive #" +
-            asset.id +
-            ": downloaded " +
-            bytes.length +
-            " bytes; expected " +
-            asset.digest +
-            "; calculated " +
-            digest,
-        );
-        if (asset.digest !== digest)
-          throw Error("Release archive digest mismatch");
-        verifyArtifact(
-          file,
-          {
-            type: info.artifactType ?? "npm",
-            name: info.package,
-            version: info.version,
-            variant: info.variant,
-          },
-          asset.digest ?? undefined,
-        );
-        if (companionAssets) {
-          const companions = companionAssets.filter(
-            (other) => other.id !== asset.id,
-          );
-          if (companions.length > 1) throw Error("Ambiguous companion archive");
-          for (const companion of companions) {
-            if (
-              companion.state !== "uploaded" ||
-              companion.name !== asset.name.replace(/\.tgz$/, ".zip")
-            )
-              throw Error("Cannot verify companion asset: " + companion.name);
-            const zip = download(companion);
-            const zipDigest =
-              "sha256:" + createHash("sha256").update(zip).digest("hex");
-            if (zip.length !== companion.size || zipDigest !== companion.digest)
-              throw Error("Companion ZIP digest or size mismatch");
-            const zipPath = join(dir, "package.zip");
-            writeFileSync(zipPath, zip);
-            verifyNpmZip(file, zipPath);
-          }
-        }
-        return archiveChecksums(bytes);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    },
-  };
+  const api = createStagedReleaseApi(repo ?? "");
   if (operation === "mark") {
     const release = api.release(Number(e.RELEASE_ID));
     if (!release.draft || String(release.id) !== e.RELEASE_ID)

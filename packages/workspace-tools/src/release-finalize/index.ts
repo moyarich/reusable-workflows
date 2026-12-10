@@ -40,3 +40,5 @@ export * from "./reset-recovery-resolution-cli.js";
 export * from "./recovery-input.js";
 export * from "./recovery-dependencies.js";
 export * from "./release-tag-move-report.js";
+export * from "./staged-release-api.js";
+export * from "./staged-release-archive.js";
