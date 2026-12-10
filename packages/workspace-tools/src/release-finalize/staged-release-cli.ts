@@ -9,9 +9,7 @@ import {
   type PublicationTarget,
 } from "../release-publication/publication.ts";
 import { queryPublication } from "../release-publication/query-publication.ts";
-import {
-  recordPendingPublication,
-} from "./finalize-staged-releases.ts";
+import { recordPendingPublication } from "./finalize-staged-releases.ts";
 import { loadRegistryPolicy } from "../release-publication/load-registry-policy.js";
 
 /** Execute the selected staged-release operation. */
@@ -45,23 +43,32 @@ export async function runStagedRelease(operation: "finalize" | "mark") {
   }
   const query = (info: Publication, target: PublicationTarget) =>
     queryPublication(info, target, e);
-  const result = await runStagedReleaseBatch({
-    repository: repo ?? "",
-    dryRun: e.DRY_RUN !== "false",
-    ...(e.RELEASE_ID ? { releaseId: e.RELEASE_ID } : {}),
-    ...(e.BACKFILL_PACKAGE_PATTERN ? {
-      backfill: {
-        targets: e.BACKFILL_TARGETS
-          ? JSON.parse(e.BACKFILL_TARGETS)
-          : loadRegistryPolicy(e.REGISTRY_DEFAULTS ?? "").requiredTargets,
-        packagePattern: new RegExp("^(?:" + e.BACKFILL_PACKAGE_PATTERN + ")$"),
-      },
-    } : {}),
-  }, api, query, {
-    log: console.log,
-    error: console.error,
-    summary: (message) => appendActionSummary(message, e),
-  });
+  const result = await runStagedReleaseBatch(
+    {
+      repository: repo ?? "",
+      dryRun: e.DRY_RUN !== "false",
+      ...(e.RELEASE_ID ? { releaseId: e.RELEASE_ID } : {}),
+      ...(e.BACKFILL_PACKAGE_PATTERN
+        ? {
+            backfill: {
+              targets: e.BACKFILL_TARGETS
+                ? JSON.parse(e.BACKFILL_TARGETS)
+                : loadRegistryPolicy(e.REGISTRY_DEFAULTS ?? "").requiredTargets,
+              packagePattern: new RegExp(
+                "^(?:" + e.BACKFILL_PACKAGE_PATTERN + ")$",
+              ),
+            },
+          }
+        : {}),
+    },
+    api,
+    query,
+    {
+      log: console.log,
+      error: console.error,
+      summary: (message) => appendActionSummary(message, e),
+    },
+  );
   if (result.failed) process.exitCode = 1;
 }
 

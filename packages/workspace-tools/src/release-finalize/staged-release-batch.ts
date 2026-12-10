@@ -1,5 +1,12 @@
-import { readPublication, type PublicationTarget } from "../release-publication/publication.js";
-import { backfillRelease, finalizeRelease, stagedReleaseErrorMessage } from "./finalize-staged-releases.js";
+import {
+  readPublication,
+  type PublicationTarget,
+} from "../release-publication/publication.js";
+import {
+  backfillRelease,
+  finalizeRelease,
+  stagedReleaseErrorMessage,
+} from "./finalize-staged-releases.js";
 import type { createStagedReleaseApi } from "./staged-release-api.js";
 
 export interface StagedReleaseBatchInput {
@@ -24,7 +31,11 @@ export async function runStagedReleaseBatch(
   input: StagedReleaseBatchInput,
   api: ReturnType<typeof createStagedReleaseApi>,
   query: Parameters<typeof finalizeRelease>[2],
-  reporter: StagedReleaseBatchReporter = { log: () => {}, error: () => {}, summary: () => {} },
+  reporter: StagedReleaseBatchReporter = {
+    log: () => {},
+    error: () => {},
+    summary: () => {},
+  },
 ): Promise<StagedReleaseBatchResult> {
   reporter.log(
     "Discover GitHub releases in " +
@@ -224,4 +235,3 @@ export async function runStagedReleaseBatch(
   }
   return { failed };
 }
-
