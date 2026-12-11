@@ -89,7 +89,9 @@ test("reset deletes only the canonical Git ref for a temporary draft", () => {
   };
   const api: ReleaseResetApi = {
     releases: () => [temporary],
-    ref: vi.fn().mockReturnValueOnce({ state: "present", sha: "a".repeat(40) })
+    ref: vi
+      .fn()
+      .mockReturnValueOnce({ state: "present", sha: "a".repeat(40) })
       .mockReturnValueOnce({ state: "present", sha: "a".repeat(40) })
       .mockReturnValue({ state: "absent" }),
     deleteRelease: vi.fn(),

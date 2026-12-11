@@ -39,7 +39,9 @@ test("selects a temporary draft by canonical metadata, not its opaque tag", () =
       release: draft,
     });
   }
-  expect(selectRecoveryRelease([draft], [], "other@1.0.0", "package-json")).toEqual({
+  expect(
+    selectRecoveryRelease([draft], [], "other@1.0.0", "package-json"),
+  ).toEqual({
     matchedTag: "",
     release: null,
   });
