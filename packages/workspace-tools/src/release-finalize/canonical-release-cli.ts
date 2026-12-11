@@ -8,10 +8,7 @@ export function createFindCanonicalReleaseCommand(): Command {
     .description("Find the canonical release in JSON records read from stdin")
     .argument("<tag>", "Canonical release tag")
     .action(async (tag: string) => {
-      const release = findCanonicalRelease(
-        JSON.parse(await readStdin()),
-        tag,
-      );
+      const release = findCanonicalRelease(JSON.parse(await readStdin()), tag);
       if (release) console.log(JSON.stringify(release));
     });
 }
