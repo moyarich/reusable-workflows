@@ -1,5 +1,3 @@
-set -euo pipefail
-
 args=(--config "$CALLER_CONFIG"
   --source-root source-workflows
   --repository "$DEST_REPO" --workflow "$SELECTED_WORKFLOW"
