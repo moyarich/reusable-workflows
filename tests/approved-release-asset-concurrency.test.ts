@@ -12,7 +12,7 @@ describe("approved release and asset preparation concurrency", () => {
         "utf8",
       );
       expect(workflow).toMatch(
-        /^concurrency:\n(?:  #.*\n)*  group: workspace-release-preparation-\$\{\{ github\.repository \}\}\n  cancel-in-progress: false\n  queue: max\n/m,
+        /^concurrency:\n(?: {2}#.*\n)* {2}group: workspace-release-preparation-\$\{\{ github\.repository \}\}\n {2}cancel-in-progress: false\n {2}queue: max\n/m,
       );
     }
   });
