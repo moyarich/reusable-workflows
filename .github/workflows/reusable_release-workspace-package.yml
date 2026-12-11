@@ -173,6 +173,7 @@ jobs:
       matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
     permissions:
       contents: write
+      packages: read
     uses: $/.github/workflows/reusable_release.yml
     with:
       target-scope: package
