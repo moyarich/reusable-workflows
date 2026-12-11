@@ -1,5 +1,5 @@
+import { readStdin } from "../cli/stdin.js";
 import { Argument, Command } from "commander";
-import { readFileSync } from "node:fs";
 import {
   artifactName,
   artifactTypes,
@@ -51,8 +51,8 @@ export function createReleaseArtifactCommand(): Command {
     .description("Plan recovery using published release JSON from stdin")
     .argument("<filename>")
     .argument("<digest>")
-    .action((filename: string, digest: string) => {
-      const release = JSON.parse(readFileSync(0, "utf8"));
+    .action(async (filename: string, digest: string) => {
+      const release = JSON.parse(await readStdin());
       console.log(
         JSON.stringify(planPublishedAssetBackfill(release, filename, digest)),
       );

@@ -1,5 +1,5 @@
+import { readStdin } from "../cli/stdin.js";
 import { Command } from "commander";
-import { readFileSync } from "node:fs";
 import { verifyRecoveryMutation } from "./recovery-mutation-guard.js";
 
 /** Verify live release records supplied on stdin before recovery writes. */
@@ -9,12 +9,12 @@ export function createRecoveryMutationGuardCommand(): Command {
     .argument("[expected-id]")
     .option("--require-draft")
     .action(
-      (
+      async (
         tag: string,
         expectedId: string | undefined,
         options: { requireDraft?: boolean },
       ) => {
-        const records = JSON.parse(readFileSync(0, "utf8"));
+        const records = JSON.parse(await readStdin());
         console.log(
           JSON.stringify(
             verifyRecoveryMutation(records, tag, {

@@ -1,3 +1,4 @@
+import { readStdin } from "../cli/stdin.js";
 import { Command } from "commander";
 import { readFileSync, writeFileSync, appendFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -5,11 +6,11 @@ import { resolvePublicationContent } from "./publication-content.ts";
 
 /** Create the publication-content CLI command. */
 export function createPublicationContentCommand(): Command {
-  return new Command("publication-content").action(() => {
+  return new Command("publication-content").action(async () => {
     const env = process.env;
     const changelog = env.CHANGELOG_FILE || "";
     const draft = env.EXISTING_DRAFT_ID
-      ? JSON.parse(readFileSync(0, "utf8"))
+      ? JSON.parse(await readStdin())
       : undefined;
     if (
       draft &&

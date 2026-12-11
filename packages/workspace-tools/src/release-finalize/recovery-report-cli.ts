@@ -1,6 +1,6 @@
+import { readStdin } from "../cli/stdin.js";
 import { appendActionSummary } from "../github-actions/summary.js";
 import { Argument, Command } from "commander";
-import { readFileSync } from "node:fs";
 import {
   renderReleaseDeleteReport,
   readReleaseDeleteReportEnv,
@@ -27,7 +27,7 @@ export function createRecoveryReportCommand(): Command {
         "restore-result",
       ]),
     )
-    .action((report: string) => {
+    .action(async (report: string) => {
       if (report === "reset-result" || report === "restore-result") {
         const env = process.env;
         const result = renderRecoveryStageResult(
@@ -60,7 +60,7 @@ export function createRecoveryReportCommand(): Command {
         );
         return;
       }
-      const input = JSON.parse(readFileSync(0, "utf8"));
+      const input = JSON.parse(await readStdin());
       const output =
         report === "reset-registry"
           ? renderRecoveryRegistryReport(input, true)

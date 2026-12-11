@@ -1,5 +1,5 @@
+import { readStdin } from "../cli/stdin.js";
 import { Command, Argument } from "commander";
-import { readFileSync } from "node:fs";
 import { prepareRecoveryReleaseBackup } from "./recovery-release-backup.js";
 
 /** Prepare recovery backup metadata from a release record on stdin. */
@@ -10,12 +10,12 @@ export function createRecoveryReleaseBackupCommand(): Command {
     .option("--dry-run")
     .option("--skip-finalized")
     .action(
-      (
+      async (
         tag: string,
         operation: "reset" | "restore",
         options: { dryRun?: boolean; skipFinalized?: boolean },
       ) => {
-        const release = JSON.parse(readFileSync(0, "utf8"));
+        const release = JSON.parse(await readStdin());
         console.log(
           JSON.stringify(
             prepareRecoveryReleaseBackup(

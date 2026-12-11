@@ -1,5 +1,6 @@
-import { Command } from "commander";
+import { readStdin } from "../cli/stdin.js";
 import { readFileSync } from "node:fs";
+import { Command } from "commander";
 import { releaseIdentity } from "./release-identity.js";
 
 interface ReleasePackage {
@@ -31,8 +32,8 @@ export function createPackageReleaseIdentityCommand(): Command {
   command
     .command("approved-matrix")
     .description("Read validated package records from stdin")
-    .action(() => {
-      const packages = JSON.parse(readFileSync(0, "utf8")) as ReleasePackage[];
+    .action(async () => {
+      const packages = JSON.parse(await readStdin()) as ReleasePackage[];
       console.log(
         "matrix=" +
           JSON.stringify({
