@@ -75,6 +75,7 @@ export function resolveResetRecovery(
     [],
     identity.tag,
     "package-json",
+    { allowTemporaryDraft: true },
   );
   const backup = prepareRecoveryReleaseBackup(
     release,

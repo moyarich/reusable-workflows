@@ -10,10 +10,16 @@ import type { ReleaseCandidate } from "./find-canonical-release.js";
 export function verifyRecoveryMutation<T extends ReleaseCandidate>(
   releases: (T | T[])[],
   tag: string,
-  options: { expectedId?: string; requireDraft?: boolean } = {},
+  options: {
+    expectedId?: string;
+    requireDraft?: boolean;
+    allowTemporaryDraft?: boolean;
+  } = {},
 ): T | null {
   if (options.expectedId) parseGitHubResourceId(options.expectedId);
-  const { release } = selectRecoveryRelease(releases, [], tag, "package-json");
+  const { release } = selectRecoveryRelease(releases, [], tag, "package-json", {
+    allowTemporaryDraft: options.allowTemporaryDraft,
+  });
   if (
     options.expectedId !== undefined &&
     String(release?.id ?? "") !== options.expectedId

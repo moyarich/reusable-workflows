@@ -9,6 +9,7 @@ export function selectRecoveryRelease<T extends ReleaseCandidate>(
   tags: readonly string[],
   tag: string,
   matchMode: "exact" | "package-json",
+  options: { allowTemporaryDraft?: boolean } = {},
 ): { matchedTag: string; release: T | null } {
   if (!tag || !["exact", "package-json"].includes(matchMode))
     throw new Error("Invalid recovery release selection");
@@ -16,7 +17,11 @@ export function selectRecoveryRelease<T extends ReleaseCandidate>(
   if (records.filter((record) => record.tag_name === tag).length > 1)
     throw new Error("Ambiguous recovery release identity: " + tag);
   const release = findCanonicalRelease(records, tag);
-  if (release && release.tag_name !== tag)
+  if (
+    release &&
+    release.tag_name !== tag &&
+    !(options.allowTemporaryDraft && release.draft)
+  )
     throw new Error(
       "Canonical draft has a temporary tag; recovery requires explicit reconciliation: " +
         tag,

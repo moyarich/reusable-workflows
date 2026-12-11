@@ -44,6 +44,7 @@ export function executeReleaseReset(
     tag,
     {
       expectedId: releaseId,
+      allowTemporaryDraft: true,
     },
   );
   if (dryRun) return "preview";
@@ -72,6 +73,7 @@ export function executeReleaseReset(
   }
   const current = verifyRecoveryMutation(api.releases(), tag, {
     requireDraft: true,
+    allowTemporaryDraft: true,
     ...(release?.draft || !release ? { expectedId: releaseId } : {}),
   });
   if (release && !current) throw Error("Expected draft was not confirmed");
