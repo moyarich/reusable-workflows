@@ -33,7 +33,7 @@ type MarkerParser = (content: string) => ParsedMarker;
 
 function parseV2(content: string): Extract<ParsedMarker, { format: "v2" }> {
   const data: Record<string, string> = {};
-  for (const line of content.trim().split("\n")) {
+  for (const line of content.trim().split(/\r?\n/)) {
     const at = line.indexOf("=");
     if (at < 1) throw new Error("Invalid release identity field: " + line);
     const key = line.slice(0, at),
@@ -81,7 +81,7 @@ export function readDraftTag(body: string): string | undefined {
   if (marker?.[0] !== "v2") return;
   const fields = marker[1]
     .trim()
-    .split("\n")
+    .split(/\r?\n/)
     .filter((line) => line.startsWith("tag="));
   if (fields.length !== 1) throw new Error("Invalid release identity metadata");
   return fields[0].slice(4);
