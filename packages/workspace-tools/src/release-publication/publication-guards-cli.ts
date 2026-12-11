@@ -23,7 +23,7 @@ export function createPublicationGuardsCommand(): Command {
       } else if (command === "branch")
         verifyReleaseBranch(expected ?? "", actual ?? "");
       else if (command === "draft") {
-        const input = await readStdin().trim();
+        const input = (await readStdin()).trim();
         verifyReviewedDraft(
           input ? JSON.parse(input) : null,
           process.env.EXISTING_DRAFT_ID || "",
