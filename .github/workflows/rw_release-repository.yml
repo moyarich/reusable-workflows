@@ -90,8 +90,8 @@ jobs:
         run: npm run check:actions
       - name: Validate bundled entry points
         run: |
-          node actions/cli/index.mjs --help
-          test -f actions/release/find-canonical-release.mjs
+          workspace-tools --help
+          workspace-tools release-reset-operation --help
 
   actionlint:
     needs: verify
@@ -162,6 +162,7 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry-run && needs.draft.result == 'success' && (needs.draft.outputs.draft-action == 'created' || needs.draft.outputs.draft-action == 'updated') }}
     permissions:
       contents: write
+      packages: read
     uses: ./.github/workflows/reusable_release.yml
     with:
       show-input-summary: false
