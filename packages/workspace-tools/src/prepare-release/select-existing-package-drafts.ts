@@ -50,11 +50,18 @@ export function selectExistingPackageDrafts(
     );
     const tag = identity.tagName;
     const release = findCanonicalRelease(releases, tag);
-    if (
-      !release?.draft ||
-      (release.body || "").includes("<!-- release-publication:v1 ")
-    )
+    if (!release) {
+      report("Skipping " + tag + ": no matching release");
       continue;
+    }
+    if (!release.draft) {
+      report("Skipping " + tag + ": already published");
+      continue;
+    }
+    if ((release.body || "").includes("<!-- release-publication:v1 ")) {
+      report("Skipping " + tag + ": already staged for publication");
+      continue;
+    }
     if (!Number.isSafeInteger(release.id) || release.id <= 0)
       throw Error("Invalid draft identity: " + tag);
     let targetSha = revision;

@@ -19,8 +19,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: approved-release-${{ github.repository }}
+  # Hold the lock across the entire approved draft batch and asset selection.
+  group: workspace-release-preparation-${{ github.repository }}
   cancel-in-progress: false
+  queue: max
 
 jobs:
   verify:
