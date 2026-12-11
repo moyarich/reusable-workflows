@@ -13,13 +13,10 @@ export function verifyRecoveryMutation<T extends ReleaseCandidate>(
   options: {
     expectedId?: string;
     requireDraft?: boolean;
-    allowTemporaryDraft?: boolean;
   } = {},
 ): T | null {
   if (options.expectedId) parseGitHubResourceId(options.expectedId);
-  const { release } = selectRecoveryRelease(releases, [], tag, "package-json", {
-    allowTemporaryDraft: options.allowTemporaryDraft,
-  });
+  const { release } = selectRecoveryRelease(releases, [], tag, "package-json");
   if (
     options.expectedId !== undefined &&
     String(release?.id ?? "") !== options.expectedId

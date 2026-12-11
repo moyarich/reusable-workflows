@@ -3,6 +3,7 @@ import {
   type GitHubApiRequest,
 } from "../github-api/json-request.js";
 import { parseGitHubResourceId } from "../github-api/resource-id.js";
+import { matchesCanonicalTag } from "./find-canonical-release.js";
 import { validateGitHubReleaseRecord } from "./github-release-response.js";
 import {
   executeGitHubApi,
@@ -41,7 +42,7 @@ export function createGitHubRecoveryMutations(
       );
       if (
         !result.draft ||
-        result.tag_name !== fields.tag_name ||
+        !matchesCanonicalTag(result, fields.tag_name) ||
         result.body !== fields.body
       )
         throw Error("Recovery draft creation not confirmed");

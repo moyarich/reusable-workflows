@@ -26,14 +26,21 @@ test("rejects ambiguous records and missing exact tags", () => {
     selectRecoveryRelease([], [], release.tag_name, "package-json"),
   ).toEqual({ matchedTag: "", release: null });
 });
-test("rejects a temporary draft tag rather than deleting the wrong ref", () => {
+test("selects a temporary draft by canonical metadata, not its opaque tag", () => {
   const draft = {
     id: 2,
     tag_name: "untagged-test",
     draft: true,
     body: "<!-- release-draft-sync:v2\ntag=core@1.0.0\n-->",
   };
-  expect(() =>
-    selectRecoveryRelease([draft], [], release.tag_name, "package-json"),
-  ).toThrow("temporary tag");
+  for (const mode of ["exact", "package-json"] as const) {
+    expect(selectRecoveryRelease([draft], [], release.tag_name, mode)).toEqual({
+      matchedTag: release.tag_name,
+      release: draft,
+    });
+  }
+  expect(selectRecoveryRelease([draft], [], "other@1.0.0", "package-json")).toEqual({
+    matchedTag: "",
+    release: null,
+  });
 });

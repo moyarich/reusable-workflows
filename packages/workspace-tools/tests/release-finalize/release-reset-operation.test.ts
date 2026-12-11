@@ -80,3 +80,24 @@ test("reset preserves an existing canonical draft with a temporary GitHub tag", 
   expect(api.createDraft).not.toHaveBeenCalled();
   expect(api.deleteTag).not.toHaveBeenCalled();
 });
+
+test("reset deletes only the canonical Git ref for a temporary draft", () => {
+  const temporary = {
+    ...draft,
+    tag_name: "untagged-test",
+    body: "<!-- release-draft-sync:v2\ntag=pkg@1\n-->",
+  };
+  const api: ReleaseResetApi = {
+    releases: () => [temporary],
+    ref: vi.fn().mockReturnValueOnce({ state: "present", sha: "a".repeat(40) })
+      .mockReturnValueOnce({ state: "present", sha: "a".repeat(40) })
+      .mockReturnValue({ state: "absent" }),
+    deleteRelease: vi.fn(),
+    deleteTag: vi.fn(),
+    createDraft: vi.fn(),
+  };
+  expect(executeReleaseReset(api, tag, "2", false)).toBe("reset");
+  expect(api.deleteTag).toHaveBeenCalledExactlyOnceWith(tag);
+  expect(api.deleteRelease).not.toHaveBeenCalled();
+  expect(api.createDraft).not.toHaveBeenCalled();
+});
