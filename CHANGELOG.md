@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Pin approved release drafts to the reviewed merge commit even when the target branch advances; reject rewritten history and retain the existing draft identity and note checks.
+
 ### Changed — upgrade notes
 
 - **Standalone action setup** — When composing package-dependent actions directly, run `setup-workspace-tools` first at the same revision. Reusable workflow callers continue to receive automatic tooling setup.
