@@ -113,10 +113,18 @@ describe("native exact-tag draft writes", () => {
   });
 
   it("pins approved drafts to the reviewed commit even after the branch advances", () => {
-    expect(workflow).toContain("ref: ${{ inputs.approved-sha || inputs.target-branch }}");
-    expect(workflow).toContain('test "$(git rev-parse HEAD)" = "$APPROVED_SHA"');
-    expect(workflow.match(/Approved commit is no longer an ancestor/g)).toHaveLength(3);
-    expect(workflow).toContain('TARGET_COMMITISH="${APPROVED_SHA:-$TARGET_BRANCH}"');
+    expect(workflow).toContain(
+      "ref: ${{ inputs.approved-sha || inputs.target-branch }}",
+    );
+    expect(workflow).toContain(
+      'test "$(git rev-parse HEAD)" = "$APPROVED_SHA"',
+    );
+    expect(
+      workflow.match(/Approved commit is no longer an ancestor/g),
+    ).toHaveLength(3);
+    expect(workflow).toContain(
+      'TARGET_COMMITISH="${APPROVED_SHA:-$TARGET_BRANCH}"',
+    );
     expect(workflow).toContain('--arg branch "$TARGET_COMMITISH"');
     expect(workflow).toContain("target_commitish:$approved");
   });
