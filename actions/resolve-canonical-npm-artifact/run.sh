@@ -53,9 +53,10 @@ trap cleanup EXIT
   npm install --include=optional
 
   if [ "$PACKAGE_SELECTOR" = "." ]; then
+    # Build first: typecheck and tests may import the package's dist exports.
+    npm run build --if-present
     npm run typecheck --if-present
     npm run test --if-present
-    npm run build --if-present
     npm pack --pack-destination "$ARTIFACT_DIRECTORY"
   else
     # Build transitive local workspace dependencies before checking the selected
@@ -66,9 +67,9 @@ trap cleanup EXIT
       npm run build --workspace "$dependency" --if-present
       echo "::endgroup::"
     done < "$RUNNER_TEMP/release-workspace-dependencies"
+    npm run build --workspace "$PACKAGE_NAME" --if-present
     npm run typecheck --workspace "$PACKAGE_NAME" --if-present
     npm run test --workspace "$PACKAGE_NAME" --if-present
-    npm run build --workspace "$PACKAGE_NAME" --if-present
     npm pack \
       --workspace "$PACKAGE_NAME" \
       --pack-destination "$ARTIFACT_DIRECTORY"
