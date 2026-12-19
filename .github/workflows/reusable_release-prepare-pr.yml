@@ -110,6 +110,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
+          # Project .npmrc takes precedence over the generated user config.
+          _GITHUB_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
         uses: ./.release-tools/actions/release-prepare-pr-prepare-versions-and-release-manifest
@@ -155,6 +157,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.workflow-token || github.token }}
           GH_PACKAGE_TOKEN: ${{ secrets.package-owner-token || github.token }}
+          # Project .npmrc takes precedence over the generated user config.
+          _GITHUB_TOKEN: ${{ secrets.package-owner-token || github.token }}
           GH_PACKAGE_OWNER_TOKEN: ${{ secrets.package-owner-token }}
           NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/release-preparation.npmrc
         uses: ./.release-tools/actions/release-prepare-pr-open-preparation-pull-request
