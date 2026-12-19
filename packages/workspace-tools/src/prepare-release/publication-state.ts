@@ -37,6 +37,35 @@ export class PublicationLookupError extends Error {
   }
 }
 
+// npm resolves scoped registries before the default registry, even when
+// --registry is supplied. Match the registry used by npm view.
+function usesGitHubRegistry(
+  root: string,
+  name: string,
+  registry: string | undefined,
+  run: RegistryCommand,
+): boolean {
+  const scope = /^(@[^/]+)\//.exec(name)?.[1];
+  if (!scope) return false;
+  const config = (key: string) =>
+    run("npm", ["config", "get", key], {
+      cwd: root,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }).trim();
+  try {
+    const scoped = config(scope + ":registry");
+    const effective =
+      scoped && scoped !== "undefined" && scoped !== "null"
+        ? scoped
+        : registry || config("registry");
+    return effective.replace(/\/$/, "") === "https://npm.pkg.github.com";
+  } catch {
+    // An unreadable configuration cannot establish which registry was queried.
+    return false;
+  }
+}
+
 /** Query stable versions; require independent evidence before treating a miss as unpublished. */
 export function discoverPublishedVersions(
   root: string,
@@ -71,8 +100,12 @@ export function discoverPublishedVersions(
       const notFound = npmRegistryErrorCode(error) === "E404";
       if (
         notFound &&
-        pkg.manifest.publishConfig?.registry?.replace(/\/$/, "") ===
-          "https://npm.pkg.github.com" &&
+        usesGitHubRegistry(
+          root,
+          name,
+          pkg.manifest.publishConfig?.registry,
+          runRegistry,
+        ) &&
         verifyGitHubPackageAbsence(
           root,
           name,
