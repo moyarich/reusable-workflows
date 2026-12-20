@@ -1,4 +1,6 @@
 name: "Reusable · Prepare release PR"
+run-name: >-
+  Release preparation · dry-run=${{ inputs.dry-run }}
 on:
   workflow_call:
     inputs:
@@ -65,6 +67,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   prepare:
+    name: "Prepare release · dry-run=${{ inputs.dry-run }}"
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,6 +76,12 @@ jobs:
     outputs:
       pr-number: ${{ steps.pr.outputs.number }}
     steps:
+      - name: Show release preparation mode
+        env:
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          printf '### Release preparation\n\n**dry-run=%s**\n\n' "$DRY_RUN" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release preparation: dry-run=$DRY_RUN"
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.target-branch }}
