@@ -2,7 +2,7 @@ name: "Release / Prepare PR"
 
 run-name: >-
   Release Prepare PR · ${{ inputs.target-scope }} · ${{ inputs.package }} · ${{ inputs.version-mode }} ·
-  ${{ inputs.dry-run && 'preview only' || 'open PR' }}
+  dry-run=${{ inputs.dry-run }}
 
 on:
   workflow_dispatch:
