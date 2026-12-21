@@ -370,6 +370,12 @@ jobs:
         with:
           node-version: ${{ inputs.node-version || '24' }}
           package-manager-cache: false
+      # Restore Workspace Tools using its normal Node/npm runtime before
+      # installing the registry-specific staging CLI.
+      - name: Install Workspace Tools package
+        uses: ./.github/release/actions/setup-workspace-tools
+        with:
+          workspace-tools-source: ${{ inputs.workspace-tools-source }}
       - name: Ensure supported npm staging CLI
         if: ${{ matrix.target.url == 'https://registry.npmjs.org' && !inputs.dry-run }}
         shell: bash
@@ -377,10 +383,6 @@ jobs:
           set -euo pipefail
           npm install --global 'npm@^11.21.0'
           npm --version
-      - name: Install Workspace Tools package
-        uses: ./.github/release/actions/setup-workspace-tools
-        with:
-          workspace-tools-source: ${{ inputs.workspace-tools-source }}
 
       - name: Publish one configured registry
         id: publish

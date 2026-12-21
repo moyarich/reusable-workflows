@@ -210,3 +210,56 @@ describe("Workspace Tools cache validation", () => {
     );
   });
 });
+
+describe("npm publish Workspace Tools cache reuse", () => {
+  const workflow = (name: string) =>
+    parse(
+      readFileSync(
+        new URL("../../../.github/workflows/" + name + ".yml", import.meta.url),
+        "utf8",
+      ),
+    );
+
+  it("restores tooling before upgrading npm for registry publication", () => {
+    const jobs = workflow("reusable_npm-publish").jobs;
+    for (const name of ["publish-package", "publish-matrix"]) {
+      const steps = jobs[name].steps as {
+        name?: string;
+        uses?: string;
+        run?: string;
+      }[];
+      const setup = steps.findIndex((step) =>
+        step.uses?.endsWith("/setup-workspace-tools"),
+      );
+      const upgrade = steps.findIndex((step) =>
+        step.run?.includes("npm install --global"),
+      );
+      expect(setup).toBeGreaterThanOrEqual(0);
+      expect(upgrade).toBeGreaterThan(setup);
+    }
+  });
+
+  it("warms the shared tooling cache before the bulk publication matrix", () => {
+    const jobs = workflow("reusable_bulk-npm-publish").jobs;
+    expect(jobs.discover.uses).toContain("reusable_discover-packages.yml");
+    expect(jobs.plan.needs).toBe("discover");
+    expect(
+      jobs.plan.steps.some((step: { uses?: string }) =>
+        step.uses?.endsWith("/setup-workspace-tools"),
+      ),
+    ).toBe(true);
+    for (const [name, job] of Object.entries(jobs)) {
+      if (!name.startsWith("stage-")) continue;
+      const stage = job as {
+        needs: string | string[];
+        uses: string;
+        with: Record<string, string>;
+      };
+      expect([stage.needs].flat()).toContain("plan");
+      expect(stage.uses).toContain("reusable_npm-publish.yml");
+      expect(stage.with["workspace-tools-source"]).toBe(
+        "${{ inputs.workspace-tools-source }}",
+      );
+    }
+  });
+});
