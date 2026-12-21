@@ -8,6 +8,7 @@ import {
   type GitHubTagRef,
 } from "./github-tag-ref.js";
 import { verifyRecoveryMutation } from "./recovery-mutation-guard.js";
+import { verifyPushedReleaseTag } from "./verify-pushed-release-tag.js";
 
 export interface ReleaseTagMoveApi {
   git: (args: string[]) => string;
@@ -71,8 +72,6 @@ export function executeReleaseTagMove(
     "origin",
     commit + ":" + ref,
   ]);
-  const after = requireKnownGitHubTagRef(api.ref(tag));
-  if (after.state !== "present" || after.sha !== commit.toLowerCase())
-    throw Error("Tag movement was not confirmed");
+  verifyPushedReleaseTag(api.git, ref, commit.toLowerCase());
   return { previous, commit, dryRun };
 }
