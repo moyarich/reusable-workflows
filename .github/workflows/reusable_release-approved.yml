@@ -11,7 +11,7 @@ on:
         default: false
       pr-number:
         type: string
-        default: ''
+        default: ""
     secrets:
       npm-token:
         required: false
@@ -43,9 +43,11 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # GitHub exposes draft releases only to callers with contents: write.
+      contents: write
     outputs:
-      matrix: ${{ steps.packages.outputs.matrix }}
+      matrix: ${{ steps.pending.outputs.matrix }}
+      has-packages: ${{ steps.pending.outputs.has-packages }}
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -71,10 +73,56 @@ jobs:
           packages: ${{ needs.verify.outputs.packages }}
           approved-sha: ${{ needs.verify.outputs.merge-sha }}
 
+      - name: Skip already prepared approved drafts
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPROVED_SHA: ${{ needs.verify.outputs.merge-sha }}
+          MATRIX: ${{ steps.packages.outputs.matrix }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          EVENT_NAME: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix="$MATRIX"
+          # Automatic push and PR-close events can approve the same merge.
+          # This read occurs inside the shared batch lock, after any earlier
+          # approved writer has completed. Explicit replays still refresh drafts.
+          if [[ "$DRY_RUN" != true && "$EVENT_NAME" != workflow_dispatch ]]; then
+            source .github/reusable-workflows-runtime/actions/release/read-release-api.sh
+            releases="$(read_release_api --paginate --slurp "repos/$GH_REPO/releases?per_page=100")"
+            matrix="$(jq -ce --arg sha "$APPROVED_SHA" --argjson matrix "$MATRIX" '
+              (if type != "array" or any(.[]; type != "array") then
+                error("Invalid release API response")
+              else flatten(1) end) as $releases
+              | $matrix
+              | .include |= map(
+                  . as $package
+                  | [$releases[] | select(.tag_name == $package.identity.tagName)] as $matches
+                  | select(
+                      ($matches | length) != 1 or
+                      (($matches[0] | (
+                        .draft == true and .target_commitish == $sha and
+                        .name == $package.identity.releaseName and
+                        ((.body // "") | split("\n") |
+                          index("<!-- release-draft-sync:target=" + $package.directory + " -->") != null and
+                          index("<!-- release-draft-sync:seed-sha=" + $sha + " source=changelog -->") != null)
+                      )) | not)
+                    )
+                )
+            ' <<< "$releases")"
+          fi
+          count="$(jq -er '.include | length' <<< "$matrix")"
+          total="$(jq -er '.include | length' <<< "$MATRIX")"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "has-packages=$([[ "$count" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "Approved drafts: $count pending, $((total - count)) already prepared for this revision." >> "$GITHUB_STEP_SUMMARY"
+
   draft:
     name: "Draft · ${{ matrix.name }}@${{ matrix.version }}"
     needs: [plan, verify]
-    if: ${{ needs.plan.result == 'success' }}
+    if: ${{ needs.plan.result == 'success' && needs.plan.outputs.has-packages == 'true' }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -98,4 +146,3 @@ jobs:
       release-name: ${{ matrix.identity.releaseName }}
       changelog-path: ${{ format('{0}/CHANGELOG.md', matrix.directory) }}
       dry-run: ${{ inputs.dry-run }}
-
