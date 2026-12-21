@@ -15,8 +15,14 @@ function gitWithRemote(remoteSha = sha) {
 
 test("creates a tag using an empty lease and confirms the Git remote even when API reads are stale", () => {
   const git = gitWithRemote();
-  const ref = vi.fn<ReleaseTagMoveApi["ref"]>().mockReturnValue({ state: "absent" });
-  executeReleaseTagOperation({ git, ref, releases: () => [] }, "create", "v1.2.3");
+  const ref = vi
+    .fn<ReleaseTagMoveApi["ref"]>()
+    .mockReturnValue({ state: "absent" });
+  executeReleaseTagOperation(
+    { git, ref, releases: () => [] },
+    "create",
+    "v1.2.3",
+  );
   expect(git).toHaveBeenCalledWith([
     "push",
     "--force-with-lease=" + refName + ":",
@@ -40,33 +46,45 @@ test("resumes creation when the release tag already targets HEAD", () => {
 
 test("rejects a conflicting release tag without pushing", () => {
   const git = gitWithRemote(other);
-  expect(() => executeReleaseTagOperation(
-    { git, ref: () => ({ state: "present", sha: other }), releases: () => [] },
-    "create",
-    "v1.2.3",
-  )).toThrow("Release tag already exists");
+  expect(() =>
+    executeReleaseTagOperation(
+      {
+        git,
+        ref: () => ({ state: "present", sha: other }),
+        releases: () => [],
+      },
+      "create",
+      "v1.2.3",
+    ),
+  ).toThrow("Release tag already exists");
   expect(git.mock.calls.some(([args]) => args[0] === "push")).toBe(false);
 });
 
 test("rejects a push when the remote tag does not match HEAD", () => {
   const git = gitWithRemote(other);
-  expect(() => executeReleaseTagOperation(
-    { git, ref: () => ({ state: "absent" }), releases: () => [] },
-    "create",
-    "v1.2.3",
-  )).toThrow("Release tag mutation not confirmed");
+  expect(() =>
+    executeReleaseTagOperation(
+      { git, ref: () => ({ state: "absent" }), releases: () => [] },
+      "create",
+      "v1.2.3",
+    ),
+  ).toThrow("Release tag mutation not confirmed");
 });
 
 test("blocks a major tag mutation owned by an immutable release", () => {
   const git = gitWithRemote();
-  expect(() => executeReleaseTagOperation(
-    {
-      git,
-      ref: () => ({ state: "present", sha }),
-      releases: () => [{ id: 1, tag_name: "v1", draft: false, immutable: true }],
-    },
-    "move-major",
-    "v1",
-  )).toThrow("Release is immutable");
+  expect(() =>
+    executeReleaseTagOperation(
+      {
+        git,
+        ref: () => ({ state: "present", sha }),
+        releases: () => [
+          { id: 1, tag_name: "v1", draft: false, immutable: true },
+        ],
+      },
+      "move-major",
+      "v1",
+    ),
+  ).toThrow("Release is immutable");
   expect(git.mock.calls.some(([args]) => args[0] === "push")).toBe(false);
 });
