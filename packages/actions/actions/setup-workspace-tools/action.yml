@@ -18,6 +18,9 @@ outputs:
   source:
     description: Resolved tooling source.
     value: ${{ steps.source.outputs.source }}
+  cache-hit:
+    description: Whether a validated exact tooling installation was restored.
+    value: ${{ steps.cache-status.outputs.ready }}
 
 runs:
   using: composite
@@ -62,6 +65,37 @@ runs:
       run: |
         bash "$GITHUB_ACTION_PATH/resolve-source.sh"
 
+    - name: Resolve immutable Workspace Tools cache identity
+      id: cache-key
+      shell: bash
+      env:
+        MODE: ${{ steps.typed.outputs.mode }}
+        VALUE: ${{ steps.typed.outputs.value }}
+        BUILD_COMMAND: ${{ inputs.build-command }}
+        GH_TOKEN: ${{ github.token }}
+        # Scheduled workflows run exclusively from the default branch.
+        CACHE_ALLOWED: ${{ github.event_name == 'schedule' || (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository))) }}
+      run: bash "$GITHUB_ACTION_PATH/prepare-cache.sh"
+
+    - name: Restore installed Workspace Tools
+      id: cache
+      if: ${{ steps.cache-key.outputs.key != '' }}
+      uses: actions/cache/restore@v6
+      continue-on-error: true
+      with:
+        path: |
+          ${{ runner.temp }}/workspace-tools-consumer/node_modules
+          ${{ runner.temp }}/workspace-tools-consumer/.workspace-tools-cache-key
+        key: ${{ steps.cache-key.outputs.key }}
+
+    - name: Validate restored Workspace Tools
+      id: cache-status
+      shell: bash
+      env:
+        CACHE_KEY: ${{ steps.cache-key.outputs.key }}
+        CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: bash "$GITHUB_ACTION_PATH/validate-cache.sh"
+
     - name: Setup Node.js for repository source
       if: ${{ steps.typed.outputs.mode == 'upstream' }}
       uses: actions/setup-node@v7
@@ -71,10 +105,10 @@ runs:
         scope: "@moyarich"
 
     - name: Checkout upstream Workspace Tools
-      if: ${{ steps.typed.outputs.mode == 'upstream' }}
+      if: ${{ steps.typed.outputs.mode == 'upstream' && steps.cache-status.outputs.ready != 'true' }}
       shell: bash
       env:
-        UPSTREAM_REF: ${{ steps.typed.outputs.value }}
+        UPSTREAM_REF: ${{ steps.cache-key.outputs.value }}
         GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
@@ -87,7 +121,7 @@ runs:
         git -C "$TOOL_DIR" checkout -q --detach FETCH_HEAD
 
     - name: Build upstream Workspace Tools
-      if: ${{ steps.typed.outputs.mode == 'upstream' }}
+      if: ${{ steps.typed.outputs.mode == 'upstream' && steps.cache-status.outputs.ready != 'true' }}
       shell: bash
       env:
         BUILD_COMMAND: ${{ inputs.build-command }}
@@ -121,11 +155,11 @@ runs:
         fi
 
     - name: Install Workspace Tools package for consumers
-      id: package
+      if: ${{ steps.cache-status.outputs.ready != 'true' }}
       shell: bash
       env:
         MODE: ${{ steps.typed.outputs.mode }}
-        VALUE: ${{ steps.typed.outputs.value }}
+        VALUE: ${{ steps.cache-key.outputs.value }}
       run: |
         set -euo pipefail
         prefix="$RUNNER_TEMP/workspace-tools-consumer"
@@ -145,9 +179,31 @@ runs:
           spec="$prefix/$archive"
         fi
         npm install --prefix "$prefix" --no-audit --no-fund --ignore-scripts --registry=https://registry.npmjs.org "$spec"
+
+    - name: Expose installed Workspace Tools
+      id: package
+      shell: bash
+      env:
+        CACHE_KEY: ${{ steps.cache-key.outputs.key }}
+      run: |
+        set -euo pipefail
+        prefix="$RUNNER_TEMP/workspace-tools-consumer"
         test -x "$prefix/node_modules/.bin/workspace-release"
         test -x "$prefix/node_modules/.bin/workspace-publish"
-        test -x "$prefix/node_modules/.bin/workspace-tools" || { echo "::error::Installed Workspace Tools package ($spec) does not provide the required workspace-tools executable"; exit 1; }
+        test -x "$prefix/node_modules/.bin/workspace-tools" || { echo "::error::Installed Workspace Tools package does not provide the required workspace-tools executable"; exit 1; }
+        if [[ -n "$CACHE_KEY" ]]; then
+          printf '%s\n' "$CACHE_KEY" > "$prefix/.workspace-tools-cache-key"
+        fi
         echo "directory=$prefix/node_modules/@moyarich/workspace-tools" >> "$GITHUB_OUTPUT"
         echo "WORKSPACE_TOOLS_PREFIX=$prefix" >> "$GITHUB_ENV"
         echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
+
+    - name: Save installed Workspace Tools
+      if: ${{ steps.cache-key.outputs.key != '' && steps.cache-status.outputs.ready != 'true' && steps.cache.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v6
+      continue-on-error: true
+      with:
+        path: |
+          ${{ runner.temp }}/workspace-tools-consumer/node_modules
+          ${{ runner.temp }}/workspace-tools-consumer/.workspace-tools-cache-key
+        key: ${{ steps.cache-key.outputs.key }}
