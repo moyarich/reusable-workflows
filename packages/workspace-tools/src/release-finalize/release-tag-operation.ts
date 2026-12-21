@@ -5,6 +5,7 @@ import {
   type ReleaseTagMoveApi,
 } from "./release-tag-move.js";
 import { requireKnownGitHubTagRef } from "./github-tag-ref.js";
+import { verifyPushedReleaseTag } from "./verify-pushed-release-tag.js";
 
 export type ReleaseTagOperation = "create" | "verify" | "move-major";
 
@@ -33,8 +34,13 @@ export function executeReleaseTagOperation(
     .releases()
     .filter((record) => record.tag_name === tag))
     assertMutableRelease(release);
-  if (operation === "create" && before.state !== "absent")
+  if (operation === "create" && before.state !== "absent") {
+    if (before.state === "present" && before.sha === head) {
+      verifyPushedReleaseTag(api.git, ref, head);
+      return;
+    }
     throw Error("Release tag already exists");
+  }
   const expected = before.state === "present" ? before.sha : "";
   if (expected && !isFullGitSha(expected))
     throw Error("Invalid remote tag SHA");
@@ -44,9 +50,7 @@ export function executeReleaseTagOperation(
     "origin",
     head + ":" + ref,
   ]);
-  const after = requireKnownGitHubTagRef(api.ref(tag));
-  if (after.state !== "present" || after.sha !== head)
-    throw Error("Release tag mutation not confirmed");
+  verifyPushedReleaseTag(api.git, ref, head);
 }
 
 /** Execute a repository-scoped release tag operation with the shared GitHub API. */
