@@ -263,3 +263,62 @@ describe("npm publish Workspace Tools cache reuse", () => {
     }
   });
 });
+
+describe("release workflow Workspace Tools cache reuse", () => {
+  const workflow = (name: string) =>
+    parse(
+      readFileSync(
+        new URL("../../../.github/workflows/" + name + ".yml", import.meta.url),
+        "utf8",
+      ),
+    );
+
+  it("allows trusted scheduled finalization without broadening the ref boundary", () => {
+    const action = parse(readFileSync(join(actionDir, "action.yml"), "utf8"));
+    const policy = action.runs.steps.find(
+      (step: { id?: string }) => step.id === "cache-key",
+    ).env.CACHE_ALLOWED;
+    expect(policy).toContain(
+      "github.event_name == 'schedule' || (github.ref == ",
+    );
+    expect(policy).toContain(
+      "github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&",
+    );
+    expect(policy).not.toContain("pull_request_target");
+    const scheduled = workflow("rw_release-finalize-staged");
+    expect(scheduled.on.schedule).not.toHaveLength(0);
+  });
+
+  it.each([
+    "reusable_release-prepare-pr",
+    "reusable_release-prepare-repository-pr",
+    "reusable_release-approved",
+    "reusable_release-drafter",
+    "reusable_release-workspace-package",
+    "reusable_release",
+    "reusable_release-npm",
+    "reusable_release-npm-prepare",
+    "reusable_release-finalize-staged",
+    "reusable_release-backfill-assets",
+    "reusable_release-extension-assets",
+    "reusable_release-reset",
+    "reusable_release-restore",
+    "reusable_release-delete-tag",
+    "reusable_release-tag-move",
+    "reusable_release-recovery-after-state",
+    "reusable_release-recovery-snapshot",
+    "reusable_vscode-publish",
+    "reusable_browser-extension-publish",
+  ])("%s shares the centralized setup action", (name) => {
+    const jobs = Object.values(workflow(name).jobs) as {
+      steps?: { uses?: string }[];
+    }[];
+    expect(
+      jobs.some((job) =>
+        job.steps?.some((step) =>
+          step.uses?.endsWith("/setup-workspace-tools"),
+        ),
+      ),
+    ).toBe(true);
+  });
+});

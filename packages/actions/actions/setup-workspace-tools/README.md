@@ -20,9 +20,11 @@ Checkout sources are built, packed and installed into an isolated consumer prefi
 
 ## Reusing an installation across jobs
 
-Trusted default-branch pushes, manual runs, and merged same-repository PR-close runs restore the installed executables and dependencies from the GitHub Actions cache. Cache entries are keyed by the exact upstream commit or npm version, runner OS/image and architecture, and the actual Node.js and npm versions. Branches and tags are resolved to a commit before caching or fetching; checkout-based cache hits skip the source checkout, dependency installation, build and pack steps.
+Trusted default-branch pushes, manual runs, scheduled runs, and merged same-repository PR-close runs restore the installed executables and dependencies from the GitHub Actions cache. Cache entries are keyed by the exact upstream commit or npm version, runner OS/image and architecture, and the actual Node.js and npm versions. Branches and tags are resolved to a commit before caching or fetching; checkout-based cache hits skip the source checkout, dependency installation, build and pack steps.
 
 The first successful setup saves the installation immediately, allowing later package-matrix jobs to reuse it even if the surrounding job has not finished. Missing or incomplete caches rebuild normally. Exact registry versions are cacheable; `registry:npm:latest`, `checkout:current`, custom build commands and other event/ref contexts deliberately bypass executable caching. The cache includes only installed dependencies and its identity marker, not credentials, npm configuration or the upstream checkout.
+
+Release preparation, automatic drafting, package assets, npm publishing, release recovery, extension packaging and scheduled staged-release finalization share this setup action and can reuse a version-matched installation.
 
 Each hosted job still restores its own copy and exports the normal `GITHUB_PATH`; no global installation or self-hosted runner is required.
 
