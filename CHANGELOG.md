@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Retry transient GitHub API failures during automatic release drafting without treating unreadable pull request associations as ordinary pushes.
+
 - Reuse installed Workspace Tools across release and publishing jobs, including scheduled staged-release finalization, on trusted default-branch runs, avoiding repeated source builds while preserving exact version matching and normal installation on cache misses.
 
 - Automatic approved release drafting resumes unfinished packages instead of repeating already prepared drafts for the same reviewed commit. Manual replays still refresh the selected drafts.

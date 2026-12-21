@@ -112,11 +112,37 @@ jobs:
             [[ -z "$pr" || "$pr" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid PR number"; exit 1; }
           else
             # GitHub's commit-to-PR association can lag behind the push event.
+            # Retry API/JSON failures too; an unreadable response is not an empty association.
+            valid=false
             for delay in 0 2 5 10; do
               if [[ "$delay" != 0 ]]; then sleep "$delay"; fi
-              matches="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" | jq -c --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg base "$GITHUB_REF_NAME" '[.[][] | select(.state == "closed" and .merged_at != null and .merge_commit_sha == $sha and .base.ref == $base and .head.repo.full_name == $repo and (.head.ref | startswith("release/prepare-")))]')"
-              if [[ "$(jq length <<< "$matches")" -gt 0 ]]; then break; fi
+              if matches="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls?per_page=100" |
+                jq -cse --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" --arg base "$GITHUB_REF_NAME" '
+                  if length != 1 then error("Expected one paginated PR response") else .[0] end
+                  | if type != "array" or length == 0 or any(.[]; type != "array")
+                    then error("Invalid PR response pages") else flatten(1) end
+                  | if any(.[]; type != "object"
+                      or (.number | type != "number" or . <= 0 or floor != .)
+                      or (.state != "open" and .state != "closed")
+                      or (has("merged_at") | not)
+                      or (.merged_at | . != null and type != "string")
+                      or (has("merge_commit_sha") | not)
+                      or (.merge_commit_sha | . != null and type != "string")
+                      or (.base.ref | type != "string")
+                      or (.head.ref | type != "string")
+                      or (.head | has("repo") | not)
+                      or (.head.repo | . != null and (.full_name | type != "string")))
+                    then error("Invalid PR response record") else . end
+                  | map(select(.state == "closed" and .merged_at != null and .merge_commit_sha == $sha and .base.ref == $base and .head.repo.full_name == $repo and (.head.ref | startswith("release/prepare-"))))
+                ')"; then
+                valid=true
+                if [[ "$(jq length <<< "$matches")" -gt 0 ]]; then break; fi
+              else
+                valid=false
+                echo "::warning::Unable to read commit pull requests (association lookup delay: ${delay}s)"
+              fi
             done
+            [[ "$valid" == true ]] || { echo "::error::Unable to determine commit pull request association"; exit 1; }
             [[ "$(jq length <<< "$matches")" -le 1 ]] || { echo "::error::Ambiguous release preparation merge"; exit 1; }
             pr="$(jq -r '.[0].number // empty' <<< "$matches")"
           fi
