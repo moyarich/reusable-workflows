@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Reuse installed Workspace Tools across release and package-matrix jobs on trusted default-branch runs, avoiding repeated source builds while preserving exact version matching and normal installation on cache misses.
+
 - Automatic approved release drafting resumes unfinished packages instead of repeating already prepared drafts for the same reviewed commit. Manual replays still refresh the selected drafts.
 
 - Pin approved release drafts to the reviewed merge commit even when the target branch advances; reject rewritten history and retain the existing draft identity and note checks.
