@@ -12,7 +12,7 @@ const input = { tag, commit, dryRun: false, requireBranchHead: true };
 test("moves with a remote object lease and verifies the final reference", () => {
   const api: ReleaseTagMoveApi = {
     git: vi.fn((args: string[]) => {
-      if (args[0] === "ls-remote") return commit + "\\trefs/tags/" + tag;
+      if (args[0] === "ls-remote") return commit + "\trefs/tags/" + tag;
       return args.includes(previous + "^{commit}") ? previous : commit;
     }),
     releases: () => [],
