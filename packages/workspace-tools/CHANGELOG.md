@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Verify release-tag mutations against exact Git remote refs instead of a potentially stale GitHub API read, and safely resume tag creation when the existing tag already targets the intended commit.
+
 All notable user-facing changes to the installable `@moyarich/workspace-tools` package are documented in this file.
 
 Reusable GitHub workflows and standalone actions are released separately from `moyarich/reusable-workflows`.
