@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Clear stale assets from existing release drafts during recovery reset and verify that no assets remain before reporting success.
+
 - Verify release-tag mutations against exact Git remote refs instead of a potentially stale GitHub API read, and safely resume tag creation when the existing tag already targets the intended commit.
 
 All notable user-facing changes to the installable `@moyarich/workspace-tools` package are documented in this file.
