@@ -32,8 +32,8 @@ describe("repository preparation PR", () => {
     ]);
     expect(calls).toContainEqual(["gh", "auth", "setup-git"]);
     const prCall = calls.find((call) => call[0] === "gh" && call[1] === "pr" && call[2] === "create");
-    expect(prCall?.join("\\n")).toContain("Release readiness checklist");
-    expect(prCall?.join("\\n")).toContain("root CHANGELOG.md");
+    expect(prCall?.join("\n")).toContain("Release readiness checklist");
+    expect(prCall?.join("\n")).toContain("root CHANGELOG.md");
     expect(
       calls.some(
         (c) => c.includes("tag") || c.includes("release") || c[0] === "npm",
