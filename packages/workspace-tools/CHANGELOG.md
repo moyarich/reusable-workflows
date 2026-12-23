@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Include actionable release-readiness checklists in generated package and repository preparation pull request descriptions, covering version and changelog review, CI, and stale release artifacts.
+
 ### Fixed
 
 - Prevent independent bulk release reset and restore dispatches from replacing each other's pending runs by scoping concurrency to the selected package.
