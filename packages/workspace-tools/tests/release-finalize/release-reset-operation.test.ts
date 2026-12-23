@@ -12,6 +12,7 @@ const published = {
   prerelease: false,
   name: "Title",
   body: "notes",
+  assets: [],
 };
 const draft = { ...published, id: 2, draft: true };
 
@@ -29,6 +30,7 @@ test("reset recreates a mutable release and verifies the resulting draft and tag
       .mockReturnValue({ state: "absent" }),
     deleteRelease: vi.fn(),
     deleteTag: vi.fn(),
+    deleteAsset: vi.fn(),
     createDraft: vi.fn(),
   };
   expect(executeReleaseReset(api, tag, "1", false)).toBe("reset");
@@ -48,6 +50,7 @@ test("preview performs no writes and immutable releases are blocked", () => {
     ref: () => ({ state: "absent" }),
     deleteRelease: vi.fn(),
     deleteTag: vi.fn(),
+    deleteAsset: vi.fn(),
     createDraft: vi.fn(),
   };
   expect(executeReleaseReset(api, tag, "1", true)).toBe("preview");
@@ -69,6 +72,7 @@ test("reset preserves an existing canonical draft with a temporary GitHub tag", 
     ref: () => ({ state: "absent" }),
     deleteRelease: vi.fn(),
     deleteTag: vi.fn(),
+    deleteAsset: vi.fn(),
     createDraft: vi.fn(),
   };
   expect(executeReleaseReset(api, tag, "2", true)).toBe("preview");
@@ -96,10 +100,48 @@ test("reset deletes only the canonical Git ref for a temporary draft", () => {
       .mockReturnValue({ state: "absent" }),
     deleteRelease: vi.fn(),
     deleteTag: vi.fn(),
+    deleteAsset: vi.fn(),
     createDraft: vi.fn(),
   };
   expect(executeReleaseReset(api, tag, "2", false)).toBe("reset");
   expect(api.deleteTag).toHaveBeenCalledExactlyOnceWith(tag);
   expect(api.deleteRelease).not.toHaveBeenCalled();
   expect(api.createDraft).not.toHaveBeenCalled();
+});
+
+test("reset clears stale draft assets and preserves the release identity", () => {
+  const asset = { id: 10, name: "package.tgz", state: "uploaded" };
+  let current = { ...draft, assets: [asset] };
+  const api: ReleaseResetApi = {
+    releases: () => [current],
+    ref: () => ({ state: "absent" }),
+    deleteRelease: vi.fn(),
+    deleteTag: vi.fn(),
+    createDraft: vi.fn(),
+    deleteAsset: vi.fn(() => {
+      current = { ...current, assets: [] };
+    }),
+  };
+  expect(executeReleaseReset(api, tag, "2", true)).toBe("preview");
+  expect(api.deleteAsset).not.toHaveBeenCalled();
+  expect(executeReleaseReset(api, tag, "2", false)).toBe("reset");
+  expect(api.deleteAsset).toHaveBeenCalledExactlyOnceWith("10");
+  expect(api.deleteRelease).not.toHaveBeenCalled();
+  expect(api.createDraft).not.toHaveBeenCalled();
+});
+
+test("reset fails when a stale asset remains", () => {
+  const api: ReleaseResetApi = {
+    releases: () => [
+      { ...draft, assets: [{ id: 10, name: "package.zip", state: "uploaded" }] },
+    ],
+    ref: () => ({ state: "absent" }),
+    deleteRelease: vi.fn(),
+    deleteTag: vi.fn(),
+    createDraft: vi.fn(),
+    deleteAsset: vi.fn(),
+  };
+  expect(() => executeReleaseReset(api, tag, "2", false)).toThrow(
+    "Release assets remain after reset",
+  );
 });
