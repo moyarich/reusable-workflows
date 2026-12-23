@@ -31,7 +31,9 @@ describe("repository preparation PR", () => {
       "HEAD:refs/heads/release/repository-123",
     ]);
     expect(calls).toContainEqual(["gh", "auth", "setup-git"]);
-    const prCall = calls.find((call) => call[0] === "gh" && call[1] === "pr" && call[2] === "create");
+    const prCall = calls.find(
+      (call) => call[0] === "gh" && call[1] === "pr" && call[2] === "create",
+    );
     expect(prCall?.join("\n")).toContain("Release readiness checklist");
     expect(prCall?.join("\n")).toContain("root CHANGELOG.md");
     expect(
