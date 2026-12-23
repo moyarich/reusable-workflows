@@ -71,7 +71,22 @@ export function openRepositoryPreparationPr(
     base: "main",
     branch,
     title,
-    body: "Repository scope; no package archive or npm publication. Review root version and changelog before dispatching Release / Repository at the verified merge revision.",
+    body: [
+      "## Repository release preparation",
+      "",
+      "Repository scope; this PR does not publish packages, create archives, or publish a release.",
+      "",
+      "### Release readiness checklist",
+      "",
+      "- [ ] Verify the proposed root version is correct, stable, and not already released.",
+      "- [ ] Review root package.json and package-lock.json changes for accuracy.",
+      "- [ ] Confirm the root CHANGELOG.md includes complete, reviewed notes for the prepared version.",
+      "- [ ] Verify all required CI checks and repository tests pass.",
+      "- [ ] Check that any existing release/tag or artifacts for this version are safe to retain or have been reset before producing new assets.",
+      "- [ ] After merging, dispatch Release / Repository against the verified merge commit, not an older workflow run.",
+      "",
+      "Merge only after the applicable checks are complete.",
+    ].join("\\n"),
   });
   return { status: "opened", url };
 }
