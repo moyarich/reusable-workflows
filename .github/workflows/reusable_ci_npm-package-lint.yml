@@ -250,6 +250,52 @@ jobs:
               local install_args=(--include=optional --no-audit --no-fund)
               if [[ "$INSTALL_SCRIPTS" != true ]]; then install_args+=(--ignore-scripts); fi
               npm install "${install_args[@]}" "$archive" ${local_archives[@]+"${local_archives[@]}"} || exit 1
+              # First verify that /headless imports work without optional React UI peers.
+              node --input-type=module - "$package" <<'NODE' || exit 1
+          import { readFileSync } from 'node:fs';
+          import { createRequire } from 'node:module';
+          import { resolve } from 'node:path';
+          const name = process.argv[2];
+          const manifest = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
+          if (manifest.exports?.['./headless']) {
+            for (const peer of ['react', 'react-dom', '@mdx-js/react']) {
+              if (!manifest.peerDependenciesMeta?.[peer]?.optional) continue;
+              let resolved = false;
+              try {
+                import.meta.resolve(peer);
+                resolved = true;
+              } catch (error) {
+                if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
+              }
+              if (resolved) throw new Error('Optional presentation peer unexpectedly installed: ' + peer);
+            }
+            await import(name + '/headless');
+            createRequire(import.meta.url)(name + '/headless');
+            console.log('React-free headless ESM and CommonJS imports passed');
+          }
+          NODE
+              # The default entry still requires its optional presentation peers.
+              # Install them only after checking the independent headless entry.
+              node --input-type=module - "$package" <<'NODE' > presentation-peers.txt || exit 1
+          import { readFileSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          const name = process.argv[2];
+          const manifest = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
+          if (manifest.exports?.['./headless']) {
+            for (const peer of ['react', 'react-dom', '@mdx-js/react']) {
+              if (manifest.peerDependencies?.[peer] && manifest.peerDependenciesMeta?.[peer]?.optional) {
+                console.log(peer + '@' + manifest.peerDependencies[peer]);
+              }
+            }
+          }
+          NODE
+              local presentation_peers=()
+              while IFS= read -r item; do
+                [[ -n "$item" ]] && presentation_peers+=("$item")
+              done < presentation-peers.txt
+              if (( ${#presentation_peers[@]} )); then
+                npm install "${install_args[@]}" "${presentation_peers[@]}" || exit 1
+              fi
               node --input-type=module - "$package" <<'NODE' || exit 1
           import { readFileSync, writeFileSync } from 'node:fs';
           import { createRequire } from 'node:module';
