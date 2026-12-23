@@ -260,13 +260,14 @@ jobs:
           if (manifest.exports?.['./headless']) {
             for (const peer of ['react', 'react-dom', '@mdx-js/react']) {
               if (!manifest.peerDependenciesMeta?.[peer]?.optional) continue;
+              let resolved = false;
               try {
                 import.meta.resolve(peer);
+                resolved = true;
               } catch (error) {
-                if (error.code === 'ERR_MODULE_NOT_FOUND') continue;
-                throw error;
+                if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
               }
-              throw new Error('Optional presentation peer unexpectedly installed: ' + peer);
+              if (resolved) throw new Error('Optional presentation peer unexpectedly installed: ' + peer);
             }
             await import(name + '/headless');
             createRequire(import.meta.url)(name + '/headless');
