@@ -86,7 +86,7 @@ export function openRepositoryPreparationPr(
       "- [ ] After merging, dispatch Release / Repository against the verified merge commit, not an older workflow run.",
       "",
       "Merge only after the applicable checks are complete.",
-    ].join("\\n"),
+    ].join("\n"),
   });
   return { status: "opened", url };
 }
