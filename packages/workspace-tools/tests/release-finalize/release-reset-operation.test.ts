@@ -133,7 +133,10 @@ test("reset clears stale draft assets and preserves the release identity", () =>
 test("reset fails when a stale asset remains", () => {
   const api: ReleaseResetApi = {
     releases: () => [
-      { ...draft, assets: [{ id: 10, name: "package.zip", state: "uploaded" }] },
+      {
+        ...draft,
+        assets: [{ id: 10, name: "package.zip", state: "uploaded" }],
+      },
     ],
     ref: () => ({ state: "absent" }),
     deleteRelease: vi.fn(),

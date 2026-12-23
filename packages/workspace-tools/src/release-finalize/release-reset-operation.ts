@@ -98,13 +98,15 @@ export function executeReleaseReset(
     expectedId: String(current?.id ?? ""),
     requireDraft: true,
   });
-  if (resetAssets(final).length) throw Error("Release assets remain after reset");
+  if (resetAssets(final).length)
+    throw Error("Release assets remain after reset");
   return "reset";
 }
 
 /** Require a complete asset inventory before clearing a draft. */
 function resetAssets(release: ReleaseResetRecord | null) {
   if (!release) return [];
-  if (!Array.isArray(release.assets)) throw Error("Missing release asset inventory");
+  if (!Array.isArray(release.assets))
+    throw Error("Missing release asset inventory");
   return release.assets.map(validateGitHubReleaseAsset);
 }
