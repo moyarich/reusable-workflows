@@ -32,6 +32,14 @@ export function createGitHubRecoveryMutations(
         root + "/releases/" + parseGitHubResourceId(id),
       ]);
     },
+    deleteAsset(id: string): void {
+      request([
+        "api",
+        "--method",
+        "DELETE",
+        root + "/releases/assets/" + parseGitHubResourceId(id),
+      ]);
+    },
     createDraft(fields: GitHubRecoveryDraftFields): void {
       const result = validateGitHubReleaseRecord(
         requestGitHubJson(

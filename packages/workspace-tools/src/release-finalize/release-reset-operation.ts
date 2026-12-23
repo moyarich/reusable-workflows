@@ -2,6 +2,7 @@ import {
   findCanonicalRelease,
   type ReleaseCandidate,
 } from "./find-canonical-release.js";
+import { validateGitHubReleaseAsset } from "./github-release-response.js";
 import { verifyRecoveryMutation } from "./recovery-mutation-guard.js";
 import { requireKnownGitHubTagRef } from "./github-tag-ref.js";
 import {
@@ -14,12 +15,14 @@ import {
 } from "./github-recovery-mutations.js";
 
 export interface ReleaseResetApi extends ReleaseDeleteOperationApi {
+  deleteAsset: (id: string) => void;
   createDraft: (fields: GitHubRecoveryDraftFields) => void;
 }
 
 export interface ReleaseResetRecord extends ReleaseCandidate {
   name?: string | null;
   prerelease?: boolean;
+  assets?: unknown[];
 }
 
 /** Bind reset operations to one repository. */
@@ -30,7 +33,7 @@ export function createReleaseResetApi(repository: string): ReleaseResetApi {
   };
 }
 
-/** Recreate a mutable published release as a draft and remove its version tag. */
+/** Reset a mutable release to an asset-free draft and remove its version tag. */
 export function executeReleaseReset(
   api: ReleaseResetApi,
   tag: string,
@@ -75,6 +78,14 @@ export function executeReleaseReset(
     ...(release?.draft || !release ? { expectedId: releaseId } : {}),
   });
   if (release && !current) throw Error("Expected draft was not confirmed");
+  const assets = resetAssets(current);
+  for (const asset of assets) {
+    verifyRecoveryMutation(api.releases(), tag, {
+      expectedId: String(current?.id ?? ""),
+      requireDraft: true,
+    });
+    api.deleteAsset(String(asset.id));
+  }
   const liveRef = requireKnownGitHubTagRef(api.ref(tag));
   if (liveRef.state === "present") {
     if (initialRef.state !== "present" || liveRef.sha !== initialRef.sha)
@@ -83,9 +94,19 @@ export function executeReleaseReset(
   }
   if (requireKnownGitHubTagRef(api.ref(tag)).state !== "absent")
     throw Error("Version tag still exists after reset");
-  verifyRecoveryMutation(api.releases(), tag, {
+  const final = verifyRecoveryMutation(api.releases(), tag, {
     expectedId: String(current?.id ?? ""),
     requireDraft: true,
   });
+  if (resetAssets(final).length)
+    throw Error("Release assets remain after reset");
   return "reset";
+}
+
+/** Require a complete asset inventory before clearing a draft. */
+function resetAssets(release: ReleaseResetRecord | null) {
+  if (!release) return [];
+  if (!Array.isArray(release.assets))
+    throw Error("Missing release asset inventory");
+  return release.assets.map(validateGitHubReleaseAsset);
 }
