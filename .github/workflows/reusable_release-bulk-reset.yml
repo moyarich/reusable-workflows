@@ -37,7 +37,9 @@ on:
         required: false
 
 concurrency:
-  group: bulk-release-mutations-${{ github.repository }}
+  # Scope by selection so independent package reset dispatches cannot evict each other.
+  # An all-package reset retains its own group and per-release write jobs serialize below.
+  group: bulk-release-reset-${{ github.repository }}-${{ inputs.package }}
   cancel-in-progress: false
 
 permissions: {}

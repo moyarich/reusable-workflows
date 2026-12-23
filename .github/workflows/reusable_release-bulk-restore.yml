@@ -46,7 +46,8 @@ on:
         required: false
 
 concurrency:
-  group: bulk-release-mutations-${{ github.repository }}
+  # Independent recovery selections must not replace another pending dispatch.
+  group: bulk-release-restore-${{ github.repository }}-${{ inputs.package }}
   cancel-in-progress: false
 
 permissions: {}
