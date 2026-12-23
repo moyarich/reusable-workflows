@@ -8,6 +8,8 @@
 
 ### Fixed
 
+- Exercise headless npm entrypoints with automatic peer installation disabled, then install declared external optional peers (including Motion) before validating React-capable default entrypoints.
+
 - Prevent independent bulk release reset and restore dispatches from replacing each other's pending runs by scoping concurrency to the selected package.
 
 - Clear stale assets from existing release drafts during recovery reset and verify that no assets remain before reporting success.

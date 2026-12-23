@@ -249,8 +249,14 @@ jobs:
               while IFS= read -r item; do local_archives+=("$item"); done < local-archives.txt
               local install_args=(--include=optional --no-audit --no-fund)
               if [[ "$INSTALL_SCRIPTS" != true ]]; then install_args+=(--ignore-scripts); fi
+              # npm otherwise auto-installs peers of regular dependencies (for
+              # example lucide-react -> react), invalidating headless isolation.
+              # Only headless-capable packages use an omitted-peer first install.
+              if node -e 'const p=require(process.env.RUNNER_TEMP+"/workspace-packs.json"); const m=p.find(x=>x.name===process.argv[1])?.manifest; if(!m)throw Error("Missing package manifest"); process.exit(m.exports?.["./headless"]?0:1)' "$package"; then
+                install_args+=(--omit=peer)
+              fi
               npm install "${install_args[@]}" "$archive" ${local_archives[@]+"${local_archives[@]}"} || exit 1
-              # First verify that /headless imports work without optional React UI peers.
+              # First verify that /headless imports work without optional presentation peers.
               node --input-type=module - "$package" <<'NODE' || exit 1
           import { readFileSync } from 'node:fs';
           import { createRequire } from 'node:module';
@@ -258,8 +264,8 @@ jobs:
           const name = process.argv[2];
           const manifest = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
           if (manifest.exports?.['./headless']) {
-            for (const peer of ['react', 'react-dom', '@mdx-js/react']) {
-              if (!manifest.peerDependenciesMeta?.[peer]?.optional) continue;
+            for (const [peer, meta] of Object.entries(manifest.peerDependenciesMeta ?? {})) {
+              if (!meta?.optional || !manifest.peerDependencies?.[peer] || peer.startsWith('@moyarich/')) continue;
               let resolved = false;
               try {
                 import.meta.resolve(peer);
@@ -271,7 +277,7 @@ jobs:
             }
             await import(name + '/headless');
             createRequire(import.meta.url)(name + '/headless');
-            console.log('React-free headless ESM and CommonJS imports passed');
+            console.log('Presentation-peer-free headless ESM and CommonJS imports passed');
           }
           NODE
               # The default entry still requires its optional presentation peers.
@@ -282,9 +288,9 @@ jobs:
           const name = process.argv[2];
           const manifest = JSON.parse(readFileSync(resolve('node_modules', name, 'package.json'), 'utf8'));
           if (manifest.exports?.['./headless']) {
-            for (const peer of ['react', 'react-dom', '@mdx-js/react']) {
-              if (manifest.peerDependencies?.[peer] && manifest.peerDependenciesMeta?.[peer]?.optional) {
-                console.log(peer + '@' + manifest.peerDependencies[peer]);
+            for (const [peer, range] of Object.entries(manifest.peerDependencies ?? {})) {
+              if (manifest.peerDependenciesMeta?.[peer]?.optional && !peer.startsWith('@moyarich/')) {
+                console.log(peer + '@' + range);
               }
             }
           }
