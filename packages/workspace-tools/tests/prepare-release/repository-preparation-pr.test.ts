@@ -36,6 +36,7 @@ describe("repository preparation PR", () => {
     );
     expect(prCall?.join("\n")).toContain("Release readiness checklist");
     expect(prCall?.join("\n")).toContain("root CHANGELOG.md");
+    expect(prCall?.join("\n")).not.toContain("After merging, dispatch");
     expect(
       calls.some(
         (c) => c.includes("tag") || c.includes("release") || c[0] === "npm",

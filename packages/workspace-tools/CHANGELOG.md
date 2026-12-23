@@ -4,7 +4,7 @@
 
 ### Added
 
-- Include actionable release-readiness checklists in generated package and repository preparation pull request descriptions, covering version and changelog review, CI, and stale release artifacts.
+- Include actionable release-readiness checklists in generated package and repository preparation pull request descriptions, limited to changes that can be made in the PR, including moving Unreleased notes into release changelogs.
 
 ### Fixed
 
