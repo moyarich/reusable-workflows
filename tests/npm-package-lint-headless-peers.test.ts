@@ -124,5 +124,68 @@ test("smoke consumer installs all declared external optional peers, including mo
     ]);
   });
   expect(workflow).toContain("install_args+=(--omit=peer)");
-  expect(workflow).toContain('m.exports?.["./headless"]?0:1');
+  expect(workflow).toContain('m.exports?.["./headless"]&&optional?0:1');
+});
+
+const omissionGate = workflow.match(
+  /if node -e '([^']+)' "\$package"; then\n\s+install_args\+=\(--omit=peer\)/,
+)?.[1];
+
+function shouldOmitPeers(manifest: Record<string, unknown>): boolean {
+  if (!omissionGate) throw new Error("Headless peer omission gate missing.");
+  const cwd = mkdtempSync(join(tmpdir(), "npm-peer-gate-"));
+  try {
+    writeFileSync(
+      join(cwd, "workspace-packs.json"),
+      JSON.stringify([{ name: "@example/widget", manifest }]),
+    );
+    const result = spawnSync(
+      process.execPath,
+      ["-e", omissionGate, "@example/widget"],
+      { env: { ...process.env, RUNNER_TEMP: cwd }, encoding: "utf8" },
+    );
+    if (result.status === null) throw new Error(result.stderr);
+    return result.status === 0;
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+test("headless entry with mandatory React peer keeps normal peer installation", () => {
+  expect(
+    shouldOmitPeers({
+      exports: { "./headless": "./dist/headless.js" },
+      peerDependencies: { react: ">=18" },
+    }),
+  ).toBe(false);
+});
+
+test("headless entry with optional presentation peer isolates that peer", () => {
+  expect(
+    shouldOmitPeers({
+      exports: { "./headless": "./dist/headless.js" },
+      peerDependencies: { react: ">=18" },
+      peerDependenciesMeta: { react: { optional: true } },
+    }),
+  ).toBe(true);
+});
+
+test("headless peer isolation excludes internal-only optional peers", () => {
+  expect(
+    shouldOmitPeers({
+      exports: { "./headless": "./dist/headless.js" },
+      peerDependencies: { "@moyarich/console-core": "^0.4.0" },
+      peerDependenciesMeta: { "@moyarich/console-core": { optional: true } },
+    }),
+  ).toBe(false);
+});
+
+test("packages without a headless entry keep normal peer installation", () => {
+  expect(
+    shouldOmitPeers({
+      exports: { ".": "./dist/index.js" },
+      peerDependencies: { react: ">=18" },
+      peerDependenciesMeta: { react: { optional: true } },
+    }),
+  ).toBe(false);
 });

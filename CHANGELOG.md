@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Preserve required React and other peer dependencies when npm package lint smoke-tests a `./headless` export. Isolate optional presentation peers only for packages that explicitly declare them optional.
+
 - Retry transient GitHub API failures during automatic release drafting without treating unreadable pull request associations as ordinary pushes.
 
 - Reuse installed Workspace Tools across release and publishing jobs, including scheduled staged-release finalization, on trusted default-branch runs, avoiding repeated source builds while preserving exact version matching and normal installation on cache misses.

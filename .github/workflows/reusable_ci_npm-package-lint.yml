@@ -251,12 +251,13 @@ jobs:
               if [[ "$INSTALL_SCRIPTS" != true ]]; then install_args+=(--ignore-scripts); fi
               # npm otherwise auto-installs peers of regular dependencies (for
               # example lucide-react -> react), invalidating headless isolation.
-              # Only headless-capable packages use an omitted-peer first install.
-              if node -e 'const p=require(process.env.RUNNER_TEMP+"/workspace-packs.json"); const m=p.find(x=>x.name===process.argv[1])?.manifest; if(!m)throw Error("Missing package manifest"); process.exit(m.exports?.["./headless"]?0:1)' "$package"; then
+              # Isolate optional presentation peers only when a package declares them.
+              # Other /headless entries may still require React or other mandatory peers.
+              if node -e 'const p=require(process.env.RUNNER_TEMP+"/workspace-packs.json"); const m=p.find(x=>x.name===process.argv[1])?.manifest; if(!m)throw Error("Missing package manifest"); const optional=Object.entries(m.peerDependenciesMeta??{}).some(([name,meta])=>meta?.optional&&m.peerDependencies?.[name]&&!name.startsWith("@moyarich/")); process.exit(m.exports?.["./headless"]&&optional?0:1)' "$package"; then
                 install_args+=(--omit=peer)
               fi
               npm install "${install_args[@]}" "$archive" ${local_archives[@]+"${local_archives[@]}"} || exit 1
-              # First verify that /headless imports work without optional presentation peers.
+              # Verify /headless with mandatory peers present and optional presentation peers absent.
               node --input-type=module - "$package" <<'NODE' || exit 1
           import { readFileSync } from 'node:fs';
           import { createRequire } from 'node:module';
