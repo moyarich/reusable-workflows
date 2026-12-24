@@ -135,9 +135,10 @@ function shouldOmitPeers(manifest: Record<string, unknown>): boolean {
   if (!omissionGate) throw new Error("Headless peer omission gate missing.");
   const cwd = mkdtempSync(join(tmpdir(), "npm-peer-gate-"));
   try {
-    writeFileSync(join(cwd, "workspace-packs.json"), JSON.stringify([
-      { name: "@example/widget", manifest },
-    ]));
+    writeFileSync(
+      join(cwd, "workspace-packs.json"),
+      JSON.stringify([{ name: "@example/widget", manifest }]),
+    );
     const result = spawnSync(
       process.execPath,
       ["-e", omissionGate, "@example/widget"],
