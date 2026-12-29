@@ -24,6 +24,11 @@ on:
         type: string
         required: false
         default: ""
+      setup-playwright-chromium:
+        description: Install Chromium and system dependencies for browser integration tests
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
   packages: read
