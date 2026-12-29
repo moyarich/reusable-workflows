@@ -16,7 +16,7 @@ on:
         description: Install Chromium and system dependencies for browser integration tests
         type: boolean
         required: false
-        default: false
+        default: true
   workflow_dispatch:
     inputs:
       checkout-sha:
@@ -24,6 +24,11 @@ on:
         type: string
         required: false
         default: ""
+      setup-playwright-chromium:
+        description: Install Chromium and system dependencies for browser integration tests
+        type: boolean
+        required: false
+        default: true
 permissions:
   contents: read
   packages: read
