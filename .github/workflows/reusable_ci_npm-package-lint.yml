@@ -301,7 +301,9 @@ jobs:
                 [[ -n "$item" ]] && presentation_peers+=("$item")
               done < presentation-peers.txt
               if (( ${#presentation_peers[@]} )); then
-                npm install "${install_args[@]}" "${presentation_peers[@]}" || exit 1
+                # Restore peer resolution for the presentation-entry smoke test.
+                # The initial --omit=peer is only for the headless isolation check.
+                npm install "${install_args[@]}" --include=peer "${presentation_peers[@]}" || exit 1
               fi
               node --input-type=module - "$package" <<'NODE' || exit 1
           import { readFileSync, writeFileSync } from 'node:fs';
