@@ -104,7 +104,14 @@ export function selectPersistentDraft(
         );
       // Older release drafts can target the head SHA at creation time. Only
       // accept that pin if it belongs to the current branch's history.
-      verifyTargetCommit(target);
+      try {
+        verifyTargetCommit(target);
+      } catch {
+        throw Error(
+          "Existing draft target commit is not on the selected branch: " +
+            selected.release.tag_name,
+        );
+      }
     }
     result.version = selected.version;
   } else if (baseline?.info) {
