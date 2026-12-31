@@ -58,29 +58,28 @@ describe("persistent draft selection", () => {
     const oldCommit = "1".repeat(40);
     const verifyTargetCommit = vi.fn();
     expect(
-      selectPersistentDraft(
-        [draft("1.2.1", 2, oldCommit)],
-        { ...options, verifyTargetCommit },
-      ),
+      selectPersistentDraft([draft("1.2.1", 2, oldCommit)], {
+        ...options,
+        verifyTargetCommit,
+      }),
     ).toEqual({ version: "1.2.1" });
     expect(verifyTargetCommit).toHaveBeenCalledWith(oldCommit);
 
     expect(() =>
-      selectPersistentDraft(
-        [draft("1.2.1", 2, oldCommit)],
-        {
-          ...options,
-          verifyTargetCommit() {
-            throw Error("Existing draft target commit is not on the selected branch");
-          },
+      selectPersistentDraft([draft("1.2.1", 2, oldCommit)], {
+        ...options,
+        verifyTargetCommit() {
+          throw Error(
+            "Existing draft target commit is not on the selected branch",
+          );
         },
-      ),
+      }),
     ).toThrow("not on the selected branch");
     expect(() =>
-      selectPersistentDraft(
-        [draft("1.2.1", 2, "some-other-branch")],
-        { ...options, verifyTargetCommit },
-      ),
+      selectPersistentDraft([draft("1.2.1", 2, "some-other-branch")], {
+        ...options,
+        verifyTargetCommit,
+      }),
     ).toThrow("another branch");
   });
 
