@@ -54,6 +54,36 @@ describe("persistent draft selection", () => {
     ).toThrow("another branch");
   });
 
+  it("accepts historical SHA-pinned drafts only after branch ancestry verification", () => {
+    const oldCommit = "1".repeat(40);
+    const verifyTargetCommit = vi.fn();
+    expect(
+      selectPersistentDraft(
+        [draft("1.2.1", 2, oldCommit)],
+        { ...options, verifyTargetCommit },
+      ),
+    ).toEqual({ version: "1.2.1" });
+    expect(verifyTargetCommit).toHaveBeenCalledWith(oldCommit);
+
+    expect(() =>
+      selectPersistentDraft(
+        [draft("1.2.1", 2, oldCommit)],
+        {
+          ...options,
+          verifyTargetCommit() {
+            throw Error("Existing draft target commit is not on the selected branch");
+          },
+        },
+      ),
+    ).toThrow("not on the selected branch");
+    expect(() =>
+      selectPersistentDraft(
+        [draft("1.2.1", 2, "some-other-branch")],
+        { ...options, verifyTargetCommit },
+      ),
+    ).toThrow("another branch");
+  });
+
   it("verifies a staged baseline and preserves an advanced manifest", () => {
     const verifyBaseline = vi.fn();
     expect(
