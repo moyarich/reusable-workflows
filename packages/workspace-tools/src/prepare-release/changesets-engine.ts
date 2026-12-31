@@ -194,11 +194,30 @@ export async function planChangesetsRelease(
           semver.lt(target!, minimum!))
       )
         throw new Error("Invalid or conflicting target: " + name);
-      const type = stableReleaseVersionBumps.find(
+      let type = stableReleaseVersionBumps.find(
         (bump) => semver.inc(baseline!, bump) === target,
       );
-      if (!type)
-        throw new Error("Target requires native exact-version path: " + name);
+      if (!type) {
+        // A reviewed manifest may be several versions ahead of publication.
+        // Plan from a synthetic predecessor in scratch, without modifying the
+        // real package or treating that predecessor as published.
+        const parsed = semver.parse(target!);
+        const predecessor = parsed!.patch > 0
+          ? `${parsed!.major}.${parsed!.minor}.${parsed!.patch - 1}`
+          : parsed!.minor > 0
+            ? `${parsed!.major}.${parsed!.minor - 1}.0`
+            : parsed!.major > 0
+              ? `${parsed!.major - 1}.0.0`
+              : null;
+        if (!predecessor || !semver.gt(predecessor, baseline!))
+          throw new Error("Target requires native exact-version path: " + name);
+        packages[packages.length - 1]!.packageJson.version = predecessor;
+        type = stableReleaseVersionBumps.find(
+          (bump) => semver.inc(predecessor, bump) === target,
+        );
+        if (!type)
+          throw new Error("Target requires native exact-version path: " + name);
+      }
       requests.push({
         id: "workspace-release-" + requests.length,
         summary: "",
