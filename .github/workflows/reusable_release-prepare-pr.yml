@@ -114,14 +114,10 @@ jobs:
           original="$(npm config get userconfig)"
           if [[ -f "$original" ]]; then cp "$original" "$config"; else touch "$config"; fi
           chmod 600 "$config"
-          # npm's project .npmrc outranks the user config and can redirect
-          # @moyarich lookups to npmjs.org. Use a temporary project config for
-          # release preparation, without changing dependency installation rules.
+          # npm environment configuration overrides the consumer project's
+          # @moyarich scope mapping without changing the tracked .npmrc.
           printf '\n@moyarich:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
-          # Do not mutate tracked project configuration: prepare a temporary
-          # npm config and use an environment override with higher precedence
-          # than the consumer repository's .npmrc instead.
-          echo "NPM_CONFIG_@MOYARICH:REGISTRY=https://npm.pkg.github.com" >> "$GITHUB_ENV"
+          echo 'npm_config_@moyarich:registry=https://npm.pkg.github.com' >> "$GITHUB_ENV"
       - name: Prepare versions and release manifest
         env:
           GH_TOKEN: ${{ github.token }}
