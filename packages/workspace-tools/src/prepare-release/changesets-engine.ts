@@ -202,13 +202,14 @@ export async function planChangesetsRelease(
         // Plan from a synthetic predecessor in scratch, without modifying the
         // real package or treating that predecessor as published.
         const parsed = semver.parse(target!);
-        const predecessor = parsed!.patch > 0
-          ? `${parsed!.major}.${parsed!.minor}.${parsed!.patch - 1}`
-          : parsed!.minor > 0
-            ? `${parsed!.major}.${parsed!.minor - 1}.0`
-            : parsed!.major > 0
-              ? `${parsed!.major - 1}.0.0`
-              : null;
+        const predecessor =
+          parsed!.patch > 0
+            ? `${parsed!.major}.${parsed!.minor}.${parsed!.patch - 1}`
+            : parsed!.minor > 0
+              ? `${parsed!.major}.${parsed!.minor - 1}.0`
+              : parsed!.major > 0
+                ? `${parsed!.major - 1}.0.0`
+                : null;
         if (!predecessor || !semver.gt(predecessor, baseline!))
           throw new Error("Target requires native exact-version path: " + name);
         packages[packages.length - 1]!.packageJson.version = predecessor;
