@@ -32,6 +32,13 @@ export function createPersistentDraftCommand(): Command {
             throw Error("Staged baseline tag changed");
           git(["merge-base", "--is-ancestor", commit, "HEAD"]);
         },
+        verifyTargetCommit(commit) {
+          try {
+            git(["merge-base", "--is-ancestor", commit, "HEAD"]);
+          } catch {
+            throw Error("Existing draft target commit is not on the selected branch");
+          }
+        },
       },
     );
     const outputs = [
