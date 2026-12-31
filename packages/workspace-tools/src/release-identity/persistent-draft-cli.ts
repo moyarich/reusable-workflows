@@ -33,11 +33,7 @@ export function createPersistentDraftCommand(): Command {
           git(["merge-base", "--is-ancestor", commit, "HEAD"]);
         },
         verifyTargetCommit(commit) {
-          try {
-            git(["merge-base", "--is-ancestor", commit, "HEAD"]);
-          } catch {
-            throw Error("Existing draft target commit is not on the selected branch");
-          }
+          git(["merge-base", "--is-ancestor", commit, "HEAD"]);
         },
       },
     );
