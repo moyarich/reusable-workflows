@@ -333,6 +333,27 @@ try {
     rmSync(advancedRoot, { recursive: true, force: true });
   }
 
+  // Regression: auto mode preserves an already-reviewed stable manifest
+  // when it is multiple releases ahead of the verified published baseline.
+  write(join(root, "packages/core/package.json"), {
+    ...manifests.core,
+    version: "0.5.0",
+  });
+  write(state, {
+    publishedVersions: { "@fixture/core": "0.3.0", "@fixture/addon": "0.1.0" },
+  });
+  const advanced = run("--version-mode", "auto", "--version-bump", "patch");
+  assert.equal(
+    advanced.packages.find((p) => p.name === "@fixture/core").version,
+    "0.5.0",
+  );
+  assert.equal(
+    JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"))
+      .version,
+    "0.5.0",
+  );
+  write(join(root, "packages/core/package.json"), manifests.core);
+
   // Test Git notes and the dedicated flag against a real package-scoped history.
   const git = (...args) =>
     execFileSync("git", args, { cwd: root, stdio: "pipe" });
