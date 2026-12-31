@@ -118,11 +118,10 @@ jobs:
           # @moyarich lookups to npmjs.org. Use a temporary project config for
           # release preparation, without changing dependency installation rules.
           printf '\n@moyarich:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
-          project_config="$GITHUB_WORKSPACE/.npmrc"
-          if [[ -f "$project_config" ]]; then
-            cp "$project_config" "$RUNNER_TEMP/release-preparation.original.npmrc"
-          fi
-          cp "$config" "$project_config"
+          # Do not mutate tracked project configuration: prepare a temporary
+          # npm config and use an environment override with higher precedence
+          # than the consumer repository's .npmrc instead.
+          echo "NPM_CONFIG_@MOYARICH:REGISTRY=https://npm.pkg.github.com" >> "$GITHUB_ENV"
       - name: Prepare versions and release manifest
         env:
           GH_TOKEN: ${{ github.token }}
