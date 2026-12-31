@@ -114,7 +114,10 @@ jobs:
           original="$(npm config get userconfig)"
           if [[ -f "$original" ]]; then cp "$original" "$config"; else touch "$config"; fi
           chmod 600 "$config"
-          printf '\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
+          # npm uses scope-specific registry configuration for package metadata lookups.
+          # Without it, npm view falls back to registry.npmjs.org even when
+          # --registry is requested by release tooling.
+          printf '\n@moyarich:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${GH_PACKAGE_TOKEN}\n' >> "$config"
       - name: Prepare versions and release manifest
         env:
           GH_TOKEN: ${{ github.token }}
