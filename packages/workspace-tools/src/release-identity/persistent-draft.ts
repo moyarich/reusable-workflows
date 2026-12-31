@@ -17,6 +17,8 @@ interface PersistentDraftOptions {
   manifest: string;
   bump?: string;
   verifyBaseline: (tag: string, commit: string) => void;
+  /** Verify a historical draft target commit is an ancestor of the selected branch. */
+  verifyTargetCommit?: (commit: string) => void;
 }
 
 /** Select an automatic draft or staged baseline without writing release state. */
@@ -28,6 +30,7 @@ export function selectPersistentDraft(
     manifest,
     bump = "patch",
     verifyBaseline,
+    verifyTargetCommit,
   }: PersistentDraftOptions,
 ): { version?: string; baselineTag?: string; baselineSha?: string } {
   const scoped = releases.flatMap((release) => {
@@ -93,10 +96,16 @@ export function selectPersistentDraft(
     );
   const selected = exact[0] || candidates[0];
   if (selected) {
-    if (selected.release.target_commitish !== branch)
-      throw Error(
-        "Existing draft targets another branch: " + selected.release.tag_name,
-      );
+    if (selected.release.target_commitish !== branch) {
+      const target = selected.release.target_commitish;
+      if (!target || !/^[a-f0-9]{40}$/.test(target) || !verifyTargetCommit)
+        throw Error(
+          "Existing draft targets another branch: " + selected.release.tag_name,
+        );
+      // Older release drafts can target the head SHA at creation time. Only
+      // accept that pin if it belongs to the current branch's history.
+      verifyTargetCommit(target);
+    }
     result.version = selected.version;
   } else if (baseline?.info) {
     if (!/^\d+\.\d+\.\d+$/.test(baseline.version))
